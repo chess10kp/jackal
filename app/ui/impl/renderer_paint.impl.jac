@@ -11,13 +11,15 @@ impl _paint_text_into(
     buffer_blit_text(buf, row, col, text, attrs, max_width);
 }
 
-impl _paint_entry_lines(buf: CellBuffer, layout_entry: FrameEntry, scrolls: bool) {
+impl _paint_entry_lines(buf: CellBuffer, layout_entry: FrameEntry, scrolls: bool, id_str: str) {
     rect = layout_entry.rect;
     clip = layout_entry.clip if not layout_entry.clip.is_empty() else rect;
     if clip.is_empty() or rect.is_empty() {
         return;
     }
     lines = layout_entry.wrapped_lines;
+    src = layout_entry.wrapped_src;
+    paints = line_paints(id_str);
     scroll = 0;
     if scrolls {
         scroll = layout_entry.scroll_offset;
@@ -32,7 +34,17 @@ impl _paint_entry_lines(buf: CellBuffer, layout_entry: FrameEntry, scrolls: bool
         if src_i < 0 or src_i >= len(lines) {
             continue;
         }
-        _paint_text_into(buf, lines[src_i], term_row, clip.x, clip.width, None);
+        line_paint: LinePaint | None = None;
+        if paints is not None and src_i < len(src) {
+            line_paint = paint_at(paints, int(src[src_i]));
+        }
+        if line_paint is None {
+            _paint_text_into(buf, lines[src_i], term_row, clip.x, clip.width, None);
+        } else {
+            buffer_blit_spans(
+                buf, term_row, clip.x, paint_line_spans(line_paint, lines[src_i]), clip.width
+            );
+        }
     }
 }
 
@@ -76,7 +88,7 @@ impl _paint_node(state: LayoutState, n: UiNode, buf: CellBuffer) {
     if ent.wrapped_lines or nid in state.content {
         spec = state.specs.get(nid);
         scrolls = spec is not None and spec.scroll_vertical;
-        _paint_entry_lines(buf, ent, scrolls);
+        _paint_entry_lines(buf, ent, scrolls, nid);
     }
 }
 

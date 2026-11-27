@@ -1,0 +1,37 @@
+glob THEME_ACCENT: int = 111,
+     THEME_ACCENT_SOFT: int = 147,
+     THEME_USER: int = 109,
+     THEME_TOOL: int = 179,
+     THEME_TOOL_OUT: int = 245,
+     THEME_SKILL: int = 141,
+     THEME_ERROR: int = 203,
+     THEME_SUCCESS: int = 114,
+     THEME_WARN: int = 179,
+     THEME_MUTED: int = 245,
+     THEME_HINT: int = 241,
+     THEME_FRAME: int = 240,
+     THEME_SEL_BG: int = 238,
+     THEME_SEL_FG: int = 255;
+
+def _attrs(
+    fg: int = -1,
+    bg: int = -1,
+    bold: bool = False,
+    dim: bool = False,
+    italic: bool = False,
+    underline: bool = False,
+) -> StyleAttrs;
+
+def role_attrs(role: str) -> StyleAttrs | None;
+
+def transcript_paints(lines: list[str], roles: list[str]) -> list[LinePaint];
+
+def _badge_attrs(badge: str) -> StyleAttrs;
+
+def header_paints(lines: list[str]) -> list[LinePaint];
+
+def welcome_paints(lines: list[str]) -> list[LinePaint];
+
+def prompt_paints(popup_rows: list[str], prompt_lines: list[str]) -> list[LinePaint];
+
+def window_paints(lines: list[str]) -> list[LinePaint];

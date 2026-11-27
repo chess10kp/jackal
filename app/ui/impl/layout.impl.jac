@@ -347,6 +347,7 @@ impl compute_layout(state: LayoutState, layout_root: UiNode, viewport: Viewport)
             rect=_copy_rect(rect),
             clip=clip,
             wrapped_lines=list(wrapped),
+            wrapped_src=wrapped_src_at(id_str, len(wrapped)),
             requested_scroll_offset=requested,
             scroll_offset=off,
             max_scroll_offset=max_off,

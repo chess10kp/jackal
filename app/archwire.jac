@@ -183,7 +183,14 @@ graph import {
     ui.input ++> tui.state { InputNormalizer }
     ui.layout ++> tui.core { LayoutSpec, fill_axis, fixed_axis }
     ui.layout ++> tui.overlay { LayoutSpec, OverlayAnchor, fill_axis, fixed_axis }
-    ui.model ++> tui.overlay { UiNode }
+    ui.model ++> tui.overlay { UiNode, node_id }
+    tui.theme ++> tui.overlay {
+        header_paints,
+        prompt_paints,
+        transcript_paints,
+        welcome_paints,
+        window_paints,
+    }
     ui.renderer ++> tui.core { set_node_contract }
     ui.renderer ++> tui.overlay {
         render_frame,
@@ -193,6 +200,8 @@ graph import {
         mark_layout_dirty,
         request_cursor,
     }
+    ui.paint_style ++> tui.overlay { set_line_paints }
+    ui.paint_style ++> tui.theme { LinePaint }
     ui.renderer ++> tui.runtime { create_renderer }
     ui.renderer ++> tui.shell { create_renderer }
     ui.renderer ++> tui.state { Renderer }
@@ -219,11 +228,13 @@ graph import {
         scroll_top,
     }
     ui.transcript ++> tui.input { set_follow_tail }
-    ui.transcript ++> tui.overlay { visible_lines }
+    ui.transcript ++> tui.overlay { visible_line_roles, visible_lines }
     ui.transcript ++> tui.picker_actions { apply_transcript_revision }
     ui.transcript ++> tui.shell { bind_transcript, set_follow_tail }
     ui.transcript ++> tui.state { TranscriptProjection, TranscriptMessage }
+    ui.cells ++> tui.theme { StyleAttrs }
     ui.width ++> tui.context { truncate_text }
+    ui.width ++> tui.theme { display_width }
     ui.width ++> tui.core { display_width, truncate_text }
     ui.width ++> tui.overlay { display_width, truncate_text }
     ui.width ++> tui.window { display_width, truncate_text }
@@ -1117,7 +1128,10 @@ graph import ui {
         create_buffer,
         buffer_clear_rect,
         buffer_blit_text,
+        buffer_blit_spans,
     }
+    cells ++> paint_style { StyleAttrs, TextSpan }
+    paint_style ++> renderer_paint { LinePaint, line_paints, paint_at, paint_line_spans }
     cells ++> renderer_types { CellBuffer }
     demo_complex_shell_render ++> demo_complex_shell { _install_shell_layout, _paint_shell }
     demo_live_shell_messages ++> demo_live_shell { _push_turn, _rewrite_turn }
@@ -1241,6 +1255,7 @@ graph import ui {
     include layout_measure ++> layout {
         natural_width,
         wrapped_lines_at,
+        wrapped_src_at,
         invalidate_measurement_cache,
     }
     layout_measure ++> layout_types { invalidate_measurement_cache }
@@ -1744,7 +1759,7 @@ graph import ui {
     virtual_terminal ++> gates { VirtualTerminal }
     virtual_terminal ++> n1_acceptance { VirtualTerminal }
     vt_screen ++> emulated_terminal { VtScreen, VtCell }
-    width ++> cells { segment_graphemes, grapheme_width }
+    width ++> cells { display_width, segment_graphemes, grapheme_width }
     include width ++> demo_live_shell { display_width, truncate_text }
     width ++> demo_live_shell_render { display_width, truncate_text }
     width ++> editor { display_width }

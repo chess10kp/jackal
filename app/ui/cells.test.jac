@@ -112,3 +112,18 @@ test "buffer_from_plain_rows fills grid" {
     assert buffer_get(buf, 0, 1).ch == "y";
     assert buffer_get(buf, 1, 0).ch == "z";
 }
+
+test "buffer_blit_spans advances by the whole span width" {
+    buf = create_buffer(12, 1);
+    spans = [
+        TextSpan(text="◆ jackal", attrs=StyleAttrs(bold=True)),
+        TextSpan(text=" · mock", attrs=StyleAttrs(fg=245)),
+    ];
+    buffer_blit_spans(buf, 0, 0, spans, 12);
+    assert buffer_get(buf, 0, 0).ch == "◆", buffer_get(buf, 0, 0).ch;
+    assert buffer_get(buf, 0, 2).ch == "j", buffer_get(buf, 0, 2).ch;
+    assert buffer_get(buf, 0, 9).ch == "·", buffer_get(buf, 0, 9).ch;
+    assert buffer_get(buf, 0, 11).ch == "m", buffer_get(buf, 0, 11).ch;
+    assert buffer_get(buf, 0, 1).attrs.bold;
+    assert buffer_get(buf, 0, 11).attrs.fg == 245;
+}

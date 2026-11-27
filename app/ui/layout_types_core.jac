@@ -108,6 +108,7 @@ obj FrameEntry {
         rect: Rect,
         clip: Rect,
         wrapped_lines: list[str],
+        wrapped_src: list[int] = [],
         requested_scroll_offset: int = 0,
         scroll_offset: int = 0,
         max_scroll_offset: int = 0;

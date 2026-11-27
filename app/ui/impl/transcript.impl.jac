@@ -318,6 +318,7 @@ impl materialize_visible(proj: TranscriptProjection) -> VisibleWindow {
     proj.anchor_line_offset = anchor_off;
 
     lines: list[str] = [];
+    roles: list[str] = [];
     first_id = "";
     last_id = "";
     for message in proj.messages {
@@ -335,6 +336,7 @@ impl materialize_visible(proj: TranscriptProjection) -> VisibleWindow {
                 continue;
             }
             lines.append(line);
+            roles.append(str(message.role));
             if not first_id {
                 first_id = message.message_id;
             }
@@ -342,6 +344,7 @@ impl materialize_visible(proj: TranscriptProjection) -> VisibleWindow {
         }
     }
     win.lines = lines;
+    win.roles = roles;
     win.first_message_id = first_id;
     win.last_message_id = last_id;
     win.cells_would_damage = proj.last_damage;
@@ -364,6 +367,31 @@ impl visible_lines(proj: TranscriptProjection) -> list[str] {
     i = off;
     while i < len(win.lines) and len(out) < vh {
         out.append(str(win.lines[i]));
+        i += 1;
+    }
+    return out;
+}
+
+impl visible_line_roles(proj: TranscriptProjection) -> list[str] {
+    win = materialize_visible(proj);
+    if not win.lines {
+        return [];
+    }
+    vh = proj.viewport_height;
+    if vh < 1 {
+        vh = 1;
+    }
+    start = max(0, proj.view.scroll_offset);
+    win_start = max(0, start - proj.overscan);
+    off = start - win_start;
+    out: list[str] = [];
+    i = off;
+    while i < len(win.lines) and len(out) < vh {
+        if i < len(win.roles) {
+            out.append(str(win.roles[i]));
+        } else {
+            out.append("");
+        }
         i += 1;
     }
     return out;

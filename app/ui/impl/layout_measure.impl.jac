@@ -45,15 +45,33 @@ impl wrapped_lines_at(
     }
 
     wrapped: list[str] = [];
-    for line in content_lines {
+    src: list[int] = [];
+    for (i, line) in enumerate(content_lines) {
         joined = wrap_text_joined(line, width);
-        wrapped.extend(joined.split("\n"));
+        pieces = joined.split("\n");
+        for piece in pieces {
+            wrapped.append(piece);
+            src.append(i);
+        }
     }
+    _CACHE_SRC[id_str] = src;
     _CACHE_WIDTH[id_str] = width;
     _CACHE_CONTENT_REV[id_str] = content_revision;
     _CACHE_STYLE_REV[id_str] = style_revision;
     _CACHE_LINES[id_str] = wrapped;
     return wrapped;
+}
+
+impl wrapped_src_at(id_str: str, count: int) -> list[int] {
+    stored = _CACHE_SRC.get(id_str);
+    if isinstance(stored, list) and len(stored) == count {
+        return stored;
+    }
+    out: list[int] = [];
+    for i in range(count) {
+        out.append(i);
+    }
+    return out;
 }
 
 impl wrapped_height(
@@ -66,6 +84,7 @@ impl wrapped_height(
 }
 
 impl invalidate_measurement_cache(id_str: str) {
+    _CACHE_SRC.pop(id_str, None);
     _CACHE_WIDTH.pop(id_str, None);
     _CACHE_CONTENT_REV.pop(id_str, None);
     _CACHE_STYLE_REV.pop(id_str, None);

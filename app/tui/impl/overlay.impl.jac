@@ -227,6 +227,7 @@ impl _paint_overlay(app: LiveShell, lines: list[str], outer_width: int = 48) {
         ),
     );
     set_node_content(app.renderer, ov, lines);
+    set_line_paints(node_id(ov), window_paints(lines));
     mark_semantic_dirty(app.renderer, ov);
     mark_layout_dirty(app.renderer, ov);
 }
@@ -262,7 +263,7 @@ impl _model_completion_candidates(prefix: str) -> list[list[str]] {
         seen[active] = True;
     }
     filtered: list[str] = [];
-    for idx in fuzzy_rank(p, pool, 8) {
+    for idx in fuzzy_rank(p, pool, 40) {
         filtered.append(str(pool[idx]));
     }
     out: list[list[str]] = [];
@@ -294,7 +295,7 @@ impl _skill_completion_candidates(prefix: str) -> list[list[str]] {
         descs[label] = str(skill.get("description", ""));
     }
     out: list[list[str]] = [];
-    for idx in fuzzy_rank(prefix.strip(), rows, 8) {
+    for idx in fuzzy_rank(prefix.strip(), rows, 40) {
         label = str(rows[idx]);
         out.append([label, descs.get(label, "")]);
     }
@@ -319,7 +320,7 @@ impl _slash_command_candidates(prefix: str) -> list[list[str]] {
         descs[label] = str(skill.get("description", ""));
     }
     out: list[list[str]] = [];
-    for idx in fuzzy_rank(prefix.strip(), rows, 8) {
+    for idx in fuzzy_rank(prefix.strip(), rows, 40) {
         label = str(rows[idx]);
         desc = descs.get(label, "");
         if len(desc) > 60 {
@@ -402,19 +403,22 @@ impl _slash_popup_rows(app: LiveShell, matches: list[list[str]]) -> list[str] {
     if sel < 0 {
         sel = 0;
     }
-    rows: list[str] = [];
-    i = 0;
+    labels: list[str] = [];
     for m in matches {
-        mark = ">" if i == sel else " ";
         label = str(m[0]);
         desc = str(m[1]);
         if desc {
             label += " — " + desc;
         }
-        rows.append(truncate_text(mark + " " + label, max_w, ellipsis="…"));
-        i += 1;
+        labels.append(truncate_text(label, max_w - 2, ellipsis="…"));
     }
-    return rows;
+    max_rows: int = min(8, max(3, int(app.rows) // 3));
+    view: tuple[list[str], int] = window_view(labels, sel, max_rows);
+    out: list[str] = [];
+    for row in view[0] {
+        out.append(truncate_text(str(row), max_w, ellipsis="…"));
+    }
+    return out;
 }
 
 impl _transcript_lines(app: LiveShell) -> list[str] {
@@ -477,6 +481,19 @@ impl _paint(app: LiveShell) {
         _paint_overlay(app, overlay);
     }
 
+    set_line_paints(node_id(app.shell.header), header_paints(header_lines));
+    tr_roles: list[str] = [];
+    try {
+        tr_roles = visible_line_roles(app.proj);
+    } except Exception {
+        tr_roles = [];
+    }
+    if app.proj.messages {
+        set_line_paints(node_id(app.shell.transcript), transcript_paints(lines, tr_roles));
+    } else {
+        set_line_paints(node_id(app.shell.transcript), welcome_paints(lines));
+    }
+    set_line_paints(node_id(app.shell.prompt), prompt_paints(popup_rows, prompt_lines));
     set_node_content(app.renderer, app.shell.header, header_lines);
     set_node_content(app.renderer, app.shell.transcript, lines);
     set_node_content(app.renderer, app.shell.prompt, popup_rows + prompt_lines);

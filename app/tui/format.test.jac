@@ -1,7 +1,7 @@
 test "format_turn prefixes the first user line with a gutter" {
     out = format_turn("user", "hello\nworld");
-    assert out == "› hello\n  world", str(out);
-    assert format_turn("user", "one line") == "› one line";
+    assert out == "hello\nworld", str(out);
+    assert format_turn("user", "one line") == "one line";
 }
 
 test "format_turn leaves assistant text unadorned" {

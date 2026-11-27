@@ -90,11 +90,7 @@ impl _header_lines(app: LiveShell) -> list[str] {
             above = int(st.get("hidden_above", 0));
             below = int(st.get("hidden_below", 0));
             right2 = (
-                "▲ "
-                + str(above)
-                + " · ▼ "
-                + str(below)
-                + " · ctrl+end follows · shift+↑↓ lines"
+                "▲ " + str(above) + " · ▼ " + str(below) + " · ctrl+end follows · shift+↑↓ lines"
             );
         }
     } except Exception {}
@@ -191,11 +187,8 @@ impl _finish_turn(app: LiveShell, message_id: str, role: str, body: str) {
     }
     kept.append(
         TranscriptMessage(
-            message_id=_next_id(app),
-            content=format_turn(role, body),
-            content_rev=1,
-            role=role,
-        )
+            message_id=_next_id(app), content=format_turn(role, body), content_rev=1, role=role
+        ),
     );
     app.messages = kept;
     _commit_messages(app);
@@ -230,7 +223,6 @@ impl _prompt_lines(app: LiveShell) -> list[str] {
     body = truncate_text(_prompt_prefix(app.mode) + draft, w, ellipsis="…");
     return [_rule(w), body];
 }
-
 
 impl _scroll_transcript(app: LiveShell, delta: int) {
     if delta == 0 {

@@ -10,17 +10,7 @@ impl format_turn(role: str, body: str) -> str {
         }
         return "\n".join(lines);
     }
-    lines: list[str] = [];
-    first: bool = True;
-    for line in text.split("\n") {
-        if first {
-            lines.append(("› " if role == "user" else "") + line);
-            first = False;
-        } else {
-            lines.append(("  " + line) if role == "user" and line else line);
-        }
-    }
-    return "\n".join(lines);
+    return text;
 }
 
 impl format_tool_call(tool: str, args: dict[str, any]) -> str {

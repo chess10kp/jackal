@@ -15,6 +15,7 @@ obj MeasureCache {
 
 obj VisibleWindow {
     has lines: list[str] = [],
+        roles: list[str] = [],
         first_message_id: str = "",
         last_message_id: str = "",
         anchor_message_id: str = "",
@@ -68,6 +69,7 @@ def measure_message_height(
 def project_visible_spans(proj: TranscriptProjection) -> list[dict[str, any]];
 def materialize_visible(proj: TranscriptProjection) -> VisibleWindow;
 def visible_lines(proj: TranscriptProjection) -> list[str];
+def visible_line_roles(proj: TranscriptProjection) -> list[str];
 def transcript_needs_damage(
     proj: TranscriptProjection, prev_revision: int, next_revision: int
 ) -> bool;
