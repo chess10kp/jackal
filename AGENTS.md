@@ -139,7 +139,7 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview; bodies in `tui/impl/` |
 | `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport`; tools/tool_spec/registry; approvals/modes; auth (`auth*`, `openai_*` account login); MCP client; sessions/tasks/checkpoints/skills/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks; bodies in `agent/impl/` |
-| `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets |
+| `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion) |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
 | `app/cordis/core.jac` | Cordis-style composition core (revertible effects + reactive coeffects) |
@@ -183,9 +183,9 @@ account sign-in stores tokens in `openai-accounts.json` (see
 - **Local (authority):** `cd app && neojac test <module.jac>`, or
   `neojac test agent ui tui`. Use `-k <text>` for a single test. On this box,
   cap processes with the wrappers above and run `app/e2e/` serially.
-- **Status (2026-11-27):** 79 of 80 test modules green; the only red module is
-  the quarantined `tui/harness` (known mode-badge `YOLO`/`AUTO` assertions,
-  see `scripts/test-quarantine.txt`).
+- **Status (2026-11-27, later):** all 80 test modules green, including
+  `tui/harness` (unquarantined after the pi-style chrome landed) and `e2e/*`
+  run serially.
 - **CI is stale after the 0.5 migration.** `.github/workflows/app-tests.yml`
   still installs `jac` 0.38.2 and runs `jac check .` plus `scripts/test.sh`;
   that compiler cannot parse `app/archwire.jac` (E0005/E0013), so the run is
@@ -219,6 +219,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`README.md`](README.md) | Product summary and VM pointer |
 | [`docs/DEV-VM.md`](docs/DEV-VM.md) | **Current** VM toolchain, binaries, build/test status and box-specific gotchas |
 | [`docs/TESTING.md`](docs/TESTING.md) | Mock provider, E2E/TUI harness, quarantine, seal reading (jac-era runner) |
+| [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
 | [`docs/PLUGIN-UI-ROUNDTRIP-PLAN.md`](docs/PLUGIN-UI-ROUNDTRIP-PLAN.md) | Extension `ctx.ui` round-trip design |
 | [`docs/LAYOUT-ENGINE-PLAN.md`](docs/LAYOUT-ENGINE-PLAN.md) | Constraint layout engine plan |

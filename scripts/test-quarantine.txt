@@ -19,13 +19,6 @@
 # Unquarantine when stored-callable calls lower (or when demotion is
 # order-independent and demoted callees are bridged instead of aborted).
 # cordis/core: unquarantined 2026-11-22 — passes 6/6 as a native neojac runner.
-# Harness drives the full LiveShell (native VtScreen emulator since 2026-11-22;
-# under neojac 7 passed, 2 failed — still only the two mode-badge assertions).
-# Harness drives the full LiveShell (pyte + native-pinned ui render stack).
-# It now RUNS (592 passed, 3 failed) instead of skipping — the old skip was
-# the missing httpx dependency. The 3 failures are text assertions against the
-# in-flight tui/* + ui/demo_live_shell_messages work: the mode badge never
-# renders ("YOLO"/"AUTO") and the approval flow's "wrote a.txt" never appears
-# although the tool ran. Not a compiler/lowering failure — re-check once that
-# work lands, then unquarantine or open a real bug.
-tui/harness
+# tui/harness: unquarantined 2026-11-27 — passes 9/9 after the pi-style
+# chrome landed (mode badge and approval flow assertions were reworked with
+# the header/status layout).

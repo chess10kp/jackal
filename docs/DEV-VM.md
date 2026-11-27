@@ -62,9 +62,14 @@ modules take about 4 minutes at `-P4`. Two rules for this box (4 vCPU / 8 GiB):
 - Cap each process (see `scripts/neojac-test-each.sh`, `systemd-run -p MemoryMax=4G`)
   when running anything in parallel.
 
-Status on 2026-11-27: 79 of 80 modules green. The only red module is the
-quarantined `tui/harness` (7 passed, 2 failed — the known mode-badge `YOLO`/`AUTO`
-assertions listed in `scripts/test-quarantine.txt`). Fixed during this run:
+Status on 2026-11-27 (later run): all 80 modules green. `tui/harness` is
+unquarantined (9/9 after the pi-style chrome landed and its mode-badge
+assertions were reworked), and the `e2e/*` suites pass serially (14/10/3/3/10).
+New in the same run: skill discovery follows Pi's roots and feeds the system
+prompt, `/skill:`/`/reload` work in both frontends, MCP config accepts
+`mcpServers` files under the agent dir and project roots, and the TUI has a
+brand/mode header plus a reusable fuzzy finder. See
+`docs/SKILLS-AND-MCP.md`. Fixed earlier:
 `ui/input` "readline control and meta keys decode" — `decode_sequence` never
 mapped `\x02`/`\x06`, so `ctrl+b`/`ctrl+f` arrived as `TextEvent` even though
 `app/tui/impl/input.impl.jac` already handles those key names.
