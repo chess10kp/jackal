@@ -17,6 +17,102 @@ impl _meter(value: float, width: int) -> str {
     return "▐" + ("█" * filled) + ("░" * (inner - filled)) + "▌";
 }
 
+impl _pad_to(text: str, width: int) -> str {
+    w = display_width(text);
+    if w >= width {
+        return truncate_text(text, width, ellipsis="…");
+    }
+    return text + (" " * (width - w));
+}
+
+impl _justify(left: str, right: str, width: int) -> str {
+    if width < 8 {
+        return truncate_text(left, width, ellipsis="…");
+    }
+    lw = display_width(left);
+    rw = display_width(right);
+    if lw + rw + 2 > width {
+        right = truncate_text(right, max(0, width - lw - 3), ellipsis="…");
+        rw = display_width(right);
+    }
+    gap = width - lw - rw;
+    if gap < 1 {
+        gap = 1;
+    }
+    return truncate_text(left + (" " * gap) + right, width, ellipsis="…");
+}
+
+impl _cwd_label -> str {
+    cwd = os.getcwd();
+    home = os.path.expanduser("~");
+    if home and home != "/" and cwd.startswith(home) {
+        cwd = "~" + cwd[len(home):];
+    }
+    return cwd;
+}
+
+impl _mode_badge(mode: str) -> str {
+    if mode == "normal" {
+        return "● normal";
+    }
+    if mode == "auto-accept" {
+        return "◐ auto-accept";
+    }
+    if mode == "yolo" {
+        return "◑ yolo";
+    }
+    if mode == "plan" {
+        return "◇ plan";
+    }
+    if mode == "ask" {
+        return "○ ask";
+    }
+    return "● " + mode;
+}
+
+impl _header_lines(app: LiveShell) -> list[str] {
+    w = max(20, app.columns);
+    skills_n: int = 0;
+    try {
+        skills_n = len(cached_skills());
+    } except Exception {
+        skills_n = 0;
+    }
+    left1 = "◆ jackal · " + get_model();
+    right1 = _cwd_label();
+    left2 = (
+        _mode_badge(app.mode) + " · " + str(skills_n) + " skill" + ("" if skills_n == 1 else "s")
+    );
+    right2 = "/ help · @ files · shift+tab mode";
+    return [_justify(left1, right1, w), _justify(left2, right2, w)];
+}
+
+impl _welcome_lines(app: LiveShell) -> list[str] {
+    w = max(20, app.columns);
+    skills_n: int = 0;
+    try {
+        skills_n = len(cached_skills());
+    } except Exception {
+        skills_n = 0;
+    }
+    rows: list[str] = [
+        "",
+        "  ◆ jackal — a terminal coding agent, written in Jac.",
+        "",
+        "  Ask a question, describe a task, or type / for commands.",
+        "  @path attaches a file · shift+tab cycles mode · ctrl+c interrupts",
+        "",
+        "  /help     all commands        /skills   " + str(skills_n) + " available",
+        "  /mcp      server status       /model    switch model",
+        "",
+    ];
+    out: list[str] = [];
+    for row in rows {
+        out.append(truncate_text(str(row), w, ellipsis="…"));
+    }
+    return out;
+}
+
 impl _next_id(app: LiveShell) -> str {
     app.msg_n += 1;
     return "m" + str(app.msg_n);
@@ -88,7 +184,7 @@ impl _finish_turn(app: LiveShell, message_id: str, role: str, body: str) {
 impl _install_layout(app: LiveShell) {
     configure_main_shell_layout(app.renderer.layout, app.shell);
     set_node_contract(
-        app.renderer, app.shell.header, LayoutSpec(width=fill_axis(), height=fixed_axis(0))
+        app.renderer, app.shell.header, LayoutSpec(width=fill_axis(), height=fixed_axis(2))
     );
     set_node_contract(
         app.renderer, app.shell.status, LayoutSpec(width=fill_axis(), height=fixed_axis(0))

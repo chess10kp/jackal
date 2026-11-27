@@ -9,6 +9,16 @@ glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
      READ_LINE_CAP: int = 2_000,
      SANDBOX_ROOT_ENV: str = "JACKAL_SANDBOX_ROOT",
      user_bash_fire: Callable[[str, str], None] | None = None;
+
+glob SKILL_READ_FILES: list[str] = [],
+     SKILL_READ_ROOTS: list[str] = [];
+
+def set_skill_read_allowlist(files: list[str], roots: list[str]);
+
+def clear_skill_read_allowlist;
+
+def _skill_read_allowed(target: str) -> bool;
+
 def _normalize_abs(path: str) -> str;
 def _sandbox_root -> str;
 def resolve_path(path: str) -> str;

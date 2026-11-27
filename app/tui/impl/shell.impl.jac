@@ -15,7 +15,7 @@ impl create_live_shell(term: Terminal | None = None) -> LiveShell {
     shell = build_main_shell(session);
     install_shell_contracts(session, shell, "live.transcript");
     proj = bind_transcript(
-        shell.transcript, "live.transcript", width=max(12, cols - 2), height=max(4, rows - 5)
+        shell.transcript, "live.transcript", width=max(12, cols - 2), height=max(4, rows - 4)
     );
     set_follow_tail(proj, True);
     renderer = create_renderer(cols, rows);
@@ -45,6 +45,15 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     _hydrate_auth_environment();
     app = create_live_shell(term);
     app.cmd_q = queue.Queue();
+    try {
+        for diag in skills_diagnostics() {
+            kind = str(diag.get("type", "warning"));
+            if kind == "collision" {
+                continue;
+            }
+            _push_turn(app, "tool", "skill: " + str(diag.get("message", ""))[:160]);
+        }
+    } except Exception {}
     app.term.start();
     app.term.set_title("Jackal — " + get_model());
     app.dirty = True;

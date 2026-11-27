@@ -545,3 +545,125 @@ def _no_props -> dict[str, any] {
     out: dict[str, any] = {};
     return out;
 }
+
+def _write_json_at(path: str, cfg: dict[str, any]) {
+    parent = os.path.dirname(path);
+    if parent {
+        os.makedirs(parent, exist_ok=True);
+    }
+    fh: any = open(path, "w");
+    fh.write(json.dumps(cfg));
+    fh.close();
+}
+
+test "pi and claude mcp conventions load from agent dir and project files" {
+    tmp_dir = tempfile.mkdtemp(prefix="jackal-mcp-conv-");
+    agent_dir = os.path.join(tmp_dir, "agentdir");
+    os.makedirs(agent_dir);
+    old_env = os.environ.get("JACKAL_AGENT_DIR", "");
+    os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    try {
+        _write_json_at(
+            os.path.join(agent_dir, "mcp.json"),
+            {"mcpServers": {"agentfile": {"command": "agent-cmd"}}},
+        );
+        proj = os.path.join(tmp_dir, "proj");
+        os.makedirs(os.path.join(proj, ".pi"));
+        _write_json_at(
+            os.path.join(proj, ".pi", "mcp.json"),
+            {"mcpServers": {"pifile": {"command": "pi-cmd"}}},
+        );
+        _write_json_at(
+            os.path.join(proj, ".mcp.json"),
+            {"mcpServers": {"claudefile": {"command": "claude-cmd"}}},
+        );
+        nested = os.path.join(proj, "src", "deep");
+        os.makedirs(nested, exist_ok=True);
+        eff = mcp_config(nested);
+        servers: any = eff["mcp"]["servers"];
+        snames = sorted(list(servers.keys()));
+        assert snames == ["agentfile", "claudefile", "pifile"], str(snames);
+        assert servers["pifile"]["command"] == "pi-cmd";
+    } finally {
+        if old_env {
+            os.environ["JACKAL_AGENT_DIR"] = old_env;
+        } else {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        }
+        shutil.rmtree(tmp_dir, ignore_errors=True);
+    }
+}
+
+test "nearest project mcp file wins and user entries merge underneath" {
+    tmp_dir = tempfile.mkdtemp(prefix="jackal-mcp-prec-");
+    agent_dir = os.path.join(tmp_dir, "agentdir");
+    os.makedirs(agent_dir);
+    old_env = os.environ.get("JACKAL_AGENT_DIR", "");
+    os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    try {
+        _write_json_at(
+            os.path.join(agent_dir, "mcp.json"),
+            {"mcpServers": {"shared": {"command": "user-cmd"}, "uonly": {"command": "u"}}},
+        );
+        repo_root = os.path.join(tmp_dir, "repo");
+        _write_json_at(
+            os.path.join(repo_root, ".mcp.json"),
+            {"mcpServers": {"shared": {"command": "root-cmd"}, "ronly": {"command": "r"}}},
+        );
+        inner = os.path.join(repo_root, "inner");
+        _write_json_at(
+            os.path.join(inner, ".pi", "mcp.json"),
+            {"mcpServers": {"shared": {"command": "inner-cmd"}}},
+        );
+        eff = mcp_config(inner);
+        servers: any = eff["mcp"]["servers"];
+        snames = sorted(list(servers.keys()));
+        assert snames == ["ronly", "shared", "uonly"], str(snames);
+        assert servers["shared"]["command"] == "inner-cmd", str(servers["shared"]);
+    } finally {
+        if old_env {
+            os.environ["JACKAL_AGENT_DIR"] = old_env;
+        } else {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        }
+        shutil.rmtree(tmp_dir, ignore_errors=True);
+    }
+}
+
+test "mcp specs expand env references and home-relative paths" {
+    old = os.environ.get("JACKAL_MCP_TEST_TOKEN", "");
+    os.environ["JACKAL_MCP_TEST_TOKEN"] = "sekret";
+    try {
+        cfg: dict[str, any] = {
+            "mcp": {
+                "servers": {
+                    "remote": {
+                        "type": "http",
+                        "url": "https://example.test/mcp",
+                        "headers": {"Authorization": "Bearer ${JACKAL_MCP_TEST_TOKEN}"},
+                    },
+                    "local": {
+                        "command": "~/bin/tool",
+                        "args": ["--token", "${JACKAL_MCP_TEST_TOKEN}"],
+                        "cwd": "~/work",
+                        "env": {"TOKEN": "${JACKAL_MCP_TEST_TOKEN}"},
+                    },
+                },
+            },
+        };
+        specs = _mcp_server_specs(cfg);
+        assert specs["remote"]["headers"]["Authorization"] == "Bearer sekret";
+        local: any = specs["local"];
+        home = os.path.expanduser("~");
+        assert local["cmd"][0] == home + "/bin/tool", str(local["cmd"]);
+        assert local["cmd"][1] == "--token";
+        assert local["cwd"] == home + "/work", str(local["cwd"]);
+        assert local["env"]["TOKEN"] == "sekret";
+    } finally {
+        if old {
+            os.environ["JACKAL_MCP_TEST_TOKEN"] = old;
+        } else {
+            os.environ.pop("JACKAL_MCP_TEST_TOKEN", None);
+        }
+    }
+}

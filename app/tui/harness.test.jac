@@ -1,12 +1,15 @@
-test "first frame: no startup banner, prompt, terminal modes" {
+test "first frame: brand header, welcome, prompt, terminal modes" {
     h = open_tui();
     try {
         h.wait_for("❯");
-        assert h.term.find("● ready") is None, str(h.dump());
-        assert h.term.find("· System") is None, str(h.dump());
+        h.wait_for("◆ jackal");
+        assert h.term.find("● normal") is not None, str(h.dump());
+        assert h.term.find("written in Jac") is not None, str(h.dump());
+        assert h.term.find("shift+tab mode") is not None, str(h.dump());
         assert h.term.find("Jackal ·") is None, str(h.dump());
-        assert h.term.find("/help for commands") is None, str(h.dump());
         lines = h.term.viewport();
+        assert lines[0].startswith("◆ jackal ·"), str(h.dump());
+        assert lines[1].startswith("● normal ·"), str(h.dump());
         assert lines[-2] == "─" * 100, str(h.dump());
         assert lines[-1].strip() == "❯", str(h.dump());
         assert h.term.alternate_screen and h.term.bracketed_paste, str(h.dump());

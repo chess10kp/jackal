@@ -330,8 +330,7 @@ impl _checkpoint_picker_entries(cwd: str) -> dict[str, any] {
 impl _open_skills_picker(app: LiveShell) -> str {
     skills: list[dict[str, any]] = [];
     try {
-        catalog: dict[str, list[dict[str, any]]] = load_jackal_skills();
-        skills = list(catalog.get("skills", []));
+        skills = list(cached_skills());
     } except Exception as e {
         return "ERROR: failed to load skills: " + str(e)[:80];
     }

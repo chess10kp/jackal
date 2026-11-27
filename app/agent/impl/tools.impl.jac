@@ -27,6 +27,40 @@ impl _sandbox_root -> str {
     return _normalize_abs(expanded);
 }
 
+impl set_skill_read_allowlist(files: list[str], roots: list[str]) {
+    SKILL_READ_FILES.clear();
+    for f in files {
+        SKILL_READ_FILES.append(_normalize_abs(f));
+    }
+    SKILL_READ_ROOTS.clear();
+    for r in roots {
+        SKILL_READ_ROOTS.append(_normalize_abs(r));
+    }
+}
+
+impl clear_skill_read_allowlist {
+    SKILL_READ_FILES.clear();
+    SKILL_READ_ROOTS.clear();
+}
+
+impl _skill_read_allowed(target: str) -> bool {
+    for f in SKILL_READ_FILES {
+        if target == str(f) {
+            return True;
+        }
+    }
+    for r in SKILL_READ_ROOTS {
+        base: str = str(r).rstrip("/");
+        if not base {
+            continue;
+        }
+        if target == base or target.startswith(base + "/") {
+            return True;
+        }
+    }
+    return False;
+}
+
 impl resolve_path(path: str) -> str {
     if not path {
         raise ValueError("path must not be empty");
@@ -39,7 +73,9 @@ impl resolve_path(path: str) -> str {
     target: str = _normalize_abs(full);
     prefix: str = f"{sandbox.rstrip('/')}/";
     if target != sandbox and not target.startswith(prefix) {
-        raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
+        if not _skill_read_allowed(target) {
+            raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
+        }
     }
     return full;
 }

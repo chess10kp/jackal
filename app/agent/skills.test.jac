@@ -489,3 +489,65 @@ test "real jackal catalog under pi/skills parses read-only" {
         _cleanup(tmp);
     }
 }
+
+test "pi conventions: .agents/.pi project roots and agent-dir user skills load" {
+    tmp = _make_tmp();
+    try {
+        pkg = os.path.join(tmp, "pkg");
+        home = os.path.join(_user_home(), ".jackal-test-skills-" + _dir_name(tmp)[-6:]);
+        repo = os.path.join(tmp, "repo");
+        _write_text(os.path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
+        _write_skill(os.path.join(repo, ".agents", "skills", "agentproj"), "agentproj", "Agents dir.");
+        _write_skill(os.path.join(repo, ".pi", "skills", "piproj"), "piproj", "Pi dir.");
+        nested = os.path.join(repo, "src", "deep");
+        os.makedirs(nested, exist_ok=True);
+        _write_skill(os.path.join(home, "skills", "userskill"), "userskill", "User dir.");
+        result: dict[str, list[dict[str, any]]] = load_jackal_skills(
+            cwd=nested, package_root=pkg, agent_dir=home
+        );
+        names = _names(result);
+        assert "agentproj" in names, str(names);
+        assert "piproj" in names, str(names);
+        assert "userskill" in names, str(names);
+        by_name: dict[str, dict[str, any]] = {};
+        items: list[dict[str, any]] = result["skills"];
+        for item in items {
+            rec: dict[str, any] = item;
+            by_name[str(rec["name"])] = rec;
+        }
+        assert str(by_name["agentproj"]["source"]) == "project";
+        assert str(by_name["piproj"]["source"]) == "project";
+        assert str(by_name["userskill"]["source"]) == "user";
+    } finally {
+        shutil.rmtree(home, ignore_errors=True);
+        _cleanup(tmp);
+    }
+}
+
+test "nearest project skills dir wins a name collision" {
+    tmp = _make_tmp();
+    try {
+        repo = os.path.join(tmp, "repo");
+        _write_text(os.path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
+        _write_skill(os.path.join(repo, ".agents", "skills", "dupe"), "dupe", "Outer skill.");
+        nested = os.path.join(repo, "inner");
+        _write_skill(os.path.join(nested, ".agents", "skills", "dupe"), "dupe", "Inner skill.");
+        result: dict[str, list[dict[str, any]]] = load_jackal_skills(
+            cwd=nested, package_root=os.path.join(tmp, "pkg"), agent_dir=os.path.join(tmp, "home")
+        );
+        items: list[dict[str, any]] = result["skills"];
+        found: dict[str, any] | None = None;
+        for item in items {
+            rec: dict[str, any] = item;
+            if str(rec["name"]) == "dupe" {
+                found = rec;
+            }
+        }
+        assert found is not None;
+        assert str(found["description"]) == "Inner skill.", str(found["description"]);
+        collisions = _diag_types(result, "collision");
+        assert len(collisions) == 1, str(len(collisions));
+    } finally {
+        _cleanup(tmp);
+    }
+}

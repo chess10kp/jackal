@@ -347,6 +347,27 @@ impl materialize_visible(proj: TranscriptProjection) -> VisibleWindow {
     return win;
 }
 
+impl visible_lines(proj: TranscriptProjection) -> list[str] {
+    win = materialize_visible(proj);
+    if not win.lines {
+        return win.lines;
+    }
+    vh = proj.viewport_height;
+    if vh < 1 {
+        vh = 1;
+    }
+    start = max(0, proj.view.scroll_offset);
+    win_start = max(0, start - proj.overscan);
+    off = start - win_start;
+    out: list[str] = [];
+    i = off;
+    while i < len(win.lines) and len(out) < vh {
+        out.append(str(win.lines[i]));
+        i += 1;
+    }
+    return out;
+}
+
 impl transcript_needs_damage(
     proj: TranscriptProjection, prev_revision: int, next_revision: int
 ) -> bool {

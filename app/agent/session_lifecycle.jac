@@ -1,6 +1,7 @@
 import os;
 import time;
 
+def _load_skills_boot;
 def extensions_status -> ExtensionStatus;
 def _warm_sidecar(base_cwd: str);
 def session_boot(

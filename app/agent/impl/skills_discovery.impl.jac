@@ -73,20 +73,91 @@ impl load_skills_from_dir(dir_path: str, source: str) -> dict[str, list[dict[str
     return _load_skills_from_dir(dir_path, source, True);
 }
 
-impl _find_project_skills_dir(cwd: str) -> str {
+impl _is_repo_root(path: str) -> bool {
+    if not path {
+        return False;
+    }
+    for marker in [".git", "jac.toml", "package.json"] {
+        if os.path.exists(os.path.join(path, marker)) {
+            return True;
+        }
+    }
+    return False;
+}
+
+impl _find_project_skill_dirs(cwd: str) -> list[str] {
+    found: list[str] = [];
     cur = _abs_path(cwd);
     for _hop in range(256) {
-        candidate = os.path.join(cur, ".jackal", "skills");
-        if os.path.isdir(candidate) {
-            return candidate;
+        for name in [".jackal", ".pi", ".agents"] {
+            candidate = os.path.join(cur, name, "skills");
+            if os.path.isdir(candidate) {
+                found.append(candidate);
+            }
+        }
+        if _is_repo_root(cur) {
+            break;
         }
         parent = _dir_name(cur);
         if parent == cur {
-            return "";
+            break;
         }
         cur = parent;
     }
+    return found;
+}
+
+impl _find_project_skills_dir(cwd: str) -> str {
+    dirs = _find_project_skill_dirs(cwd);
+    if dirs {
+        return str(dirs[0]);
+    }
     return "";
+}
+
+impl _pi_agent_dir -> str {
+    env = os.environ.get("PI_CODING_AGENT_DIR", "");
+    if env {
+        return env;
+    }
+    return os.path.join(_user_home(), ".pi", "agent");
+}
+
+impl _home_rooted(p: str) -> bool {
+    home = _abs_path(_user_home());
+    return _path_under(_abs_path(p), home);
+}
+
+impl _user_skill_dirs(home_dir: str) -> list[str] {
+    cands: list[str] = [os.path.join(home_dir, "skills")];
+    if _home_rooted(home_dir) {
+        cands.append(os.path.join(_pi_agent_dir(), "skills"));
+        cands.append(os.path.join(_user_home(), ".agents", "skills"));
+    }
+    out: list[str] = [];
+    seen: set[str] = set();
+    for cand in cands {
+        if cand in seen or not os.path.isdir(cand) {
+            continue;
+        }
+        seen.add(cand);
+        out.append(cand);
+    }
+    return out;
+}
+
+impl _get_source_any(rp: str, user_dirs: list[str], proj_dirs: list[str]) -> str {
+    for proj_dir in proj_dirs {
+        if _path_under(rp, proj_dir) {
+            return "project";
+        }
+    }
+    for user_dir in user_dirs {
+        if _path_under(rp, user_dir) {
+            return "user";
+        }
+    }
+    return "path";
 }
 
 impl _normalize_path(p: str) -> str {
@@ -199,8 +270,8 @@ impl load_jackal_skills(
     all_diags: list[dict[str, any]] = [];
     collision_diags: list[dict[str, any]] = [];
 
-    user_skills_dir = os.path.join(home_dir, "skills");
-    project_skills_dir = _find_project_skills_dir(base_cwd);
+    user_skills_dirs = _user_skill_dirs(home_dir);
+    project_skills_dirs = _find_project_skill_dirs(base_cwd);
 
     if include_defaults {
         _add_loaded(
@@ -210,21 +281,25 @@ impl load_jackal_skills(
             all_diags,
             collision_diags,
         );
-        _add_loaded(
-            _load_skills_from_dir(user_skills_dir, "user"),
-            skill_map,
-            real_paths,
-            all_diags,
-            collision_diags,
-        );
-        if project_skills_dir {
+        for user_skills_dir in user_skills_dirs {
             _add_loaded(
-                _load_skills_from_dir(project_skills_dir, "project"),
+                _load_skills_from_dir(str(user_skills_dir), "user"),
                 skill_map,
                 real_paths,
                 all_diags,
                 collision_diags,
             );
+        }
+        idx = len(project_skills_dirs) - 1;
+        while idx >= 0 {
+            _add_loaded(
+                _load_skills_from_dir(str(project_skills_dirs[idx]), "project"),
+                skill_map,
+                real_paths,
+                all_diags,
+                collision_diags,
+            );
+            idx -= 1;
         }
     }
 
@@ -235,7 +310,7 @@ impl load_jackal_skills(
                 all_diags.append(_warning("skill path does not exist", rp));
                 continue;
             }
-            source = _get_source(rp, user_skills_dir, project_skills_dir);
+            source = _get_source_any(rp, user_skills_dirs, project_skills_dirs);
             if os.path.isdir(rp) {
                 _add_loaded(
                     _load_skills_from_dir(rp, source),

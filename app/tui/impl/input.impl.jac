@@ -262,13 +262,19 @@ impl _handle_key(app: LiveShell, key: str) {
             return;
         }
         if key == "tab" or key == "enter" {
-            (chosen, submit) = _slash_popup_pick(popup, app.shell.prompt.draft, int(app.slash_sel));
-            if not (key == "enter" and submit) {
-                app.shell.prompt.draft = chosen;
-                app.shell.prompt.caret = len(chosen);
-                app.shell.prompt.history_index = -1;
-                app.slash_dismissed = chosen;
-                app.dirty = True;
+            (chosen, _submit) = _slash_popup_pick(
+                popup, app.shell.prompt.draft, int(app.slash_sel)
+            );
+            typed: str = app.shell.prompt.draft.strip();
+            if key == "enter" and typed in ("", "/") {
+                return;
+            }
+            app.shell.prompt.draft = chosen;
+            app.shell.prompt.caret = len(chosen);
+            app.shell.prompt.history_index = -1;
+            app.slash_dismissed = chosen;
+            app.dirty = True;
+            if key == "tab" {
                 return;
             }
         }

@@ -1,6 +1,20 @@
+import os;
+
 def _rule(width: int, ch: str = "─") -> str;
 
 def _meter(value: float, width: int) -> str;
+
+def _pad_to(text: str, width: int) -> str;
+
+def _justify(left: str, right: str, width: int) -> str;
+
+def _cwd_label -> str;
+
+def _mode_badge(mode: str) -> str;
+
+def _header_lines(app: LiveShell) -> list[str];
+
+def _welcome_lines(app: LiveShell) -> list[str];
 
 def _next_id(app: LiveShell) -> str;
 

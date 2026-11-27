@@ -183,7 +183,9 @@ impl compact_now -> str {
 }
 
 impl _ensure_mode_system_prompt {
-    desired: str = system_prompt_for_mode(SYSTEM_PROMPT, get_mode_state());
+    desired: str = append_skills_to_prompt(
+        system_prompt_for_mode(SYSTEM_PROMPT, get_mode_state()), cached_skills()
+    );
     if not history {
         history.append({"role": "system", "content": desired});
         return;
@@ -195,6 +197,7 @@ impl _ensure_mode_system_prompt {
         current: str = str(history[i].get("content", ""));
         if (
             current == SYSTEM_PROMPT
+            or current.startswith(SYSTEM_PROMPT)
             or "## Plan mode (active)" in current
             or "## Ask mode (active)" in current
         ) {

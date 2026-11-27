@@ -21,6 +21,7 @@ glob SLASH_BUILTINS: dict[str, str] = {
     "clear": "clear conversation history (starts a new session)",
     "new": "start a new session",
     "compact": "summarize older history to free context",
+    "reload": "reload skills and rules from disk",
     "context": "show context-window usage",
     "mode": "show or set dev mode (normal|auto-accept|yolo|plan|ask)",
     "logout": "remove a stored provider credential",

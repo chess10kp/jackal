@@ -1,3 +1,7 @@
+impl _load_skills_boot {
+    refresh_skills();
+}
+
 impl extensions_status -> ExtensionStatus {
     st = ExtensionStatus(
         phase=plugins.phase,
@@ -121,6 +125,7 @@ impl session_boot(
         }
         rt.handler = _run_command_hooked;
     }
+    _load_skills_boot();
     plugins.mcp_status.clear();
     plugins.mcp_notices.clear();
     plugins.mcp_specs.clear();

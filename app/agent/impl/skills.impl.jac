@@ -130,3 +130,58 @@ impl skill_read_allowlist(skills: list[dict[str, any]]) -> dict[str, list[str]] 
     }
     return {"files": files, "roots": roots};
 }
+
+impl cached_skills -> list[dict[str, any]] {
+    if not SKILLS_LOADED {
+        reload_skills();
+    }
+    return SKILLS_CACHE;
+}
+
+impl skills_diagnostics -> list[dict[str, any]] {
+    if not SKILLS_LOADED {
+        reload_skills();
+    }
+    return SKILLS_DIAGNOSTICS;
+}
+
+impl reload_skills -> list[dict[str, any]] {
+    loaded: list[dict[str, any]] = [];
+    diags: list[dict[str, any]] = [];
+    try {
+        catalog: dict[str, list[dict[str, any]]] = load_jackal_skills();
+        loaded = list(catalog["skills"]);
+        diags = list(catalog["diagnostics"]);
+    } except Exception as exc {
+        diags = [{"type": "error", "message": str(exc), "path": ""}];
+    }
+    SKILLS_CACHE.clear();
+    for skill in loaded {
+        SKILLS_CACHE.append(skill);
+    }
+    SKILLS_DIAGNOSTICS.clear();
+    for diag in diags {
+        SKILLS_DIAGNOSTICS.append(diag);
+    }
+    SKILLS_LOADED = True;
+    return SKILLS_CACHE;
+}
+
+impl refresh_skills -> list[dict[str, any]] {
+    skills: list[dict[str, any]] = reload_skills();
+    allow: dict[str, list[str]] = skill_read_allowlist(skills);
+    set_skill_read_allowlist(allow["files"], allow["roots"]);
+    return skills;
+}
+
+impl skill_catalog -> str {
+    return format_skills_for_prompt(cached_skills());
+}
+
+impl skill_names -> list[str] {
+    names: list[str] = [];
+    for skill in cached_skills() {
+        names.append(str(skill.get("name", "")));
+    }
+    return names;
+}

@@ -117,6 +117,13 @@ with entry:__main__ {
                 }
                 kind = "command" if text.startswith("/") else "user";
             }
+            if text.startswith("/skill:") {
+                expanded_skill: str = expand_skill_command(text, cached_skills());
+                if expanded_skill != text {
+                    text = expanded_skill;
+                    kind = "user";
+                }
+            }
             if kind == "command" {
                 reply = handle_command(text);
                 if reply is None {

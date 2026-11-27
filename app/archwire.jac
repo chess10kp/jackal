@@ -97,6 +97,7 @@ graph import {
         set_mode,
     }
     agent.session ++> tui.overlay { get_model, model_preferences }
+    agent.session ++> tui.core { get_model }
     agent.session ++> tui.picker_actions { get_history, restore_history, get_model }
     agent.session ++> tui.runtime { run_turn, cancel_active_turn }
     agent.session ++> tui.shell { session_boot, get_model, set_mode, get_mode, drain_mcp_notices }
@@ -122,9 +123,13 @@ graph import {
         is_valid_session_id,
     }
     agent.sessions ++> tui.picker_actions { list_sessions }
-    agent.skills ++> tui.commands { load_jackal_skills, expand_skill_command }
+    agent.skills ++> main { cached_skills, expand_skill_command, refresh_skills, skill_names }
+    agent.skills ++> tui.commands { cached_skills, expand_skill_command, refresh_skills, skill_names }
     agent.skills ++> tui.context { _load_ignore_rules, _match_ignore_pattern }
-    agent.skills ++> tui.picker_actions { load_jackal_skills }
+    agent.skills ++> tui.core { cached_skills }
+    agent.skills ++> tui.shell { skills_diagnostics }
+    agent.skills ++> tui.overlay { cached_skills }
+    agent.skills ++> tui.picker_actions { cached_skills }
     agent.tasks ++> tui.input { load_tasks, format_tasks_list }
     agent.tasks ++> tui.picker_actions { load_tasks, format_tasks_list, task_counts }
     constraints.algebra ++> ui.layout_compile_emit {
@@ -169,6 +174,8 @@ graph import {
     }
     ui.emulated_terminal ++> e2e.harness { EmulatedTerminal }
     ui.emulated_terminal ++> tui.harness { EmulatedTerminal }
+    ui.fuzzy ++> tui.overlay { fuzzy_rank }
+    ui.fuzzy ++> tui.picker_base { fuzzy_rank }
     ui.input ++> tui.input { HostEvent, TextEvent, KeyEvent, PasteEvent, coalesce_events }
     ui.input ++> tui.shell { InputNormalizer }
     ui.input ++> tui.state { InputNormalizer }
@@ -206,11 +213,11 @@ graph import {
         set_follow_tail,
     }
     ui.transcript ++> tui.input { set_follow_tail }
-    ui.transcript ++> tui.overlay { materialize_visible }
+    ui.transcript ++> tui.overlay { visible_lines }
     ui.transcript ++> tui.picker_actions { apply_transcript_revision }
     ui.transcript ++> tui.shell { bind_transcript, set_follow_tail }
     ui.transcript ++> tui.state { TranscriptProjection, TranscriptMessage }
-    ui.width ++> tui.core { truncate_text }
+    ui.width ++> tui.core { display_width, truncate_text }
     ui.width ++> tui.overlay { display_width, truncate_text }
     ui.width ++> tui.window { display_width, truncate_text }
 }
@@ -847,6 +854,9 @@ graph import agent {
     subagents ++> chains { resolve_jackal_root, frontmatter_string, parse_frontmatter, _abs_path }
     system ++> agent_tools { SYSTEM_PROMPT }
     include system ++> session { SYSTEM_PROMPT }
+    skills ++> session_lifecycle { refresh_skills }
+    tools ++> skills { set_skill_read_allowlist }
+    skills ++> session_turn { append_skills_to_prompt, cached_skills }
     system ++> session_turn { SYSTEM_PROMPT }
     tasks ++> agent_tools {
         load_tasks,
@@ -983,7 +993,7 @@ graph import tui {
     context ++> picker_actions { _skills_picker_entries }
     core ++> commands { _push_turn }
     core ++> input { _push_turn, _scroll_transcript }
-    core ++> overlay { _prompt_prefix, _prompt_lines }
+    core ++> overlay { _header_lines, _prompt_prefix, _prompt_lines, _welcome_lines }
     core ++> picker_actions { _push_turn, _meter }
     core ++> runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout }
     core ++> shell { _push_turn, _install_layout }
@@ -1032,7 +1042,7 @@ graph import tui {
     state ++> core { LiveShell }
     state ++> harness { LiveShell }
     state ++> input { LiveShell }
-    state ++> overlay { LiveShell }
+    state ++> overlay { LiveShell, SLASH_BUILTINS }
     state ++> picker_actions { LiveShell }
     state ++> picker_base { LiveShell }
     state ++> runtime { LiveShell }

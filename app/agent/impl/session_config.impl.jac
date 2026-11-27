@@ -41,10 +41,10 @@ impl _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]] {
         raw_env: any = ent.get("env");
         if isinstance(raw_env, dict) {
             for (env_k, env_v) in raw_env.items() {
-                env[str(env_k)] = str(env_v);
+                env[str(env_k)] = _expand_env_value(str(env_v));
             }
         }
-        cwd: str = str(ent.get("cwd", "") or "");
+        cwd: str = _expand_tilde(str(ent.get("cwd", "") or ""));
         enabled: bool = True;
         raw_enabled: any = ent.get("enabled", True);
         if isinstance(raw_enabled, bool) {
@@ -82,7 +82,7 @@ impl _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]] {
             }
         }
         if stype in ("http", "streamable-http", "streamable_http") {
-            url: str = str(ent.get("url", "") or "");
+            url: str = _expand_env_value(_expand_tilde(str(ent.get("url", "") or "")));
             if not url.startswith(("http://", "https://")) {
                 continue;
             }
@@ -90,7 +90,7 @@ impl _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]] {
             raw_hdrs: any = ent.get("headers");
             if isinstance(raw_hdrs, dict) {
                 for (hk, hv) in raw_hdrs.items() {
-                    headers[str(hk)] = str(hv);
+                    headers[str(hk)] = _expand_env_value(str(hv));
                 }
             }
             out[str(name)] = {
@@ -116,10 +116,10 @@ impl _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]] {
         if not isinstance(cmd, list) or not cmd {
             continue;
         }
-        parts: list[str] = [str(c) for c in cmd];
+        parts: list[str] = [_expand_tilde(str(c)) for c in cmd];
         extra: any = ent.get("args");
         if isinstance(extra, list) {
-            parts.extend([str(a) for a in extra]);
+            parts.extend([_expand_tilde(str(a)) for a in extra]);
         }
         out[str(name)] = {
             "type": "stdio",
@@ -277,27 +277,129 @@ impl _load_json_dict(path: str) -> dict[str, any] {
     return out;
 }
 
-impl mcp_config(cwd: str) -> dict[str, any] {
-    user: dict[str, any] = _load_json_dict(_user_config_path());
-    proj: dict[str, any] = load_project_config(cwd);
-    raw_u: any = user.get("mcp");
-    raw_p: any = proj.get("mcp");
-    um: dict[str, any] = raw_u if isinstance(raw_u, dict) else {};
-    pm: dict[str, any] = raw_p if isinstance(raw_p, dict) else {};
-    merged: dict[str, any] = dict(um);
-    for (key, val) in pm.items() {
-        if key == "servers" and isinstance(val, dict) {
-            raw_us: any = merged.get("servers");
-            us: dict[str, any] = raw_us if isinstance(raw_us, dict) else {};
-            servers: dict[str, any] = dict(us);
-            for (sname, sent) in val.items() {
-                servers[sname] = sent;
+impl _mcp_servers_map(raw_cfg: dict[str, any]) -> dict[str, any] {
+    out: dict[str, any] = {};
+    raw_mcp: any = raw_cfg.get("mcp") if isinstance(raw_cfg, dict) else None;
+    if isinstance(raw_mcp, dict) {
+        raw_servers: any = raw_mcp.get("servers");
+        if isinstance(raw_servers, dict) {
+            for (name, ent) in raw_servers.items() {
+                if isinstance(ent, dict) and str(name) {
+                    out[str(name)] = dict(ent);
+                }
             }
-            merged["servers"] = servers;
-        } else {
-            merged[key] = val;
         }
     }
+    raw_top: any = raw_cfg.get("mcpServers") if isinstance(raw_cfg, dict) else None;
+    if isinstance(raw_top, dict) {
+        for (name2, ent2) in raw_top.items() {
+            if isinstance(ent2, dict) and str(name2) {
+                out[str(name2)] = dict(ent2);
+            }
+        }
+    }
+    return out;
+}
+
+impl _mcp_file_servers(path: str) -> dict[str, any] {
+    return _mcp_servers_map(_load_json_dict(path));
+}
+
+impl _mcp_project_files(cwd: str) -> list[str] {
+    found: list[str] = [];
+    cur: str = os.path.abspath(cwd or os.getcwd());
+    for _hop in range(64) {
+        for rel in [
+            os.path.join(".jackal", "mcp.json"),
+            os.path.join(".pi", "mcp.json"),
+            ".mcp.json",
+        ] {
+            cand: str = os.path.join(cur, str(rel));
+            if os.path.isfile(cand) {
+                found.append(cand);
+            }
+        }
+        parent: str = os.path.dirname(cur);
+        if parent == cur {
+            break;
+        }
+        cur = parent;
+    }
+    out: list[str] = [];
+    idx: int = len(found) - 1;
+    while idx >= 0 {
+        out.append(found[idx]);
+        idx -= 1;
+    }
+    return out;
+}
+
+impl _expand_env_value(value: str) -> str {
+    try {
+        return os.path.expandvars(str(value));
+    } except Exception {
+        return str(value);
+    }
+}
+
+impl _expand_tilde(path: str) -> str {
+    raw: str = str(path);
+    if raw == "~" or raw.startswith("~/") {
+        return os.path.expanduser(raw);
+    }
+    return raw;
+}
+
+impl mcp_config(cwd: str) -> dict[str, any] {
+    merged: dict[str, any] = {};
+    servers: dict[str, any] = {};
+    user_path: str = _user_config_path();
+    user: dict[str, any] = _load_json_dict(user_path);
+    raw_u: any = user.get("mcp");
+    if isinstance(raw_u, dict) {
+        for (key, val) in raw_u.items() {
+            if key != "servers" {
+                merged[key] = val;
+            }
+        }
+    }
+    for (name, ent) in _mcp_servers_map(user).items() {
+        servers[name] = ent;
+    }
+    agent_dir: str = os.environ.get("JACKAL_AGENT_DIR", "");
+    home: str = os.path.expanduser("~");
+    user_files: list[str] = [];
+    if agent_dir {
+        user_files.append(os.path.join(agent_dir, "mcp.json"));
+    }
+    user_files.append(os.path.join(home, ".pi", "agent", "mcp.json"));
+    user_files.append(os.path.join(home, ".jackal", "mcp.json"));
+    for path in user_files {
+        if path == user_path or not os.path.isfile(str(path)) {
+            continue;
+        }
+        for (name2, ent2) in _mcp_file_servers(str(path)).items() {
+            servers[name2] = ent2;
+        }
+    }
+    for path2 in _mcp_project_files(cwd) {
+        for (name3, ent3) in _mcp_file_servers(str(path2)).items() {
+            servers[name3] = ent3;
+        }
+    }
+    proj: dict[str, any] = load_project_config(cwd);
+    raw_p: any = proj.get("mcp");
+    if isinstance(raw_p, dict) {
+        for (key2, val2) in raw_p.items() {
+            if key2 != "servers" {
+                merged[key2] = val2;
+            }
+        }
+    }
+    for (name4, ent4) in _mcp_servers_map(proj).items() {
+        servers[name4] = ent4;
+    }
+    merged["servers"] = servers;
     return {"mcp": merged};
 }
 

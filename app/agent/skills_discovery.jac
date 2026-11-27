@@ -7,7 +7,17 @@ def _load_skills_from_dir(
     root_dir: str = "",
 ) -> dict[str, list[dict[str, any]]];
 def load_skills_from_dir(dir_path: str, source: str) -> dict[str, list[dict[str, any]]];
+def _find_project_skill_dirs(cwd: str) -> list[str];
+
 def _find_project_skills_dir(cwd: str) -> str;
+
+def _is_repo_root(path: str) -> bool;
+
+def _pi_agent_dir -> str;
+
+def _home_rooted(p: str) -> bool;
+def _user_skill_dirs(home_dir: str) -> list[str];
+def _get_source_any(rp: str, user_dirs: list[str], proj_dirs: list[str]) -> str;
 
 def _normalize_path(p: str) -> str;
 

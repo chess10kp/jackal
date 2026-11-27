@@ -21,6 +21,15 @@ def _register_resource_tool(reg: ToolRegistry, server_name: str, client: McpClie
 def mcp_server_specs(cfg: dict[str, any]) -> dict[str, list[str]];
 def _user_config_path -> str;
 def _load_json_dict(path: str) -> dict[str, any];
+def _mcp_servers_map(raw_cfg: dict[str, any]) -> dict[str, any];
+
+def _mcp_file_servers(path: str) -> dict[str, any];
+
+def _mcp_project_files(cwd: str) -> list[str];
+
+def _expand_env_value(value: str) -> str;
+
+def _expand_tilde(path: str) -> str;
 def mcp_config(cwd: str) -> dict[str, any];
 def mcp_configured_specs -> dict[str, list[str]];
 def _legacy_mcp_sources(agent_dir: str) -> list[str];

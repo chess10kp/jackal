@@ -130,3 +130,32 @@ test "project_visible_spans uses markdown styles for md messages" {
     styles = [str(s.get("style_id", "")) for s in spans];
     assert "heading" in styles or any("Hello" in str(s.get("text", "")) for s in spans);
 }
+
+test "visible_lines keeps the tail of a huge message inside the viewport" {
+    view = TranscriptView(key="transcript", follow_tail=True);
+    proj = bind_transcript(view, "src", width=98, height=24);
+    set_follow_tail(proj, True);
+    body = "stream word " * 1600 + "\nTAIL-MARKER-9x4";
+    msgs: list[TranscriptMessage] = [
+        TranscriptMessage(message_id="m1", content="› go", content_rev=1),
+        TranscriptMessage(message_id="m2", content=body, content_rev=1),
+    ];
+    apply_transcript_revision(proj, 1, msgs);
+    lines = visible_lines(proj);
+    assert len(lines) == 24, str(len(lines));
+    assert lines[-1] == "TAIL-MARKER-9x4", repr(lines[-1]);
+    assert lines[0] != "", repr(lines[0]);
+}
+
+test "visible_lines trims overscan and honours a manual scroll offset" {
+    view = TranscriptView(key="transcript", follow_tail=False);
+    proj = bind_transcript(view, "src", width=20, height=4);
+    apply_transcript_revision(proj, 1, _msgs(30));
+    proj.view.scroll_offset = 10;
+    set_follow_tail(proj, False);
+    lines = visible_lines(proj);
+    assert len(lines) == 4, str(len(lines));
+    assert lines[0].startswith("line-5"), repr(lines[0]);
+    assert lines[2].startswith("line-6"), repr(lines[2]);
+    assert not lines[-1].startswith("line-7"), repr(lines[-1]);
+}

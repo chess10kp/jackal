@@ -47,6 +47,14 @@ impl _run_slash(app: LiveShell, line: str) -> str {
         apply_transcript_revision(app.proj, 0, app.messages);
         return "new session" if line == "/new" else "history cleared";
     }
+    if line == "/reload" {
+        try {
+            skills: list[dict[str, any]] = refresh_skills();
+        } except Exception as e {
+            return "ERROR: reload failed: " + str(e);
+        }
+        return ("reloaded skills: " + str(len(skills)) + " (" + ", ".join(skill_names()) + ")");
+    }
     if line == "/compact" {
         if app.phase == "streaming" {
             return "a turn is running — /abort first";
@@ -243,14 +251,28 @@ impl _run_slash(app: LiveShell, line: str) -> str {
     }
     if line.startswith("/skill:") {
         try {
-            catalog: dict[str, list[dict[str, any]]] = load_jackal_skills();
+            skills: list[dict[str, any]] = cached_skills();
         } except Exception as e {
             return "ERROR: failed to load skills: " + str(e);
         }
-        expanded = expand_skill_command(line, catalog["skills"]);
+        expanded = expand_skill_command(line, skills);
         if expanded == line {
             unknown = line[7:].split(" ", 1)[0];
             return "unknown skill: " + unknown + " (/skills for the list)";
+        }
+        skill_name = line[7:].split(" ", 1)[0].strip();
+        for skill in skills {
+            if str(skill.get("name", "")) != skill_name {
+                continue;
+            }
+            label = "⏺ skill " + skill_name;
+            desc = str(skill.get("description", ""));
+            if desc {
+                label += "  " + desc[:70];
+            }
+            _push_turn(app, "tool", label);
+            _push_turn(app, "tool", "    " + str(skill.get("filePath", "")));
+            break;
         }
         _begin_assistant_reply(app, line, expanded);
         return "";

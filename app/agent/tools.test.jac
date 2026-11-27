@@ -164,3 +164,41 @@ test "run_command children do not inherit JAC_HANDOFF" {
         }
     }
 }
+
+test "skill read allowlist opens registered skill files inside the sandbox guard" {
+    tmp: str = tempfile.mkdtemp();
+    sandbox: str = f"{tmp}/sandbox";
+    skill_dir: str = f"{tmp}/skills/demo";
+    os.makedirs(sandbox, exist_ok=True);
+    os.makedirs(skill_dir, exist_ok=True);
+    fh: any = open(f"{skill_dir}/SKILL.md", "w");
+    fh.write("---\nname: demo\ndescription: Demo skill.\n---\n\nBody.\n");
+    fh.close();
+    cwd = os.getcwd();
+    old = os.environ.get("JACKAL_SANDBOX_ROOT");
+    try {
+        os.chdir(sandbox);
+        os.environ["JACKAL_SANDBOX_ROOT"] = sandbox;
+        try {
+            resolve_path(f"{skill_dir}/SKILL.md");
+            assert False, "unregistered skill file must be rejected";
+        } except ValueError {}
+        set_skill_read_allowlist([f"{skill_dir}/SKILL.md"], [skill_dir + "/"]);
+        assert resolve_path(f"{skill_dir}/SKILL.md") == f"{skill_dir}/SKILL.md";
+        assert resolve_path(f"{skill_dir}/scripts/run.sh") == f"{skill_dir}/scripts/run.sh";
+        try {
+            resolve_path(f"{tmp}/skills/other/SKILL.md");
+            assert False, "sibling skill dir must still be rejected";
+        } except ValueError {}
+        assert read_file(f"{skill_dir}/SKILL.md").startswith("---");
+    } finally {
+        clear_skill_read_allowlist();
+        os.chdir(cwd);
+        if old is None {
+            os.environ.pop("JACKAL_SANDBOX_ROOT", None);
+        } else {
+            os.environ["JACKAL_SANDBOX_ROOT"] = old;
+        }
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}

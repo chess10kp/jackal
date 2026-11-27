@@ -262,17 +262,8 @@ impl _model_completion_candidates(prefix: str) -> list[list[str]] {
         seen[active] = True;
     }
     filtered: list[str] = [];
-    if not p {
-        filtered = pool[:8];
-    } else {
-        for mid in pool {
-            if p in mid.lower() {
-                filtered.append(mid);
-                if len(filtered) >= 8 {
-                    break;
-                }
-            }
-        }
+    for idx in fuzzy_rank(p, pool, 8) {
+        filtered.append(str(pool[idx]));
     }
     out: list[list[str]] = [];
     for mid in filtered {
@@ -286,6 +277,55 @@ impl _model_completion_candidates(prefix: str) -> list[list[str]] {
             desc = account_model_label(mid);
         }
         out.append(["/model " + mid, desc]);
+    }
+    return out;
+}
+
+impl _skill_completion_candidates(prefix: str) -> list[list[str]] {
+    rows: list[str] = [];
+    descs: dict[str, str] = {};
+    for skill in cached_skills() {
+        name = str(skill.get("name", ""));
+        if not name {
+            continue;
+        }
+        label = "/skill:" + name;
+        rows.append(label);
+        descs[label] = str(skill.get("description", ""));
+    }
+    out: list[list[str]] = [];
+    for idx in fuzzy_rank(prefix.strip(), rows, 8) {
+        label = str(rows[idx]);
+        out.append([label, descs.get(label, "")]);
+    }
+    return out;
+}
+
+impl _slash_command_candidates(prefix: str) -> list[list[str]] {
+    rows: list[str] = [];
+    descs: dict[str, str] = {};
+    for name in SLASH_BUILTINS {
+        label = "/" + str(name);
+        rows.append(label);
+        descs[label] = str(SLASH_BUILTINS[name]);
+    }
+    for skill in cached_skills() {
+        sname = str(skill.get("name", ""));
+        if not sname {
+            continue;
+        }
+        label = "/skill:" + sname;
+        rows.append(label);
+        descs[label] = str(skill.get("description", ""));
+    }
+    out: list[list[str]] = [];
+    for idx in fuzzy_rank(prefix.strip(), rows, 8) {
+        label = str(rows[idx]);
+        desc = descs.get(label, "");
+        if len(desc) > 60 {
+            desc = desc[:57] + "…";
+        }
+        out.append([label, desc]);
     }
     return out;
 }
@@ -306,16 +346,36 @@ impl _slash_popup_state(app: LiveShell) -> list[list[str]] | None {
         return None;
     }
     trimmed_start = raw.lstrip();
+    if not trimmed_start.startswith("/") {
+        return None;
+    }
     if trimmed_start.startswith("/model") {
         rest = trimmed_start[len("/model"):];
-        if rest == "" or (rest and rest[0] == " ") {
-            pref = rest.strip();
-            cands = _model_completion_candidates(pref);
+        if rest == "" or rest[0] == " " {
+            cands = _model_completion_candidates(rest.strip());
             if cands {
                 return cands;
             }
             return None;
         }
+    }
+    if trimmed_start.startswith("/skill:") {
+        body = trimmed_start[len("/skill:"):];
+        if " " in body {
+            return None;
+        }
+        cands = _skill_completion_candidates(body);
+        if cands {
+            return cands;
+        }
+        return None;
+    }
+    if " " in trimmed_start {
+        return None;
+    }
+    cands = _slash_command_candidates(trimmed_start);
+    if cands {
+        return cands;
     }
     return None;
 }
@@ -358,12 +418,16 @@ impl _slash_popup_rows(app: LiveShell, matches: list[list[str]]) -> list[str] {
 }
 
 impl _transcript_lines(app: LiveShell) -> list[str] {
-    win = materialize_visible(app.proj);
-    return win.lines;
+    lines = visible_lines(app.proj);
+    if lines {
+        return lines;
+    }
+    return _welcome_lines(app);
 }
 
 impl _paint(app: LiveShell) {
     lines = _transcript_lines(app);
+    header_lines = _header_lines(app);
     prompt_lines = _prompt_lines(app);
     popup: list[list[str]] | None = _slash_popup_state(app);
     popup_rows: list[str] = [];
@@ -407,8 +471,10 @@ impl _paint(app: LiveShell) {
         _paint_overlay(app, overlay);
     }
 
+    set_node_content(app.renderer, app.shell.header, header_lines);
     set_node_content(app.renderer, app.shell.transcript, lines);
     set_node_content(app.renderer, app.shell.prompt, popup_rows + prompt_lines);
+    mark_semantic_dirty(app.renderer, app.shell.header);
     mark_semantic_dirty(app.renderer, app.shell.transcript);
     mark_semantic_dirty(app.renderer, app.shell.prompt);
     mark_layout_dirty(app.renderer, app.shell.screen);

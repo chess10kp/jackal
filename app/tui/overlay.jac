@@ -6,6 +6,8 @@ def _picker_popup_rows(app: LiveShell) -> list[str];
 def _ui_select_popup_rows(app: LiveShell) -> list[str];
 def _paint_overlay(app: LiveShell, lines: list[str], outer_width: int = 48);
 def _model_completion_candidates(prefix: str) -> list[list[str]];
+def _skill_completion_candidates(prefix: str) -> list[list[str]];
+def _slash_command_candidates(prefix: str) -> list[list[str]];
 def _popup_suppressed(raw: str, dismissed: str) -> bool;
 def _slash_popup_state(app: LiveShell) -> list[list[str]] | None;
 def _slash_popup_pick(matches: list[list[str]], draft: str, sel: int) -> tuple[str, bool];

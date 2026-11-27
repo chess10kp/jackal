@@ -1,6 +1,7 @@
 impl print_banner {
     print("jackal - all-Jac agent harness");
-    print(f"model: {_session.get_model()}   cwd: {os.getcwd()}");
+    skills: list[str] = skill_names();
+    print(f"model: {_session.get_model()}   cwd: {os.getcwd()}   skills: {len(skills)}");
     print("/help for commands, /exit to quit");
 }
 
@@ -17,6 +18,9 @@ impl print_help {
             "  /logout PROV   remove a stored provider credential\n"
             "  /compact       summarize older history to free context\n"
             "  /mode [NAME]   show or set dev mode (normal|auto-accept|yolo|plan|ask)\n"
+            "  /reload        reload skills from disk\n"
+            "  /skills        list available skills\n"
+            "  /skill:NAME    run a skill (/skill:NAME args…)\n"
             "  /commands      list extension commands\n"
             "  /exit          quit",
     );
@@ -34,6 +38,21 @@ impl handle_command(line: str) -> str | None {
         _session.clear_history();
         _session.set_current_session_id("");
         return "history cleared";
+    }
+    if line == "/skills" {
+        names: list[str] = skill_names();
+        if not names {
+            return "no skills found (~/.jackal/skills, ~/.agents/skills, .agents/skills, .pi/skills)";
+        }
+        lines: list[str] = ["available skills:"];
+        for name in names {
+            lines.append("  /skill:" + name);
+        }
+        return "\n".join(lines);
+    }
+    if line.startswith("/skill:") {
+        unknown = line[7:].split(" ", 1)[0];
+        return "unknown skill: " + unknown + " (/skills for the list)";
     }
     if line == "/mcp" {
         mcp_rows: list[str] = _session.mcp_status_lines();
@@ -65,6 +84,14 @@ impl handle_command(line: str) -> str | None {
             return _session.mcp_prompt(str(toks[0]), str(toks[1]), args_json);
         }
         return "usage: /mcp [restart [NAME] | resources [SERVER [URI]] | SERVER PROMPT [JSON_ARGS]]";
+    }
+    if line == "/reload" {
+        try {
+            reloaded: list[dict[str, any]] = refresh_skills();
+        } except Exception as e {
+            return "ERROR: reload failed: " + str(e);
+        }
+        return "reloaded skills: " + str(len(reloaded));
     }
     if line == "/compact" {
         return _session.compact_now();
@@ -303,6 +330,7 @@ impl apply_cli_options(opts: dict[str, any]) -> str {
 }
 
 impl run_print(prompt: str, opts: dict[str, any]) -> int {
+    prompt = expand_skill_command(prompt, cached_skills());
     fmt: str = str(opts["output_format"]);
     errors: list[str] = [];
     stats: dict[str, any] = {"tools": 0, "secs": 0.0};
