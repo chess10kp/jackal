@@ -103,7 +103,7 @@ impl expand_skill_command(text: str, skills: list[dict[str, any]]) -> str {
 
 impl load_skill_by_dir(dir_name: str, package_root: str = "") -> str {
     pkg_base = package_root or _resolve_package_root();
-    fpath = os.path.join(pkg_base, "pi", "skills", dir_name, "SKILL.md");
+    fpath = os.path.join(pkg_base, "agent", "skills", dir_name, "SKILL.md");
     if not os.path.isfile(fpath) {
         return "";
     }

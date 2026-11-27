@@ -196,10 +196,10 @@ test "load_jackal_skills merges roots with precedence, sorting, collisions" {
     tmp = _make_tmp();
     try {
         pkg = os.path.join(tmp, "pkg");
-        _write_skill(os.path.join(pkg, "pi", "skills", "zeta"), "zeta", "Built-in zeta.");
-        _write_skill(os.path.join(pkg, "pi", "skills", "alpha"), "alpha", "Built-in alpha.");
+        _write_skill(os.path.join(pkg, "agent", "skills", "zeta"), "zeta", "Built-in zeta.");
+        _write_skill(os.path.join(pkg, "agent", "skills", "alpha"), "alpha", "Built-in alpha.");
         dupe_builtin = _write_skill(
-            os.path.join(pkg, "pi", "skills", "dupe"), "dupe", "Builtin dupe."
+            os.path.join(pkg, "agent", "skills", "dupe"), "dupe", "Builtin dupe."
         );
 
         home = os.path.join(tmp, "home");
@@ -247,7 +247,7 @@ test "load_jackal_skills merges roots with precedence, sorting, collisions" {
             package_root=pkg,
             agent_dir=home,
             include_defaults=False,
-            skill_paths=[os.path.join(pkg, "pi", "skills", "alpha")],
+            skill_paths=[os.path.join(pkg, "agent", "skills", "alpha")],
         );
         assert _names(only_paths) == ["alpha"];
         nested_cwd = os.path.join(proj, "deep", "deeper");
@@ -397,7 +397,7 @@ test "load_skill_by_dir returns stripped bodies and empty on misses" {
     tmp = _make_tmp();
     try {
         _write_skill(
-            os.path.join(tmp, "pi", "skills", "realone"),
+            os.path.join(tmp, "agent", "skills", "realone"),
             "realone",
             "Real one.",
             body="Real body here.",
@@ -405,7 +405,7 @@ test "load_skill_by_dir returns stripped bodies and empty on misses" {
         assert load_skill_by_dir("realone", package_root=tmp) == "Real body here.";
         assert load_skill_by_dir("missing", package_root=tmp) == "";
         _write_bytes_as_latin1(
-            os.path.join(tmp, "pi", "skills", "corrupt", "SKILL.md"), "\xff\xfe\x00\xff"
+            os.path.join(tmp, "agent", "skills", "corrupt", "SKILL.md"), "\xff\xfe\x00\xff"
         );
         assert load_skill_by_dir("corrupt", package_root=tmp) == "";
     } finally {
@@ -446,11 +446,11 @@ test "skill_read_allowlist yields absolute files and rooted base dirs" {
     }
 }
 
-test "real jackal catalog under pi/skills parses read-only" {
+test "real jackal catalog under agent/skills parses read-only" {
     probe = os.getcwd();
     repo = "";
     for _hop in range(8) {
-        if os.path.isdir(os.path.join(probe, "pi", "skills")) {
+        if os.path.isdir(os.path.join(probe, "agent", "skills")) {
             repo = probe;
             break;
         }
@@ -478,7 +478,7 @@ test "real jackal catalog under pi/skills parses read-only" {
             assert name != "";
             assert desc != "";
             assert os.path.isfile(str(s["filePath"]));
-            assert str(s["filePath"]).startswith(os.path.join(repo, "pi", "skills"));
+            assert str(s["filePath"]).startswith(os.path.join(repo, "agent", "skills"));
             assert str(s["source"]) == "builtin";
             if prev {
                 assert prev <= name;

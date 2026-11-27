@@ -40,11 +40,13 @@ stopping startup.
 ### Discovery roots
 
 Precedence is lowest to highest; a later root replaces an earlier skill with the
-same name and emits a `collision` diagnostic.
+same name and emits a `collision` diagnostic. The bundle Jackal ships lives in
+`<package-root>/agent/skills` (next to the `agent/` sources), not under `pi/`;
+the `pi` rows below are compatibility roots for an existing Pi setup.
 
 | Order | Root | Source tag |
 |-------|------|------------|
-| 1 | `<package-root>/pi/skills` | `builtin` |
+| 1 | `<package-root>/agent/skills` | `builtin` |
 | 2 | `$JACKAL_AGENT_DIR/skills` (default `<repo>/pi/skills`) | `user` |
 | 3 | `$PI_CODING_AGENT_DIR/skills` (default `~/.pi/agent/skills`) | `user` |
 | 4 | `~/.agents/skills` | `user` |

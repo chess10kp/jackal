@@ -42,7 +42,7 @@ impl handle_command(line: str) -> str | None {
     if line == "/skills" {
         names: list[str] = skill_names();
         if not names {
-            return "no skills found (~/.jackal/skills, ~/.agents/skills, .agents/skills, .pi/skills)";
+            return "no skills found (agent/skills, ~/.jackal/skills, ~/.agents/skills, .agents/skills, .pi/skills)";
         }
         lines: list[str] = ["available skills:"];
         for name in names {

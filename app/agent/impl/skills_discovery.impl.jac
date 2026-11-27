@@ -239,11 +239,11 @@ impl _add_loaded(
 
 impl _resolve_package_root -> str {
     env = os.environ.get("JACKAL_AGENT_DIR");
-    if env and os.path.isdir(os.path.join(env, "pi", "skills")) {
+    if env and os.path.isdir(os.path.join(env, "agent", "skills")) {
         return _abs_path(env);
     }
     root_env = os.environ.get("JACKAL_ROOT");
-    if root_env and os.path.isdir(os.path.join(root_env, "pi", "skills")) {
+    if root_env and os.path.isdir(os.path.join(root_env, "agent", "skills")) {
         return _abs_path(root_env);
     }
     return os.getcwd();
@@ -275,7 +275,7 @@ impl load_jackal_skills(
 
     if include_defaults {
         _add_loaded(
-            _load_skills_from_dir(os.path.join(pkg_root, "pi", "skills"), "builtin"),
+            _load_skills_from_dir(os.path.join(pkg_root, "agent", "skills"), "builtin"),
             skill_map,
             real_paths,
             all_diags,
