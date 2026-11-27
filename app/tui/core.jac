@@ -29,5 +29,9 @@ def _install_layout(app: LiveShell);
 def _prompt_prefix(mode: str) -> str;
 
 def _prompt_lines(app: LiveShell) -> list[str];
-def _transcript_total_height(app: LiveShell) -> int;
 def _scroll_transcript(app: LiveShell, delta: int);
+def _scroll_transcript_page(app: LiveShell, direction: int);
+def _scroll_transcript_prompt(app: LiveShell, direction: int);
+def _scroll_transcript_top(app: LiveShell);
+def _scroll_transcript_bottom(app: LiveShell);
+def _transcript_following(app: LiveShell) -> bool;

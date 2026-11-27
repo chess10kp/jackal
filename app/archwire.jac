@@ -209,8 +209,12 @@ graph import {
     ui.transcript ++> tui.core {
         TranscriptMessage,
         apply_transcript_revision,
-        measure_message_height,
-        set_follow_tail,
+        scroll_bottom,
+        scroll_lines,
+        scroll_page,
+        scroll_prompt,
+        scroll_state,
+        scroll_top,
     }
     ui.transcript ++> tui.input { set_follow_tail }
     ui.transcript ++> tui.overlay { visible_lines }
@@ -992,7 +996,15 @@ graph import tui {
     context ++> input { _format_mentions, _expand_quoted_context, _insert_into_draft }
     context ++> picker_actions { _skills_picker_entries }
     core ++> commands { _push_turn }
-    core ++> input { _push_turn, _scroll_transcript }
+    core ++> input {
+        _push_turn,
+        _scroll_transcript,
+        _scroll_transcript_bottom,
+        _scroll_transcript_page,
+        _scroll_transcript_prompt,
+        _scroll_transcript_top,
+        _transcript_following,
+    }
     core ++> overlay { _header_lines, _prompt_prefix, _prompt_lines, _welcome_lines }
     core ++> picker_actions { _push_turn, _meter }
     core ++> runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout }

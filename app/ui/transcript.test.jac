@@ -159,3 +159,72 @@ test "visible_lines trims overscan and honours a manual scroll offset" {
     assert lines[2].startswith("line-6"), repr(lines[2]);
     assert not lines[-1].startswith("line-7"), repr(lines[-1]);
 }
+
+test "scroll_lines clamps and detaches from the tail" {
+    view = TranscriptView(key="transcript", follow_tail=True);
+    proj = bind_transcript(view, "src", width=60, height=4);
+    apply_transcript_revision(proj, 1, _msgs(20));
+    total = int(scroll_state(proj)["total"]);
+    assert total == 20, str(total);
+    assert bool(scroll_state(proj)["following"]);
+    assert scroll_lines(proj, 3) == proj.view.scroll_offset;
+    off = scroll_lines(proj, -2);
+    assert off == 14, str(off);
+    assert not bool(scroll_state(proj)["following"]);
+    assert scroll_lines(proj, -100) == 0;
+    assert scroll_lines(proj, 100) == 16;
+    assert bool(scroll_state(proj)["following"]);
+}
+
+test "scroll_page steps a viewport minus one line" {
+    view = TranscriptView(key="transcript", follow_tail=True);
+    proj = bind_transcript(view, "src", width=60, height=6);
+    apply_transcript_revision(proj, 1, _msgs(40));
+    assert scroll_page(proj, -1) == 40 - 6 - 5;
+    assert scroll_page(proj, 1) == 40 - 6;
+    assert bool(scroll_state(proj)["following"]);
+    assert scroll_page(proj, 1) == 40 - 6;
+}
+
+test "scroll_top and scroll_bottom move the window" {
+    view = TranscriptView(key="transcript", follow_tail=True);
+    proj = bind_transcript(view, "src", width=60, height=4);
+    apply_transcript_revision(proj, 1, _msgs(30));
+    assert scroll_top(proj) == 0;
+    st = scroll_state(proj);
+    assert int(st["hidden_above"]) == 0;
+    assert int(st["hidden_below"]) == 26;
+    assert not bool(st["following"]);
+    assert scroll_bottom(proj) == 26;
+    assert bool(scroll_state(proj)["following"]);
+}
+
+test "scroll_prompt jumps between user turns" {
+    view = TranscriptView(key="transcript", follow_tail=False);
+    proj = bind_transcript(view, "src", width=60, height=4);
+    msgs: list[TranscriptMessage] = [];
+    for i in range(12) {
+        msgs.append(
+            TranscriptMessage(
+                message_id="p" + str(i),
+                content="ask-" + str(i),
+                content_rev=1,
+                style_rev=1,
+                role="user" if i % 2 == 0 else "assistant",
+            ),
+        );
+    }
+    apply_transcript_revision(proj, 1, msgs);
+    proj.view.scroll_offset = 5;
+    set_follow_tail(proj, False);
+    assert scroll_prompt(proj, -1) == 4;
+    assert scroll_prompt(proj, -1) == 2;
+    assert scroll_prompt(proj, -1) == 0;
+    assert scroll_prompt(proj, -1) == 0;
+    assert scroll_prompt(proj, 1) == 2;
+    assert scroll_prompt(proj, 1) == 4;
+    assert scroll_prompt(proj, 1) == 6;
+    assert scroll_prompt(proj, 1) == 8;
+    assert scroll_prompt(proj, 1) == 8;
+    assert bool(scroll_state(proj)["following"]);
+}

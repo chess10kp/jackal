@@ -80,12 +80,26 @@ impl _handle_picker_key(app: LiveShell, key: str) {
         }
         return;
     }
-    if (key == "up" or key == "k") and len(options) > 0 {
+    if (key == "up" or key == "k" or key == "ctrl+p") and len(options) > 0 {
         p["selected"] = (sel - 1) % len(options);
         app.dirty = True;
-    } elif (key == "down" or key == "j") and len(options) > 0 {
+    } elif (key == "down" or key == "j" or key == "ctrl+n") and len(options) > 0 {
         p["selected"] = (sel + 1) % len(options);
         app.dirty = True;
+    } elif key == "page_up" and len(options) > 0 {
+        p["selected"] = max(0, sel - max(1, min(10, app.rows - 6)));
+        app.dirty = True;
+    } elif key == "page_down" and len(options) > 0 {
+        p["selected"] = min(len(options) - 1, sel + max(1, min(10, app.rows - 6)));
+        app.dirty = True;
+    } elif key == "home" and len(options) > 0 {
+        p["selected"] = 0;
+        app.dirty = True;
+        return;
+    } elif key == "end" and len(options) > 0 {
+        p["selected"] = len(options) - 1;
+        app.dirty = True;
+        return;
     } elif key == "enter" and len(options) > 0 {
         idx = min(sel, len(options) - 1);
         chosen_id = str(ids[idx]) if idx < len(ids) else "";
@@ -284,20 +298,44 @@ impl _handle_key(app: LiveShell, key: str) {
             return;
         }
     }
-    if key == "alt+ctrl+k" {
-        _scroll_transcript(app, -(max(1, app.proj.viewport_height) - 1));
+    if key == "alt+ctrl+k" or key == "alt+page_up" {
+        _scroll_transcript_page(app, -1);
         return;
     }
-    if key == "alt+ctrl+j" {
-        _scroll_transcript(app, max(1, app.proj.viewport_height) - 1);
+    if key == "alt+ctrl+j" or key == "alt+page_down" {
+        _scroll_transcript_page(app, 1);
         return;
     }
-    if key == "page_up" {
-        _scroll_transcript(app, -(max(1, app.proj.viewport_height) - 1));
+    if key == "page_up" or key == "shift+page_up" {
+        _scroll_transcript_page(app, -1);
         return;
     }
-    if key == "page_down" {
-        _scroll_transcript(app, max(1, app.proj.viewport_height) - 1);
+    if key == "page_down" or key == "shift+page_down" {
+        _scroll_transcript_page(app, 1);
+        return;
+    }
+    if key == "shift+up" {
+        _scroll_transcript(app, -1);
+        return;
+    }
+    if key == "shift+down" {
+        _scroll_transcript(app, 1);
+        return;
+    }
+    if key == "ctrl+up" or key == "ctrl+shift+up" or key == "alt+ctrl+p" {
+        _scroll_transcript_prompt(app, -1);
+        return;
+    }
+    if key == "ctrl+down" or key == "ctrl+shift+down" or key == "alt+ctrl+n" {
+        _scroll_transcript_prompt(app, 1);
+        return;
+    }
+    if key == "ctrl+home" or key == "ctrl+shift+home" {
+        _scroll_transcript_top(app);
+        return;
+    }
+    if key == "ctrl+end" or key == "ctrl+shift+end" {
+        _scroll_transcript_bottom(app);
         return;
     }
     if key == "left" or key == "ctrl+b" {
@@ -375,6 +413,10 @@ impl _handle_key(app: LiveShell, key: str) {
         if app.phase == "streaming" {
             cancel_active_turn();
             app.dirty = True;
+            return;
+        }
+        if not str(app.shell.prompt.draft).strip() and not _transcript_following(app) {
+            _scroll_transcript_bottom(app);
             return;
         }
         app.running = False;

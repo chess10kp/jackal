@@ -84,6 +84,20 @@ impl _header_lines(app: LiveShell) -> list[str] {
         _mode_badge(app.mode) + " · " + str(skills_n) + " skill" + ("" if skills_n == 1 else "s")
     );
     right2 = "/ help · @ files · shift+tab mode";
+    try {
+        st = scroll_state(app.proj);
+        if not bool(st.get("following", True)) {
+            above = int(st.get("hidden_above", 0));
+            below = int(st.get("hidden_below", 0));
+            right2 = (
+                "▲ "
+                + str(above)
+                + " · ▼ "
+                + str(below)
+                + " · ctrl+end follows · shift+↑↓ lines"
+            );
+        }
+    } except Exception {}
     return [_justify(left1, right1, w), _justify(left2, right2, w)];
 }
 
@@ -131,7 +145,7 @@ impl _push_turn(app: LiveShell, role: str, body: str) -> str {
         content = "\n" + content;
     }
     app.messages = app.messages + [
-        TranscriptMessage(message_id=mid, content=content, content_rev=1),
+        TranscriptMessage(message_id=mid, content=content, content_rev=1, role=role),
     ];
     _commit_messages(app);
     return mid;
@@ -146,6 +160,7 @@ impl _rewrite_turn(app: LiveShell, message_id: str, role: str, body: str) {
                     message_id=message_id,
                     content=format_turn(role, body),
                     content_rev=message.content_rev + 1,
+                    role=role,
                 ),
             );
         } else {
@@ -175,7 +190,12 @@ impl _finish_turn(app: LiveShell, message_id: str, role: str, body: str) {
         return;
     }
     kept.append(
-        TranscriptMessage(message_id=_next_id(app), content=format_turn(role, body), content_rev=1)
+        TranscriptMessage(
+            message_id=_next_id(app),
+            content=format_turn(role, body),
+            content_rev=1,
+            role=role,
+        )
     );
     app.messages = kept;
     _commit_messages(app);
@@ -211,32 +231,35 @@ impl _prompt_lines(app: LiveShell) -> list[str] {
     return [_rule(w), body];
 }
 
-impl _transcript_total_height(app: LiveShell) -> int {
-    total = 0;
-    for message in app.proj.messages {
-        total += measure_message_height(app.proj, message, app.proj.viewport_width);
-    }
-    return total;
-}
 
 impl _scroll_transcript(app: LiveShell, delta: int) {
-    proj = app.proj;
     if delta == 0 {
         return;
     }
-    vh = max(1, proj.viewport_height);
-    if delta > 0 and proj.view.follow_tail {
-        return;
-    }
-    if delta < 0 and proj.view.follow_tail {
-        set_follow_tail(proj, False);
-    }
-    total = _transcript_total_height(app);
-    max_off = max(0, total - vh);
-    off = min(max(0, proj.view.scroll_offset + delta), max_off);
-    proj.view.scroll_offset = off;
-    if off >= max_off and not proj.view.follow_tail {
-        set_follow_tail(proj, True);
-    }
+    scroll_lines(app.proj, delta);
     app.dirty = True;
+}
+
+impl _scroll_transcript_page(app: LiveShell, direction: int) {
+    scroll_page(app.proj, direction);
+    app.dirty = True;
+}
+
+impl _scroll_transcript_prompt(app: LiveShell, direction: int) {
+    scroll_prompt(app.proj, direction);
+    app.dirty = True;
+}
+
+impl _scroll_transcript_top(app: LiveShell) {
+    scroll_top(app.proj);
+    app.dirty = True;
+}
+
+impl _scroll_transcript_bottom(app: LiveShell) {
+    scroll_bottom(app.proj);
+    app.dirty = True;
+}
+
+impl _transcript_following(app: LiveShell) -> bool {
+    return bool(scroll_state(app.proj).get("following", True));
 }

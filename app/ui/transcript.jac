@@ -3,7 +3,8 @@ obj TranscriptMessage {
         content: str = "",
         content_rev: int = 0,
         style_rev: int = 0,
-        format: str = "auto";
+        format: str = "auto",
+        role: str = "";
 }
 
 obj MeasureCache {
@@ -71,3 +72,12 @@ def transcript_needs_damage(
     proj: TranscriptProjection, prev_revision: int, next_revision: int
 ) -> bool;
 def set_follow_tail(proj: TranscriptProjection, follow: bool);
+def max_scroll_offset(proj: TranscriptProjection) -> int;
+def _clamp_scroll(proj: TranscriptProjection, offset: int) -> int;
+def _prompt_offsets(proj: TranscriptProjection) -> list[int];
+def scroll_lines(proj: TranscriptProjection, delta: int) -> int;
+def scroll_page(proj: TranscriptProjection, direction: int) -> int;
+def scroll_top(proj: TranscriptProjection) -> int;
+def scroll_bottom(proj: TranscriptProjection) -> int;
+def scroll_prompt(proj: TranscriptProjection, direction: int) -> int;
+def scroll_state(proj: TranscriptProjection) -> dict[str, any];

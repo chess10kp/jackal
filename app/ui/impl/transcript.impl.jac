@@ -188,6 +188,7 @@ impl apply_transcript_revision(
                 content=message.content,
                 content_rev=message.content_rev,
                 style_rev=message.style_rev,
+                role=message.role,
             ),
         );
         snap[message.message_id] = _snapshot_key(message.content_rev, message.style_rev);
@@ -387,4 +388,145 @@ impl set_follow_tail(proj: TranscriptProjection, follow: bool) {
         proj.anchor_message_id = aid;
         proj.anchor_line_offset = aoff;
     }
+}
+
+impl max_scroll_offset(proj: TranscriptProjection) -> int {
+    vh = proj.viewport_height;
+    if vh < 1 {
+        vh = 1;
+    }
+    return max(0, _total_height(proj) - vh);
+}
+
+impl _clamp_scroll(proj: TranscriptProjection, offset: int) -> int {
+    top = max_scroll_offset(proj);
+    if offset < 0 {
+        offset = 0;
+    }
+    if offset > top {
+        offset = top;
+    }
+    proj.view.scroll_offset = offset;
+    if offset >= top {
+        set_follow_tail(proj, True);
+    }
+    return offset;
+}
+
+impl scroll_lines(proj: TranscriptProjection, delta: int) -> int {
+    if delta == 0 {
+        return proj.view.scroll_offset;
+    }
+    if proj.view.follow_tail {
+        if delta > 0 {
+            return proj.view.scroll_offset;
+        }
+        proj.view.follow_tail = False;
+        proj.view.scroll_offset = max_scroll_offset(proj);
+    }
+    if delta < 0 {
+        proj.view.follow_tail = False;
+    }
+    return _clamp_scroll(proj, proj.view.scroll_offset + delta);
+}
+
+impl scroll_page(proj: TranscriptProjection, direction: int) -> int {
+    vh = proj.viewport_height;
+    if vh < 1 {
+        vh = 1;
+    }
+    step = max(1, vh - 1);
+    if direction < 0 {
+        return scroll_lines(proj, -step);
+    }
+    return scroll_lines(proj, step);
+}
+
+impl scroll_top(proj: TranscriptProjection) -> int {
+    set_follow_tail(proj, False);
+    proj.view.scroll_offset = 0;
+    return 0;
+}
+
+impl scroll_bottom(proj: TranscriptProjection) -> int {
+    set_follow_tail(proj, True);
+    return _clamp_scroll(proj, max_scroll_offset(proj));
+}
+
+impl _prompt_offsets(proj: TranscriptProjection) -> list[int] {
+    out: list[int] = [];
+    ranges = _line_ranges(proj);
+    for i in range(len(ranges)) {
+        role = "";
+        if i < len(proj.messages) {
+            role = str(proj.messages[i].role);
+        }
+        if role == "user" {
+            out.append(int(ranges[i]["start"]));
+        }
+    }
+    return out;
+}
+
+impl scroll_prompt(proj: TranscriptProjection, direction: int) -> int {
+    offsets = _prompt_offsets(proj);
+    if not offsets {
+        return proj.view.scroll_offset;
+    }
+    cur = proj.view.scroll_offset;
+    if proj.view.follow_tail {
+        cur = max_scroll_offset(proj);
+    }
+    target = -1;
+    if direction < 0 {
+        for off in offsets {
+            if off < cur {
+                target = off;
+            }
+        }
+        if target < 0 {
+            return scroll_top(proj);
+        }
+    } else {
+        for off in offsets {
+            if off > cur {
+                target = off;
+                break;
+            }
+        }
+        if target < 0 {
+            return scroll_bottom(proj);
+        }
+    }
+    set_follow_tail(proj, False);
+    return _clamp_scroll(proj, target);
+}
+
+impl scroll_state(proj: TranscriptProjection) -> dict[str, any] {
+    vh = proj.viewport_height;
+    if vh < 1 {
+        vh = 1;
+    }
+    total = _total_height(proj);
+    top = max(0, total - vh);
+    offset = proj.view.scroll_offset;
+    if proj.view.follow_tail {
+        offset = top;
+    }
+    if offset < 0 {
+        offset = 0;
+    }
+    if offset > top {
+        offset = top;
+    }
+    hidden_above = offset;
+    hidden_below = max(0, total - offset - vh);
+    return {
+        "offset": offset,
+        "total": total,
+        "viewport": vh,
+        "hidden_above": hidden_above,
+        "hidden_below": hidden_below,
+        "following": bool(proj.view.follow_tail),
+    };
 }

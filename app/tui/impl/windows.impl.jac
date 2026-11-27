@@ -48,11 +48,25 @@ impl _handle_window_key(app: LiveShell, key: str) -> bool {
         _close_top_window(app);
         return True;
     }
-    if (key == "up" or key == "down") and win.selected >= 0 and len(win.rows) > 0 {
+    if (
+        key in ["up", "down", "page_up", "page_down", "home", "end"]
+        and win.selected >= 0
+        and len(win.rows) > 0
+    ) {
+        page = max(1, min(10, app.rows - 6));
+        last = len(win.rows) - 1;
         if key == "up" {
             win.selected = max(0, int(win.selected) - 1);
+        } elif key == "down" {
+            win.selected = min(last, int(win.selected) + 1);
+        } elif key == "page_up" {
+            win.selected = max(0, int(win.selected) - page);
+        } elif key == "page_down" {
+            win.selected = min(last, int(win.selected) + page);
+        } elif key == "home" {
+            win.selected = 0;
         } else {
-            win.selected = min(len(win.rows) - 1, int(win.selected) + 1);
+            win.selected = last;
         }
         app.dirty = True;
         return True;
