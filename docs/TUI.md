@@ -22,13 +22,25 @@ below is what a user sees; `app/tui/` is the driver, `app/ui/` the framework.
 
 ## Transcript
 
-| Role | Shape |
-|------|-------|
-| user | `› text` |
-| assistant | text, markdown-rendered |
-| tool call | `⏺ name` + `   args` |
-| tool result | `  ↳ summary` (or `  ↳ (empty)`) |
-| skill load | `⏺ skill NAME — description` + the `SKILL.md` path |
+Roles are shown with colour, not with an ASCII gutter:
+
+| Role | Colour | Shape |
+|------|--------|-------|
+| user | light blue `109` | the message text, no `>` marker |
+| assistant | terminal default | text, markdown-rendered |
+| tool call | amber `179` | `⏺ name` + dim indented args |
+| tool result | grey `245`, dim | `  ↳ summary` (or `  ↳ (empty)`) |
+| skill load | magenta `141`, bold | `⏺ skill NAME — description` + dim `SKILL.md` path |
+
+The palette lives in `app/tui/theme.jac` (`THEME_*`), so a role's colour is one
+constant away from changing. The renderer splits a line into styled spans via
+`app/ui/paint_style.jac`, keyed by the transcript line's role; line numbers are
+mapped back through wrapping, so colour survives long wrapped output.
+
+Chrome uses the same palette: the brand and the prompt gate are accent blue, the
+mode badge is tinted by mode (green normal, blue plan, amber auto-accept, red
+yolo, magenta ask), hints are faint grey, window borders are `240`, titles are
+accent bold, and a selected row is white on `238`.
 
 Long output is wrapped and measured; the viewport only materialises what fits
 (plus a small overscan), and the painter trims that overscan so the last line of
@@ -68,6 +80,12 @@ consistent:
 
 `/skills`, `/sessions`, `/checkpoints`, `/model` and friends open pickers;
 `/mcp` opens a status window (`r` restarts the selected server).
+
+Bare `/` opens the command palette with **every** command (plus `/skill:NAME`
+entries), best matches first, in a scrolling window: up to 8 rows with
+`… N more` markers, so arrowing past the eighth row keeps scrolling rather than
+hiding the selection. `/model`, `/skill:` and `/skill:NAME` complete the same
+way against models and skills.
 
 ## `@` file mentions
 

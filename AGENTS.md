@@ -137,9 +137,9 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 | Path | Role |
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
-| `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview; bodies in `tui/impl/` |
+| `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
 | `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport`; tools/tool_spec/registry; approvals/modes; auth (`auth*`, `openai_*` account login); MCP client; sessions/tasks/checkpoints/skills/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks; bodies in `agent/impl/` |
-| `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion) |
+| `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion), `paint_style.jac` (per-line styled spans used by the renderer) |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
 | `app/cordis/core.jac` | Cordis-style composition core (revertible effects + reactive coeffects) |
