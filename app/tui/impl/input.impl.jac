@@ -298,6 +298,31 @@ impl _handle_key(app: LiveShell, key: str) {
             return;
         }
     }
+    mention: any = None;
+    if popup is None {
+        mention = _mention_popup_state(app);
+    }
+    if mention is not None {
+        count = len(list(mention.get("matches", [])));
+        if key == "up" {
+            app.slash_sel = (int(app.slash_sel) - 1 + count) % count;
+            app.dirty = True;
+            return;
+        }
+        if key == "down" {
+            app.slash_sel = (int(app.slash_sel) + 1) % count;
+            app.dirty = True;
+            return;
+        }
+        if key == "tab" or key == "enter" {
+            _accept_mention(app);
+            return;
+        }
+        if key == "escape" {
+            _dismiss_mention(app);
+            return;
+        }
+    }
     if key == "alt+ctrl+k" or key == "alt+page_up" {
         _scroll_transcript_page(app, -1);
         return;

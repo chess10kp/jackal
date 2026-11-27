@@ -52,6 +52,20 @@ impl _picker_filtered(p: dict[str, any]) -> tuple[list[str], list[str]] {
     if not filt {
         return (options, ids);
     }
+    if len(options) > 600 {
+        sub_options: list[str] = [];
+        sub_ids: list[str] = [];
+        for idx in range(len(options)) {
+            if filt in str(options[idx]).lower() {
+                sub_options.append(str(options[idx]));
+                sub_ids.append(str(ids[idx]) if idx < len(ids) else "");
+            }
+        }
+        if len(sub_options) >= 3 {
+            options = sub_options;
+            ids = sub_ids;
+        }
+    }
     vis_options: list[str] = [];
     vis_ids: list[str] = [];
     for idx in fuzzy_rank(filt, options) {

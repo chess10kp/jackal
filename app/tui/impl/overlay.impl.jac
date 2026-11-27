@@ -430,6 +430,10 @@ impl _paint(app: LiveShell) {
     header_lines = _header_lines(app);
     prompt_lines = _prompt_lines(app);
     popup: list[list[str]] | None = _slash_popup_state(app);
+    mention: any = None;
+    if popup is None {
+        mention = _mention_popup_state(app);
+    }
     popup_rows: list[str] = [];
     if _picker_state(app) is not None {
         popup_rows = _picker_popup_rows(app);
@@ -439,6 +443,8 @@ impl _paint(app: LiveShell) {
         popup_rows = _ui_select_popup_rows(app);
     } elif popup is not None {
         popup_rows = _slash_popup_rows(app, popup);
+    } elif mention is not None {
+        popup_rows = _mention_popup_rows(app, mention);
     }
     set_node_contract(
         app.renderer,

@@ -38,6 +38,7 @@ graph import {
     agent.compaction ++> tui.commands { compute_context_usage }
     agent.context_input ++> tui.context {
         expand_context_input,
+        get_current_file_mention,
         is_valid_file_path,
         parse_line_range,
         _load_file_slice,
@@ -174,6 +175,7 @@ graph import {
     }
     ui.emulated_terminal ++> e2e.harness { EmulatedTerminal }
     ui.emulated_terminal ++> tui.harness { EmulatedTerminal }
+    ui.fuzzy ++> tui.context { fuzzy_match }
     ui.fuzzy ++> tui.overlay { fuzzy_rank }
     ui.fuzzy ++> tui.picker_base { fuzzy_rank }
     ui.input ++> tui.input { HostEvent, TextEvent, KeyEvent, PasteEvent, coalesce_events }
@@ -221,6 +223,7 @@ graph import {
     ui.transcript ++> tui.picker_actions { apply_transcript_revision }
     ui.transcript ++> tui.shell { bind_transcript, set_follow_tail }
     ui.transcript ++> tui.state { TranscriptProjection, TranscriptMessage }
+    ui.width ++> tui.context { truncate_text }
     ui.width ++> tui.core { display_width, truncate_text }
     ui.width ++> tui.overlay { display_width, truncate_text }
     ui.width ++> tui.window { display_width, truncate_text }
@@ -993,7 +996,15 @@ graph import e2e {
 graph import tui {
     commands ++> input { _resume_session, _handle_ui_modal_key, _tick_ui_modal, _run_slash }
     context ++> commands { _open_explorer_picker }
-    context ++> input { _format_mentions, _expand_quoted_context, _insert_into_draft }
+    context ++> input {
+        _accept_mention,
+        _dismiss_mention,
+        _expand_quoted_context,
+        _format_mentions,
+        _insert_into_draft,
+        _mention_popup_state,
+    }
+    context ++> overlay { _mention_popup_rows, _mention_popup_state }
     context ++> picker_actions { _skills_picker_entries }
     core ++> commands { _push_turn }
     core ++> input {
@@ -1068,6 +1079,7 @@ graph import tui {
     window ++> state { WindowState }
     window ++> windows { WindowState, window_lines }
     windows ++> commands { _picker_state, _ui_modal_state, _close_top_window, _open_window }
+    windows ++> context { _picker_state, _ui_modal_state }
     windows ++> input { _picker_state, _handle_window_key, _ui_modal_state }
     windows ++> overlay { _picker_state, _window_paint_lines, _ui_modal_state, _approval_state }
     windows ++> picker_actions { _picker_state }

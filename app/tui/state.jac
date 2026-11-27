@@ -72,5 +72,6 @@ obj LiveShell {
         auth_flow: dict[str, any] = {},
         auth_data: dict[str, any] = {},
         slash_sel: int = 0,
-        slash_dismissed: str = "";
+        slash_dismissed: str = "",
+        mention_dismissed: str = "";
 }

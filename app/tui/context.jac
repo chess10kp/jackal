@@ -1,5 +1,32 @@
 import os;
 import re;
+import json;
+import subprocess;
+import time;
+
+glob _FILE_INDEX_TTL_S: float = 5.0,
+     _FILE_INDEX_LIMIT: int = 20000,
+     _FILE_SEARCH_SCAN: int = 4000,
+     _FILE_INDEX_CACHE: dict[str, any] = {},
+     _FILE_FRECENCY_CACHE: dict[str, any] = {},
+     _FILE_FRECENCY_LOADED: bool = False,
+     _FILE_FRECENCY_FILE: str = "file-frecency.json";
+
+def _git_file_list(cwd: str) -> list[str] | None;
+def _index_walk(dir_path: str, base_root: str, depth: int, out: list[str]);
+def _walk_file_list(cwd: str) -> list[str];
+def file_index_paths(cwd: str) -> list[str];
+def _frecency_path -> str;
+def _load_frecency -> dict[str, any];
+def _frecency_bonus(cwd: str, rel: str) -> int;
+def record_file_use(cwd: str, rel: str);
+def file_search(cwd: str, query: str, limit: int = 8) -> list[list[str]];
+def _mention_token(app: LiveShell) -> dict[str, any] | None;
+def _mention_popup_state(app: LiveShell) -> dict[str, any] | None;
+def _mention_popup_rows(app: LiveShell, state: dict[str, any]) -> list[str];
+def _accept_mention(app: LiveShell) -> bool;
+def _dismiss_mention(app: LiveShell);
+
 def _explorer_walk(dir_path: str, base_root: str, depth: int, out: list[str]);
 
 def _explorer_file_entries(cwd: str) -> dict[str, list[str]];
