@@ -65,7 +65,14 @@ Directories named with a leading `.` and `node_modules` are skipped, and
 - **System prompt**: at session start (and on every mode refresh) the catalog
   of visible skills is appended to the system prompt as `<available_skills>`
   with each skill's name, description, and absolute `SKILL.md` path. Full
-  instructions stay out of context until the model reads the file.
+  instructions stay out of context until the model asks for them.
+- **`skill` tool**: the model loads a skill by name
+  (`skill {"name": "pdf-tools"}`); the result is the `<skill name= location=>`
+  block with the SKILL.md body, the note that relative paths resolve against
+  the skill directory, and a listing of the files beside SKILL.md so the model
+  knows what it can ask for. `skill {"name": "...", "file": "references/api.md"}`
+  reads one of those files (paths outside the skill directory are refused).
+  An unknown name returns the available names instead of failing silently.
 - **Read allowance**: skill files and their directories are added to the read
   tool's allowlist, so `read_file` works on a skill even when
   `JACKAL_SANDBOX_ROOT` is set and the skill lives outside the sandbox.
@@ -84,7 +91,7 @@ Directories named with a leading `.` and `node_modules` are skipped, and
 | TUI + CLI | `/reload` | re-scan skills and rules from disk |
 | CLI | `/skills` | lists `/skill:NAME` entries |
 
-The TUI also shows the load as a `⏺ skill NAME — description` row plus the
+The TUI also shows the load as a `● skill NAME — description` row plus the
 `SKILL.md` path, the same shape as a tool call.
 
 ## MCP servers
@@ -129,7 +136,8 @@ file can pin its own command; there is no per-field merge.
 ```
 
 - `command` + `args` select stdio; `url` selects streamable HTTP. `type` is
-  optional (`stdio`, `http`, `streamable-http`); `sse` is not supported.
+  optional (`stdio`, `http`, `streamable-http`) and inferred from the entry
+  (`url` with no `command` means HTTP); `sse` is not supported.
 - `env`, `headers`, and `url` values expand `${ENV}` references; `command`,
   `args`, and `cwd` expand a leading `~/`.
 - `enabled: false` keeps the entry listed but never connects (shown as
@@ -149,13 +157,76 @@ Legacy client configs (`<agent-dir>/mcp.json`, `~/.cursor/mcp.json`, VS Code's
 - Servers connect in the background at `session_boot`; the first turn waits up
   to `JACKAL_MCP_WAIT_S` (default 10) seconds for them. A tool call revives a
   dropped stdio client once before failing.
-- `/mcp` opens the status window (↑↓ select, `r` restart, esc close);
-  `/mcp restart NAME`, `/mcp resources SERVER URI`, and
-  `/mcp SERVER PROMPT [JSON_ARGS]` work from both the TUI and the CLI.
 - Server notifications and import notices surface as transcript rows
   (`drain_mcp_notices`).
 - Missing/README-level failures are visible in `/mcp` with the command line and
-  the connection error.
+  the connection error. An HTTP server that answers `401` is reported as
+  `needs login` with `/mcp login NAME` in the message.
+
+### `/mcp` commands
+
+The same surface works in the TUI and in the CLI/REPL:
+
+| Command | Effect |
+|---------|--------|
+| `/mcp` | TUI: status window; CLI: server list with source files |
+| `/mcp show [NAME]` | one server: type, url/command, header names, env names, sign-in state, live status |
+| `/mcp add [--global\|--project] [--no-login] [--header K=V]… NAME URL` | add an HTTP server |
+| `/mcp add [--global\|--project] [--env K=V]… NAME -- COMMAND [ARGS…]` | add a stdio server |
+| `/mcp remove NAME` | delete the entry from every file that defines it, plus its stored login |
+| `/mcp login [--no-browser] NAME` | OAuth sign-in for an HTTP server |
+| `/mcp logout NAME` | delete the stored credentials |
+| `/mcp restart NAME` | reconnect one server |
+| `/mcp resources [SERVER [URI]]` | list/read resources |
+| `/mcp SERVER PROMPT [JSON_ARGS]` | fetch an MCP prompt |
+
+`--global` (the default) writes `<JACKAL_AGENT_DIR>/mcp.json`; `--project`
+writes `./.mcp.json`. `--header` values may be quoted when they contain spaces
+(`--header "Authorization=Bearer x"`). Argument parsing is `shlex`-based, so
+quoting behaves like a shell.
+
+### The `/mcp` window: setup without typing commands
+
+Bare `/mcp` opens a window that can do everything above:
+
+- `↑↓` move, `enter` opens the highlighted server's **action menu** (Show
+  config, Reconnect, Sign in / Sign out, Remove, Back), `esc` backs out of the
+  menu, a second `esc` closes the window.
+- `a` opens the **add form**: `name`, `type`, `url`/`command`, `scope`. Type to
+  edit the focused field, `tab` flips HTTP ↔ stdio, `enter` moves to the next
+  field and submits on the last one, `backspace` edits, `esc` cancels. Submitting
+  writes the config file, reconnects the server, and starts a sign-in when the
+  server asks for one (unless `--no-login` semantics apply).
+- `r` reconnects, `i` signs in, `o` signs out, `x` removes, `d` shows config for
+  the selected server without opening the menu.
+
+### OAuth sign-in
+
+Remote servers that use OAuth need no credentials in `mcp.json`:
+
+```json
+{ "mcpServers": { "sentry": { "url": "https://mcp.sentry.dev/mcp" } } }
+```
+
+`/mcp login sentry` runs the standard flow: probe the endpoint, read the
+`WWW-Authenticate: Bearer resource_metadata=…` hint (falling back to
+`/.well-known/oauth-protected-resource`), fetch the authorization-server
+metadata, register a client (`registration_endpoint`, PKCE/S256, loopback
+redirect on an ephemeral `127.0.0.1` port), open the browser, catch the callback
+on the loopback socket, exchange the code, and store the tokens.
+
+- Tokens live in `<JACKAL_AGENT_DIR>/mcp-auth.json`, keyed `name|url` (a legacy
+  `url`-only key is still read), with the client registration, token endpoint,
+  scopes, resource, and `tokens` (`access_token`, `refresh_token`,
+  `token_type`, `scope`, `expires_at`). The file is written `0600`.
+- A stored token is replayed as `Authorization: Bearer …` unless the entry sets
+  its own `Authorization` header; an expired one is refreshed first, and the TUI
+  completes a pending sign-in in the background (the transcript shows
+  `signed in to NAME` and the server reconnects).
+- `/mcp logout NAME` deletes the entry. A `401` with no stored credentials shows
+  as `needs login` in the window instead of a connection error.
+- `--no-browser` prints the authorization URL instead of opening it; the
+  loopback listener still finishes the flow.
 
 ## Tests
 
@@ -166,6 +237,10 @@ neojac test agent/session_turn.jac  # system prompt carries the catalog
 neojac test agent/tools.jac         # sandbox + skill read allowance
 neojac test agent/session_config.jac # mcp config sources, env expansion, specs
 neojac test agent/mcp.jac           # protocol: stdio, http, prompts, resources
+neojac test agent/mcp_admin.jac     # /mcp add|remove|show file editing and parsing
+neojac test agent/mcp_auth.jac      # OAuth discovery, PKCE login, refresh, logout
+neojac test agent/agent_tools.jac   # the skill tool: body, reference files, errors
+neojac test tui/mcp.jac             # status rows, action menu, add form
 neojac test ui/fuzzy.jac            # fuzzy ranking used by pickers/completion
 neojac test ui/transcript.jac       # visible-window tail handling
 ```
