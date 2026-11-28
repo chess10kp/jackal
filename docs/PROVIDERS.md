@@ -15,6 +15,7 @@ overridable with `PI_CODING_AGENT_DIR` (the same variable Pi itself honours).
 | `auth.json` | Provider credentials. Merged into every lookup, so a key stored by Pi works here without copying. Pi-only providers (`cursor`, `opencode`, …) are reported but skipped. |
 | `settings.json` | `defaultProvider` + `defaultModel` become the startup model when `JACKAL_MODEL` is unset. |
 | `models.json` | An `openai.baseUrl` becomes `OPENAI_COMPAT_BASE` (compatible endpoints appear as models here). |
+| `models-store.json` | The model ids Pi discovered per provider. `/model` lists these first, then jackal's static list, so the picker matches what Pi shows. |
 | `mcp.json` | Merged into the MCP server list (see [`SKILLS-AND-MCP.md`](SKILLS-AND-MCP.md)). |
 
 Jackal's own agent directory is `JACKAL_AGENT_DIR` (run scripts default it to
@@ -52,6 +53,23 @@ its own and leaves a one-line transcript notice:
 using pi credentials; dropped duplicate jackal copies: deepseek
 ```
 
+Pi's ChatGPT login (the `openai` entry, which is `type: "oauth"` rather than an
+API key) is copied into jackal's `<agent-dir>/openai-accounts.json` as the
+active account, with the subject/email read from the access token. It is
+imported on `/connect` and on startup, so `openai/*` models work without
+`/login openai`. `/connect` verifies it and says which case you are in:
+
+```text
+imported pi's ChatGPT login (openai): verified — openai/* models work without /login openai
+imported pi's ChatGPT login (openai) but it is not usable: HTTP Error 400 … — sign in again with `pi` and rerun /connect, or use /login openai
+```
+
+ChatGPT-plan tokens are sent to the endpoint Pi uses
+(`chatgpt.com/backend-api/codex/responses`, with `chatgpt-account-id`,
+`originator: pi`), not `api.openai.com/v1/responses`; API-key credentials keep
+using the public endpoint. A plan token whose refresh token OpenAI rejects
+cannot be repaired on this side — re-run `pi` and sign in.
+
 If no Pi configuration exists, `/connect` says so and prints the path it looked
 at; nothing is created.
 
@@ -87,11 +105,12 @@ works — that key is itself an opt-in.
 1. `JACKAL_MODEL`, when set.
 2. Pi's `defaultProvider` + `defaultModel` from `<agent-dir>/settings.json`, when
    that provider maps to a route jackal can use.
-3. OpenRouter's historical default (`openrouter/anthropic/claude-sonnet-5`) when
+3. The first available non-gateway provider that has a credential and models —
+   `deepseek/*`, `zai/*`, `openai_compat/*`, in route order.
+4. OpenRouter's historical default (`openrouter/anthropic/claude-sonnet-5`) when
    the route is enabled.
-4. The first available provider that has a credential and static models
-   (`<provider>/<first model>`).
-5. `openai/gpt-5` — usable once you sign in with ChatGPT (`/login openai`).
+5. `openai/gpt-5` — usable once you sign in with ChatGPT (`/login openai`) or
+   `/connect` adopts Pi's ChatGPT login.
 
 ## Environment variables
 
