@@ -62,27 +62,81 @@ impl handle_command(line: str) -> str | None {
     }
     if line.startswith("/mcp ") {
         rest = line[len("/mcp"):].strip();
-        if rest == "restart" {
-            return _session.mcp_restart_failed();
+        hd = rest.split(None, 1);
+        sub: str = str(hd[0]);
+        arg: str = str(hd[1]).strip() if len(hd) > 1 else "";
+        if sub == "show" {
+            if not arg {
+                return mcp_list_text(os.getcwd());
+            }
+            return mcp_show(arg, os.getcwd());
         }
-        if rest.startswith("restart ") {
-            return _session.mcp_restart(rest[len("restart "):].strip());
+        if sub == "add" {
+            return mcp_add(arg, os.getcwd());
         }
-        if rest == "resources" or rest.startswith("resources ") {
-            sub: str = rest[len("resources"):].strip();
-            if not sub {
+        if sub == "remove" {
+            if not arg {
+                return "! mcp: /mcp remove needs one server NAME";
+            }
+            removed: str = mcp_remove(arg, os.getcwd());
+            if not removed.startswith("! mcp:") {
+                mcp_auth_clear(arg);
+            }
+            return removed;
+        }
+        if sub == "login" {
+            no_browser: bool = False;
+            name2: str = arg;
+            if name2.startswith("--no-browser") {
+                no_browser = True;
+                name2 = name2[len("--no-browser"):].strip();
+            }
+            if not name2 {
+                return "! mcp: /mcp login needs one server NAME";
+            }
+            kind: str = _mcp_kind_of(name2, os.getcwd());
+            if not kind {
+                return "! mcp: no server named " + name2 + " (see /mcp)";
+            }
+            if kind != "http" {
+                return "! mcp: " + name2 + " is a stdio server; it does not use a sign-in";
+            }
+            url: str = _mcp_url_of(name2, os.getcwd());
+            return mcp_login_blocking(name2, url, not no_browser, 300.0);
+        }
+        if sub == "logout" {
+            if not arg {
+                return "! mcp: /mcp logout needs one server NAME";
+            }
+            return mcp_logout(arg);
+        }
+        if sub == "restart" {
+            if not arg {
+                return _session.mcp_restart_failed();
+            }
+            return _session.mcp_restart(arg);
+        }
+        if sub == "resources" {
+            if not arg {
                 return _session.mcp_resources("", "");
             }
-            stoks: list[str] = sub.split(None, 1);
+            stoks: list[str] = arg.split(None, 1);
             s_uri: str = stoks[1] if len(stoks) > 1 else "";
             return _session.mcp_resources(str(stoks[0]), s_uri);
+        }
+        if sub == "list" {
+            return mcp_list_text(os.getcwd());
         }
         toks: list[str] = rest.split(None, 2);
         if len(toks) >= 2 {
             args_json: str = toks[2] if len(toks) >= 3 else "";
             return _session.mcp_prompt(str(toks[0]), str(toks[1]), args_json);
         }
-        return "usage: /mcp [restart [NAME] | resources [SERVER [URI]] | SERVER PROMPT [JSON_ARGS]]";
+        return (
+            "usage: /mcp [show [NAME] | add ... | remove NAME | login NAME | logout NAME"
+            + " | restart NAME | resources [SERVER [URI]] | SERVER PROMPT [JSON_ARGS]]\n"
+            + mcp_add_usage()
+        );
     }
     if line == "/reload" {
         try {
@@ -190,6 +244,32 @@ impl handle_command(line: str) -> str | None {
         }
         hint = " (/commands for extension commands)";
         return "unknown command: " + line + " (/help for list)" + hint;
+    }
+    return "";
+}
+
+impl _mcp_kind_of(name: str, cwd: str) -> str {
+    specs: dict[str, list[str]] = mcp_server_specs(mcp_config(cwd));
+    if name not in specs {
+        return "";
+    }
+    parts: list[str] = specs.get(name, []);
+    first: str = str(parts[0]) if parts else "";
+    if first.startswith("http://") or first.startswith("https://") {
+        return "http";
+    }
+    return "stdio";
+}
+
+impl _mcp_url_of(name: str, cwd: str) -> str {
+    specs: dict[str, list[str]] = mcp_server_specs(mcp_config(cwd));
+    if name not in specs {
+        return "";
+    }
+    parts: list[str] = specs.get(name, []);
+    url: str = str(parts[0]) if parts else "";
+    if url.startswith("http") {
+        return url;
     }
     return "";
 }

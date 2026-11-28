@@ -14,4 +14,18 @@ def _mcp_current_specs -> dict[str, list[str]];
 def _mcp_window_refresh(app: LiveShell, win: any);
 
 def _mcp_window_action(app: LiveShell, win: any, action: str) -> str;
+def _mcp_window_key(app: LiveShell, win: any, key: str) -> bool;
+def _tick_mcp_login(app: LiveShell);
+def _mcp_show_with_status(name: str) -> str;
+def _mcp_status_of(name: str) -> dict[str, any];
+def _mcp_add_report(app: LiveShell, args: str) -> str;
+def _mcp_remove_report(app: LiveShell, name: str) -> str;
+def _mcp_server_at(win: any) -> str;
+def _mcp_action_for(app: LiveShell, win: any) -> str;
+def _mcp_run_selected_action(app: LiveShell, win: any, action: str) -> str;
+def _mcp_wizard_payload(name: str) -> dict[str, any];
+def _mcp_wizard_rows(payload: dict[str, any]) -> list[str];
+def _mcp_wizard_action(app: LiveShell, win: any, action: str) -> str;
+def _mcp_wizard_advance(app: LiveShell, win: any, payload: dict[str, any]) -> str;
+def _mcp_login_report(app: LiveShell, name: str, no_browser: bool) -> str;
 def _open_mcp_window(app: LiveShell) -> str;

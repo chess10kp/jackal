@@ -14,6 +14,7 @@ obj WindowState {
         selected: int = -1,
         keys: dict[str, str] = {},
         on_action: any = None,
+        on_key: any = None,
         refresh: any = None;
 }
 

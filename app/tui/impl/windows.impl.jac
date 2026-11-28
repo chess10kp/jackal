@@ -27,6 +27,15 @@ impl _open_window(app: LiveShell, win: WindowState, force: bool = False) -> bool
     return True;
 }
 
+impl _refresh_window(app: LiveShell, win: WindowState) {
+    if win.refresh is not None {
+        try {
+            win.refresh(app, win);
+        } except Exception {}
+    }
+    app.dirty = True;
+}
+
 impl _close_top_window(app: LiveShell) -> bool {
     if not app.windows {
         return False;
@@ -44,6 +53,18 @@ impl _handle_window_key(app: LiveShell, key: str) -> bool {
         return False;
     }
     win = app.windows[len(app.windows) - 1];
+    if win.on_key is not None {
+        handled: bool = False;
+        try {
+            handled = bool(win.on_key(app, win, key));
+        } except Exception {
+            handled = False;
+        }
+        if handled {
+            _refresh_window(app, win);
+            return True;
+        }
+    }
     if key == "escape" or key == "q" {
         _close_top_window(app);
         return True;
@@ -82,11 +103,7 @@ impl _handle_window_key(app: LiveShell, key: str) -> bool {
         if reply {
             _push_turn(app, "tool", reply);
         }
-        if win.refresh is not None {
-            try {
-                win.refresh(app, win);
-            } except Exception {}
-        }
+        _refresh_window(app, win);
         if win.selected >= len(win.rows) {
             win.selected = len(win.rows) - 1;
         }

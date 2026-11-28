@@ -208,31 +208,72 @@ impl _run_slash(app: LiveShell, line: str) -> str {
     }
     if line == "/mcp" or line.startswith("/mcp ") {
         rest = line[len("/mcp"):].strip();
-        if rest.startswith("restart") {
-            name = rest[len("restart"):].strip();
-            if not name {
+        if not rest {
+            return _open_mcp_window(app);
+        }
+        hd = rest.split(None, 1);
+        sub: str = str(hd[0]);
+        arg: str = str(hd[1]).strip() if len(hd) > 1 else "";
+        if sub == "show" {
+            if not arg {
+                return mcp_list_text();
+            }
+            return _mcp_show_with_status(arg);
+        }
+        if sub == "add" {
+            return _mcp_add_report(app, arg);
+        }
+        if sub == "remove" {
+            if not arg {
+                return "! mcp: /mcp remove needs one server NAME";
+            }
+            return _mcp_remove_report(app, arg);
+        }
+        if sub == "login" {
+            no_browser: bool = False;
+            name2: str = arg;
+            if name2.startswith("--no-browser") {
+                no_browser = True;
+                name2 = name2[len("--no-browser"):].strip();
+            }
+            if not name2 {
+                return "! mcp: /mcp login needs one server NAME";
+            }
+            return _mcp_login_report(app, name2, no_browser);
+        }
+        if sub == "logout" {
+            if not arg {
+                return "! mcp: /mcp logout needs one server NAME";
+            }
+            return mcp_logout(arg);
+        }
+        if sub == "restart" {
+            if not arg {
                 return mcp_restart_failed();
             }
-            return mcp_restart(name);
+            return mcp_restart(arg);
         }
-        if rest == "resources" or rest.startswith("resources ") {
-            sub: str = rest[len("resources"):].strip();
-            if not sub {
+        if sub == "resources" {
+            if not arg {
                 return mcp_resources("", "");
             }
-            stoks: list[str] = sub.split(None, 1);
+            stoks: list[str] = arg.split(None, 1);
             s_uri: str = stoks[1] if len(stoks) > 1 else "";
             return mcp_resources(str(stoks[0]), s_uri);
         }
         toks: list[str] = rest.split(None, 2);
-        if len(toks) >= 2 {
+        if len(toks) >= 2 and sub not in ["list", "help"] {
             args_json: str = toks[2] if len(toks) >= 3 else "";
             return mcp_prompt(str(toks[0]), str(toks[1]), args_json);
         }
-        if rest {
-            return "usage: /mcp [restart [NAME] | resources [SERVER [URI]] | SERVER PROMPT [JSON_ARGS]]";
+        if sub == "list" {
+            return mcp_list_text();
         }
-        return _open_mcp_window(app);
+        return (
+            "usage: /mcp [show [NAME] | add ... | remove NAME | login NAME | logout NAME"
+            + " | restart NAME | resources [SERVER [URI]] | SERVER PROMPT [JSON_ARGS]]\n"
+            + mcp_add_usage()
+        );
     }
     if line == "/skills" {
         return _open_skills_picker(app);
@@ -468,30 +509,391 @@ impl _mcp_current_specs -> dict[str, list[str]] {
     return specs;
 }
 
+impl _mcp_status_of(name: str) -> dict[str, any] {
+    raw: any = plugins.mcp_status.get(name);
+    if isinstance(raw, dict) {
+        return raw;
+    }
+    return {};
+}
+
+impl _mcp_show_with_status(name: str) -> str {
+    text: str = mcp_show(name);
+    if text.startswith("! mcp:") {
+        return text;
+    }
+    st: dict[str, any] = _mcp_status_of(name);
+    state: str = str(st.get("state", "configured"));
+    tools_n: int = int(st.get("tools", 0) or 0);
+    lines: list[str] = [text, "  status " + state + " \u00b7 " + str(tools_n) + " tools"];
+    err: str = str(st.get("error", ""));
+    if err {
+        lines.append("  error " + err);
+    }
+    auth_state: dict[str, any] = mcp_auth_state(name);
+    if auth_state {
+        tokens: any = auth_state.get("tokens", {});
+        if isinstance(tokens, dict) and tokens.get("access_token") {
+            lines.append("  signed in (token on disk, /mcp logout " + name + " to drop it)");
+        }
+    }
+    return "\n".join(lines);
+}
+
+impl _mcp_add_report(app: LiveShell, args: str) -> str {
+    cwd: str = plugins.cwd or os.getcwd();
+    out: str = mcp_add(args, cwd);
+    if out.startswith("! mcp:") {
+        return out;
+    }
+    parsed: dict[str, any] = mcp_parse_add(args);
+    name: str = str(parsed.get("name", ""));
+    if name and bool(parsed.get("no_login", False)) == False and str(parsed.get("kind", "")) == "http" {
+        restarted: str = mcp_restart(name);
+        if restarted and restarted.startswith("! ") {
+            return out + "\n" + restarted;
+        }
+        st: dict[str, any] = _mcp_status_of(name);
+        if str(st.get("state", "")) == "needs login" {
+            began: str = _mcp_login_report(app, name, False);
+            return out + "\n" + began;
+        }
+        return out + "\n" + restarted;
+    }
+    if name and bool(parsed.get("no_login", False)) == False {
+        return out + "\n" + mcp_restart(name);
+    }
+    return out;
+}
+
+impl _mcp_remove_report(app: LiveShell, name: str) -> str {
+    cwd: str = plugins.cwd or os.getcwd();
+    out: str = mcp_remove(name, cwd);
+    if out.startswith("! mcp:") {
+        return out;
+    }
+    mcp_auth_clear(name);
+    return out;
+}
+
+impl _mcp_login_report(app: LiveShell, name: str, no_browser: bool) -> str {
+    specs: dict[str, list[str]] = _mcp_current_specs();
+    if name not in specs {
+        return "! mcp: no server named " + name + " (see /mcp)";
+    }
+    url_parts: list[str] = specs.get(name, []);
+    url: str = str(url_parts[0]) if url_parts else "";
+    if not url.startswith("http") {
+        return "! mcp: " + name + " is a stdio server; it does not use a sign-in";
+    }
+    began: dict[str, any] = mcp_login_begin(name, url, not no_browser, 300.0);
+    if not bool(began.get("ok", False)) {
+        return "! mcp: " + str(began.get("error", "sign-in could not start"));
+    }
+    auth_url: str = str(began.get("url", ""));
+    lines: list[str] = ["mcp: sign-in for " + name, "  open " + auth_url];
+    if no_browser {
+        lines.append("  waiting for the loopback callback on " + str(began.get("callback", "")));
+    }
+    lines.append("  the browser callback finishes it; /mcp shows the result");
+    return "\n".join(lines);
+}
+
+impl _tick_mcp_login(app: LiveShell) {
+    pending: list[str] = mcp_login_pending();
+    for name in pending {
+        polled: dict[str, any] = mcp_login_poll(name);
+        state: str = str(polled.get("state", ""));
+        if state == "" {
+            continue;
+        }
+        if state == "done" {
+            _push_turn(app, "tool", str(polled.get("message", "signed in to " + name)));
+            reply: str = mcp_restart(name);
+            if reply {
+                _push_turn(app, "tool", reply);
+            }
+        } else {
+            _push_turn(app, "tool", "! mcp: " + str(polled.get("message", "sign-in failed")));
+        }
+    }
+}
+
+impl _mcp_wizard_payload(name: str) -> dict[str, any] {
+    return {
+        "mode": "add",
+        "focus": 0,
+        "values": [name, "http", "", "global"],
+    };
+}
+
+impl _mcp_wizard_rows(payload: dict[str, any]) -> list[str] {
+    values: list[str] = [str(v) for v in payload.get("values", [])];
+    kind: str = str(values[1]) if len(values) > 1 else "http";
+    labels: list[str] = mcp_add_field_labels(kind);
+    focus: int = int(payload.get("focus", 0));
+    return mcp_add_rows(labels, values, focus);
+}
+
 impl _mcp_window_refresh(app: LiveShell, win: any) {
+    payload: dict[str, any] = mcp_window_mode(win);
+    mode: str = str(payload.get("mode", "list"));
+    if mode == "add" {
+        win.rows = _mcp_wizard_rows(payload);
+        win.ids = [];
+        win.keys = {"enter": "advance", "tab": "next", "backspace": "back"};
+        win.spec = WindowSpec(
+            title="MCP ADD SERVER",
+            width=52,
+            hint="type to edit \u00b7 enter next \u00b7 tab type \u00b7 esc back",
+            max_rows=8,
+        );
+        return;
+    }
+    if mode == "actions" {
+        name: str = str(payload.get("server", ""));
+        st: dict[str, any] = _mcp_status_of(name);
+        labels: list[str] = mcp_action_labels(name, str(st.get("state", "")));
+        win.rows = labels;
+        win.ids = mcp_action_ids(name, str(st.get("state", "")));
+        win.keys = {"enter": "run"};
+        win.spec = WindowSpec(
+            title="MCP " + name, width=52, hint="\u2191\u2193 select \u00b7 enter run \u00b7 esc back", max_rows=8
+        );
+        if int(win.selected) < 0 {
+            win.selected = 0;
+        }
+        return;
+    }
     entries = _mcp_window_state(_mcp_current_specs(), plugins.mcp_status);
     win.rows = entries.rows;
     win.ids = entries.ids;
+    win.keys = {
+        "r": "restart",
+        "enter": "select",
+        "a": "add",
+        "i": "login",
+        "o": "logout",
+        "x": "remove",
+        "d": "show",
+    };
+    win.spec = WindowSpec(
+        title="MCP STATUS",
+        width=52,
+        hint="\u2191\u2193 select \u00b7 enter actions \u00b7 a add \u00b7 esc close",
+        max_rows=8,
+    );
 }
 
-impl _mcp_window_action(app: LiveShell, win: any, action: str) -> str {
-    if action != "restart" {
-        return "";
-    }
-    idx = int(win.selected);
+impl _mcp_action_for(app: LiveShell, win: any) -> str {
+    idx: int = int(win.selected);
     if idx < 0 or idx >= len(win.ids) {
         return "";
     }
-    name = str(win.ids[idx]);
+    return str(win.ids[idx]);
+}
+
+impl _mcp_server_at(win: any) -> str {
+    idx: int = int(win.selected);
+    if idx < 0 or idx >= len(win.ids) {
+        return "";
+    }
+    return str(win.ids[idx]);
+}
+
+impl _mcp_run_selected_action(app: LiveShell, win: any, action: str) -> str {
+    payload: dict[str, any] = mcp_window_mode(win);
+    name: str = str(payload.get("server", ""));
     if not name {
         return "";
     }
-    return mcp_restart(name);
+    if action == "back" {
+        mcp_set_mode(win, {"mode": "list"});
+        win.selected = 0;
+        return "";
+    }
+    if action == "show" {
+        return _mcp_show_with_status(name);
+    }
+    if action == "restart" {
+        return mcp_restart(name);
+    }
+    if action == "login" {
+        return _mcp_login_report(app, name, False);
+    }
+    if action == "logout" {
+        out: str = mcp_logout(name);
+        mcp_restart(name);
+        return out;
+    }
+    if action == "remove" {
+        mcp_set_mode(win, {"mode": "list"});
+        win.selected = 0;
+        return _mcp_remove_report(app, name);
+    }
+    return "";
+}
+
+impl _mcp_window_action(app: LiveShell, win: any, action: str) -> str {
+    payload: dict[str, any] = mcp_window_mode(win);
+    mode: str = str(payload.get("mode", "list"));
+    if mode == "actions" {
+        if action == "run" {
+            return _mcp_run_selected_action(app, win, _mcp_action_for(app, win));
+        }
+        return _mcp_run_selected_action(app, win, action);
+    }
+    if mode == "add" {
+        return _mcp_wizard_action(app, win, action);
+    }
+    name: str = _mcp_server_at(win);
+    if action == "add" {
+        mcp_set_mode(win, _mcp_wizard_payload(""));
+        win.selected = -1;
+        return "";
+    }
+    if not name {
+        return "";
+    }
+    if action == "select" {
+        st: dict[str, any] = _mcp_status_of(name);
+        mcp_set_mode(win, {"mode": "actions", "server": name});
+        win.selected = 0;
+        return "";
+    }
+    if action == "restart" {
+        return mcp_restart(name);
+    }
+    if action == "show" {
+        return _mcp_show_with_status(name);
+    }
+    if action == "login" {
+        return _mcp_login_report(app, name, False);
+    }
+    if action == "logout" {
+        out: str = mcp_logout(name);
+        mcp_restart(name);
+        return out;
+    }
+    if action == "remove" {
+        return _mcp_remove_report(app, name);
+    }
+    return "";
+}
+
+impl _mcp_wizard_action(app: LiveShell, win: any, action: str) -> str {
+    payload: dict[str, any] = mcp_window_mode(win);
+    values: list[str] = [str(v) for v in payload.get("values", [])];
+    while len(values) < 4 {
+        values.append("");
+    }
+    kind: str = str(values[1]) if values[1] else "http";
+    if action == "next" {
+        if str(payload.get("mode", "")) == "add" and int(payload.get("focus", 0)) == 1 {
+            values[1] = "stdio" if kind == "http" else "http";
+            payload["values"] = values;
+            return "";
+        }
+        return _mcp_wizard_advance(app, win, payload);
+    }
+    if action == "advance" {
+        return _mcp_wizard_advance(app, win, payload);
+    }
+    return "";
+}
+
+impl _mcp_wizard_advance(app: LiveShell, win: any, payload: dict[str, any]) -> str {
+    values: list[str] = [str(v) for v in payload.get("values", [])];
+    while len(values) < 4 {
+        values.append("");
+    }
+    focus: int = int(payload.get("focus", 0));
+    last: int = len(values) - 1;
+    if focus < last {
+        payload["focus"] = focus + 1;
+        win.selected = -1;
+        return "";
+    }
+    name: str = str(values[0]).strip();
+    kind: str = str(values[1]).strip() if str(values[1]).strip() else "http";
+    target: str = str(values[2]).strip();
+    scope: str = str(values[3]).strip() if str(values[3]).strip() else "global";
+    if not name {
+        return "! mcp: add needs a name (esc backs out)";
+    }
+    if not target {
+        return "! mcp: add needs a " + ("url" if kind == "http" else "command") + " (esc backs out)";
+    }
+    scope_flag: str = "--global";
+    if scope == "project" {
+        scope_flag = "--project";
+    }
+    args: str = scope_flag + " " + name + " ";
+    if kind == "http" {
+        args = args + target;
+    } else {
+        args = args + "-- " + target;
+    }
+    out: str = _mcp_add_report(app, args);
+    mcp_set_mode(win, {"mode": "list"});
+    win.selected = 0;
+    return out;
+}
+
+impl _mcp_window_key(app: LiveShell, win: any, key: str) -> bool {
+    payload: dict[str, any] = mcp_window_mode(win);
+    mode: str = str(payload.get("mode", "list"));
+    if mode == "add" {
+        if key == "escape" {
+            mcp_set_mode(win, {"mode": "list"});
+            win.selected = 0;
+            return True;
+        }
+        values: list[str] = [str(v) for v in payload.get("values", [])];
+        while len(values) < 4 {
+            values.append("");
+        }
+        focus: int = int(payload.get("focus", 0));
+        if focus < 0 or focus > len(values) - 1 {
+            focus = 0;
+            payload["focus"] = 0;
+        }
+        if key == "backspace" {
+            cur: str = str(values[focus]);
+            if cur {
+                values[focus] = cur[:len(cur) - 1];
+                payload["values"] = values;
+            }
+            return True;
+        }
+        if key == "space" {
+            values[focus] = str(values[focus]) + " ";
+            payload["values"] = values;
+            return True;
+        }
+        if len(key) == 1 and key.isprintable() {
+            values[focus] = str(values[focus]) + key;
+            payload["values"] = values;
+            return True;
+        }
+        return False;
+    }
+    if mode == "actions" {
+        if key == "escape" or key == "q" or key == "left" {
+            mcp_set_mode(win, {"mode": "list"});
+            win.selected = 0;
+            return True;
+        }
+        return False;
+    }
+    return False;
 }
 
 impl _open_mcp_window(app: LiveShell) -> str {
     win = _mcp_window_state(_mcp_current_specs(), plugins.mcp_status);
+    mcp_set_mode(win, {"mode": "list"});
     win.on_action = _mcp_window_action;
+    win.on_key = _mcp_window_key;
     win.refresh = _mcp_window_refresh;
     if not _open_window(app, win) {
         return "window unavailable (overlay busy)";

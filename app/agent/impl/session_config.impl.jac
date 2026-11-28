@@ -19,9 +19,15 @@ impl _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]] {
             continue;
         }
         stype: str = "stdio";
-        raw_type: any = ent.get("type", "stdio");
+        raw_type: any = ent.get("type", "");
         if isinstance(raw_type, str) and str(raw_type).strip() {
             stype = str(raw_type).strip().lower();
+        } else {
+            inferred_url: any = ent.get("url");
+            inferred_cmd: any = ent.get("command");
+            if isinstance(inferred_url, str) and str(inferred_url) and not inferred_cmd {
+                stype = "http";
+            }
         }
         env: dict[str, str] = {};
         raw_env: any = ent.get("env");
@@ -917,7 +923,32 @@ impl _attach_one_mcp_server(server_name: str, spec_json: str) {
         }
         plugins.mcp_clients[server_name] = client;
         if spec_type == "http" {
+            has_auth_header: bool = False;
+            for hk2 in headers.keys() {
+                if str(hk2).lower() == "authorization" {
+                    has_auth_header = True;
+                }
+            }
+            if not has_auth_header {
+                stored: str = mcp_auth_header(server_name, url);
+                if stored {
+                    headers["Authorization"] = stored;
+                }
+            }
             started = mcp_start_http(client, url, headers);
+            if not started.get("ok") {
+                probe: dict[str, any] = mcp_probe_auth(url, 5.0);
+                if bool(probe.get("needs_auth", False)) {
+                    _mcp_set_status(server_name, "needs login", cmd=[url]);
+                    _mcp_fail(
+                        server_name,
+                        "needs a sign-in: /mcp login " + server_name + " (then /mcp restart "
+                            + server_name
+                            + ")",
+                    );
+                    return;
+                }
+            }
         } else {
             started = mcp_start(client, cmd, env_extra=env_extra, cwd=cwd);
         }
@@ -1001,6 +1032,13 @@ impl _attach_mcp_servers {
 }
 
 impl mcp_restart(server_name: str) -> str {
+    if server_name not in plugins.mcp_specs {
+        cwd: str = plugins.cwd or os.getcwd();
+        fresh: dict[str, dict[str, any]] = _mcp_server_specs(mcp_config(cwd));
+        if server_name in fresh {
+            plugins.mcp_specs[server_name] = dict(fresh[server_name]);
+        }
+    }
     spec: dict[str, any] = dict(plugins.mcp_specs.get(server_name, {}));
     st: dict[str, any] = plugins.mcp_status.get(server_name, {});
     is_http: bool = str(spec.get("type", "")) == "http";

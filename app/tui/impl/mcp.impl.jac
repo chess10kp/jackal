@@ -65,3 +65,95 @@ impl _mcp_window_state(
         keys={"r": "restart"},
     );
 }
+
+impl mcp_action_labels(server: str, state: str) -> list[str] {
+    labels: list[str] = [
+        "Show config",
+        "Reconnect",
+    ];
+    if state == "needs login" or state == "signed out" {
+        labels.append("Sign in");
+    } elif state == "connected" {
+        labels.append("Sign out");
+    } else {
+        labels.append("Sign in");
+        labels.append("Sign out");
+    }
+    labels.append("Remove");
+    labels.append("Back");
+    return labels;
+}
+
+impl mcp_action_ids(server: str, state: str) -> list[str] {
+    labels = mcp_action_labels(server, state);
+    ids: list[str] = [];
+    for label in labels {
+        low: str = str(label).lower();
+        if str(label) == "Show config" {
+            ids.append("show");
+        } elif str(label) == "Reconnect" {
+            ids.append("restart");
+        } elif str(label) == "Sign in" {
+            ids.append("login");
+        } elif str(label) == "Sign out" {
+            ids.append("logout");
+        } elif str(label) == "Remove" {
+            ids.append("remove");
+        } elif str(label) == "Back" {
+            ids.append("back");
+        } else {
+            ids.append(low);
+        }
+    }
+    return ids;
+}
+
+impl mcp_add_field_labels(kind: str) -> list[str] {
+    if kind == "http" {
+        return ["name", "type", "url", "scope"];
+    }
+    return ["name", "type", "command", "scope"];
+}
+
+impl mcp_add_rows(labels: list[str], values: list[str], focus: int) -> list[str] {
+    rows: list[str] = [];
+    i: int = 0;
+    for label in labels {
+        val: str = str(values[i]) if i < len(values) else "";
+        cursor: str = " ";
+        if i == focus {
+            cursor = "\u203a";
+        }
+        shown: str = val;
+        if not shown {
+            shown = "\u2026";
+        }
+        rows.append(cursor + " " + str(label) + ": " + shown);
+        i += 1;
+    }
+    return rows;
+}
+
+impl mcp_add_summary(kind: str, values: list[str], scope: str) -> dict[str, str] {
+    out: dict[str, str] = {"name": "", "kind": kind, "target": "", "scope": scope};
+    if len(values) > 0 {
+        out["name"] = str(values[0]);
+    }
+    if len(values) > 2 {
+        out["target"] = str(values[2]);
+    }
+    return out;
+}
+
+impl mcp_window_mode(win: WindowState) -> dict[str, any] {
+    raw: any = win.payload;
+    if isinstance(raw, dict) {
+        return raw;
+    }
+    return {"mode": "list"};
+}
+
+impl mcp_set_mode(win: WindowState, payload: dict[str, any]) -> any {
+    win.payload = payload;
+    return payload;
+}

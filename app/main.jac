@@ -6,6 +6,8 @@ def print_banner;
 
 def print_help;
 def handle_command(line: str) -> str | None;
+def _mcp_url_of(name: str, cwd: str) -> str;
+def _mcp_kind_of(name: str, cwd: str) -> str;
 def resume_session(sid: str) -> str;
 def apply_cli_options(opts: dict[str, any]) -> str;
 def run_print(prompt: str, opts: dict[str, any]) -> int;
