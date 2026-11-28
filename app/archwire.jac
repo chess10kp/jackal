@@ -917,6 +917,11 @@ graph import agent {
     system ++> agent_tools { SYSTEM_PROMPT }
     include system ++> session { SYSTEM_PROMPT }
     skills ++> session_lifecycle { refresh_skills }
+    ext_resources ++> skills { extension_skill_paths }
+    ext_resources ++> session_lifecycle {
+        collect_extension_resources,
+        extension_resource_notes,
+    }
     tools ++> skills { set_skill_read_allowlist }
     skills ++> session_turn { append_skills_to_prompt, cached_skills }
     system ++> session_turn { SYSTEM_PROMPT }

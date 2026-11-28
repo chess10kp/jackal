@@ -151,7 +151,9 @@ impl reload_skills -> list[dict[str, any]] {
     loaded: list[dict[str, any]] = [];
     diags: list[dict[str, any]] = [];
     try {
-        catalog: dict[str, list[dict[str, any]]] = load_jackal_skills();
+        catalog: dict[str, list[dict[str, any]]] = load_jackal_skills(
+            skill_paths=extension_skill_paths()
+        );
         loaded = list(catalog["skills"]);
         diags = list(catalog["diagnostics"]);
     } except Exception as exc {

@@ -26,7 +26,10 @@ obj SessionPlugins {
         mcp_owned: dict[str, str] = {},
         mcp_tools: int = 0,
         mcp_status: dict[str, dict[str, any]] = {},
-        mcp_notices: list[str] = [];
+        mcp_notices: list[str] = [],
+        resource_notes: list[str] = [],
+        project_trusted: bool = False,
+        trust_detail: str = "";
 }
 
 glob history: list[dict[str, any]] = [],

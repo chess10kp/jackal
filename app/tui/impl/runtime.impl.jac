@@ -112,6 +112,14 @@ impl _tick_stream(app: LiveShell) {
             if label {
                 _push_turn(app, "tool", "ext  " + label);
             }
+            notes_raw: any = data.get("notes", []);
+            notes_list: list[any] = notes_raw if isinstance(notes_raw, list) else [];
+            for note in notes_list {
+                note_text = str(note);
+                if note_text {
+                    _push_turn(app, "tool", "note  " + note_text);
+                }
+            }
         } elif kind == "entry" {
             _push_turn(
                 app,

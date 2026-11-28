@@ -271,6 +271,7 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
                 "loaded": st.loaded,
                 "total": st.total,
                 "detail": st.detail,
+                "notes": list(plugins.resource_notes),
                 "t_interactive_s": st.t_interactive_s,
                 "t_ext_ready_s": st.t_ext_ready_s,
                 "compat_tier": st.compat_tier,

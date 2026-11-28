@@ -52,18 +52,16 @@ impl _warm_sidecar(base_cwd: str) {
         try {
             fire_project_trust(bridge as PluginBridge, base_cwd);
         } except Exception {}
-        res_paths: list[str] = [];
-        for cand in [
-            os.path.join(base_cwd, ".jackal", "skills"),
-            os.path.join(base_cwd, "skills"),
-            os.path.join(base_cwd, ".jackal", "prompts"),
-            os.path.join(base_cwd, "prompts"),
-        ] {
-            if os.path.isdir(cand) {
-                res_paths.append(cand);
-            }
+        discovered: list[any] = fire_hook(
+            bridge as PluginBridge, "resources_discover", {"cwd": base_cwd, "reason": "startup"}
+        );
+        res: dict[str, list[str]] = collect_extension_resources(discovered, base_cwd);
+        if len(res["skillPaths"]) > 0 {
+            try {
+                refresh_skills();
+            } except Exception {}
         }
-        fire_hook(bridge as PluginBridge, "resources_discover", {"paths": res_paths});
+        plugins.resource_notes = extension_resource_notes();
     } except Exception as e {
         plugins.phase = "degraded";
         plugins.detail = str(e);

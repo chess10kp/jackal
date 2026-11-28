@@ -1082,3 +1082,26 @@ test "tool execute ui ctx: notify rides tool_result notifications, setStatus rid
 
     dispose_bridge(bridge);
 }
+
+test "node host returns Pi resources_discover paths as verdicts" {
+    bridge = create_bridge("s-resources");
+    reg = create_registry();
+    ensure_node_host(bridge);
+    host = resolve_host_mjs();
+    res_path = os.path.join(_path_dirname(str(host)), "fixtures", "pi_resources.mjs");
+    load_extension_path(bridge, reg, "pi.resources", res_path);
+    tmp_base = os.path.join(os.getcwd(), ".jac", "tmp-resources");
+    results = fire_hook(bridge, "resources_discover", {"cwd": tmp_base, "reason": "startup"});
+    assert len(results) == 1, str(results);
+    assert results[0]["ok"] is True, str(results[0]);
+    verdict: any = results[0].get("verdict");
+    assert isinstance(verdict, dict), str(verdict);
+    skills: any = verdict.get("skillPaths");
+    assert isinstance(skills, list) and len(skills) == 1, str(skills);
+    assert str(skills[0]) == tmp_base + "/from-extension-skill", str(skills[0]);
+    prompts: any = verdict.get("promptPaths");
+    assert isinstance(prompts, list) and len(prompts) == 1, str(prompts);
+    themes: any = verdict.get("themePaths");
+    assert isinstance(themes, list) and len(themes) == 1, str(themes);
+    dispose_bridge(bridge);
+}
