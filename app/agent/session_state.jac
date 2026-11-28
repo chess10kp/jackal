@@ -31,7 +31,9 @@ obj SessionPlugins {
         project_trusted: bool = False,
         trust_detail: str = "",
         session_mode: str = "",
-        turn_active: bool = False;
+        turn_active: bool = False,
+        session_name: str = "",
+        session_entries_sent: int = -1;
 }
 
 glob history: list[dict[str, any]] = [],

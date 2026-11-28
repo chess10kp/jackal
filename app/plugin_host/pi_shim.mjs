@@ -70,7 +70,6 @@ export const UNSUPPORTED_SURFACE = {
   },
   events: {},
   ctx: {
-    sessionManager: "session entries model is not exposed yet (P-B2)",
     modelRegistry: "model registry read-through is not wired (P-B2)",
     signal: "abort signals are not passed to handlers (P-B2)",
     abort: "ctx state requests are not implemented (P-B3)",
@@ -158,6 +157,126 @@ export function createHostState() {
     ctxStatic: {},
     /** Most recent live ctx block (model, is_idle, context_usage, ...). */
     ctxLive: {},
+    /** Session entry snapshot for ctx.sessionManager (pushed, never read back). */
+    sessionSnapshot: { entries: [], labels: {} },
+  };
+}
+
+/**
+ * Pi's read-only ctx.sessionManager over the snapshot the Jac side pushes.
+ *
+ * Pi's session is a tree of entries; ours is the same shape now, so these
+ * methods are projections over `entries` (see docs/session-format.md). Nothing
+ * here mutates — session writes stay on the Jac side.
+ */
+function buildSessionManager(snapshot) {
+  const snap = snapshot && typeof snapshot === "object" ? snapshot : {};
+  const entries = Array.isArray(snap.entries) ? snap.entries : [];
+  const labels = snap.labels && typeof snap.labels === "object" ? snap.labels : {};
+  const byId = new Map();
+  for (const row of entries) {
+    if (row && typeof row.id === "string" && row.id) {
+      byId.set(row.id, row);
+    }
+  }
+  const leafId = String(snap.leaf_id ?? "");
+  const branch = () => {
+    const out = [];
+    let cur = leafId || entries[entries.length - 1]?.id || "";
+    const guard = new Set();
+    while (cur && byId.has(cur) && !guard.has(cur)) {
+      guard.add(cur);
+      out.push(byId.get(cur));
+      const parent = byId.get(cur)?.parentId;
+      cur = typeof parent === "string" ? parent : "";
+    }
+    out.reverse();
+    return out;
+  };
+  const contextEntries = () => {
+    const path = branch();
+    let compactionAt = -1;
+    path.forEach((row, idx) => {
+      if (row?.type === "compaction") {
+        compactionAt = idx;
+      }
+    });
+    if (compactionAt < 0) {
+      return path;
+    }
+    const comp = path[compactionAt];
+    const firstKept = String(comp?.firstKeptEntryId ?? "");
+    let keepAt = 0;
+    if (firstKept) {
+      path.forEach((row, idx) => {
+        if (row?.id === firstKept && idx <= compactionAt) {
+          keepAt = idx;
+        }
+      });
+    }
+    const selected = [comp];
+    for (let idx = keepAt; idx < compactionAt; idx += 1) {
+      const kept = path[idx];
+      if (kept?.type === "message" && kept?.message?.role === "system") {
+        continue;
+      }
+      selected.push(kept);
+    }
+    for (let idx = compactionAt + 1; idx < path.length; idx += 1) {
+      selected.push(path[idx]);
+    }
+    return selected;
+  };
+  const toMessage = (row) => {
+    if (row?.type === "message") {
+      return row.message ?? null;
+    }
+    if (row?.type === "compaction" || row?.type === "branch_summary") {
+      return { role: "user", content: String(row.summary ?? "") };
+    }
+    if (row?.type === "custom_message") {
+      return { role: "user", content: row.content };
+    }
+    return null;
+  };
+  const children = new Map();
+  const roots = [];
+  for (const row of entries) {
+    if (!row?.id) {
+      continue;
+    }
+    const parent = typeof row.parentId === "string" && row.parentId ? row.parentId : "";
+    if (parent) {
+      children.set(parent, [...(children.get(parent) ?? []), row.id]);
+    } else {
+      roots.push(row.id);
+    }
+  }
+  return {
+    getCwd: () => String(snap.cwd ?? ""),
+    getSessionDir: () => String(snap.session_dir ?? ""),
+    getSessionId: () => String(snap.session_id ?? ""),
+    getSessionFile: () => String(snap.session_file ?? "") || null,
+    getSessionName: () => String(snap.name ?? "") || undefined,
+    getHeader: () => (snap.header && typeof snap.header === "object" ? snap.header : null),
+    getEntries: () => entries.map((row) => row),
+    getEntry: (id) => byId.get(String(id ?? "")) ?? null,
+    getBranch: () => branch(),
+    getTree: () => ({ roots: [...roots], children, leafId }),
+    getLeafId: () => leafId,
+    getLeafEntry: () => (leafId ? (byId.get(leafId) ?? null) : null),
+    getLabel: (id) => {
+      const key = String(id ?? "");
+      return key in labels ? String(labels[key]) : undefined;
+    },
+    buildContextEntries: () => contextEntries(),
+    buildSessionProjection: () => {
+      const selected = contextEntries();
+      return {
+        entries: selected,
+        messages: selected.map(toMessage).filter((m) => m !== null),
+      };
+    },
   };
 }
 
@@ -175,6 +294,7 @@ export function makeCtx(state, ui, live) {
   const usage = dyn.context_usage;
   return {
     ui,
+    sessionManager: buildSessionManager(state?.sessionSnapshot),
     cwd: String(stat.cwd || process.cwd()),
     hasUI: stat.has_ui === true,
     mode: String(stat.mode || "print"),
@@ -926,6 +1046,9 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
   }
   if (env?.payload && typeof env.payload.ctx_live === "object" && env.payload.ctx_live) {
     state.ctxLive = env.payload.ctx_live;
+  }
+  if (env?.payload?.ctx_session && typeof env.payload.ctx_session === "object") {
+    state.sessionSnapshot = env.payload.ctx_session;
   }
   const base = {
     version: env?.version ?? 1,

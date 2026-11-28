@@ -6,6 +6,8 @@ import datetime;
 
 
 glob _last_id_ms: int = 0,
+     _live_sid: str = "",
+     _live_entries: list[dict[str, any]] = [],
      _last_stamp_ms: int = 0,
      _SESSION_ID_PATTERN: str = r"^sess_[0-9]+$",
      _DEFAULT_NAME: str = "new session",
@@ -36,6 +38,21 @@ def _record_from_transcript(
 ) -> dict[str, any] | None;
 def _legacy_record(cwd: str, session_id: str) -> dict[str, any] | None;
 def store_messages(history: list[dict[str, any]]) -> list[dict[str, any]];
+def sync_session_entries(
+    cwd: str,
+    session_id: str,
+    history: list[dict[str, any]],
+    name: str = "",
+    model: str = "",
+) -> list[dict[str, any]];
+def live_session_entries -> list[dict[str, any]];
+def session_snapshot(
+    cwd: str,
+    session_id: str,
+    history: list[dict[str, any]],
+    name: str = "",
+    model: str = "",
+) -> dict[str, any];
 def _norm_msg(msg: dict[str, any]) -> str;
 def _common_prefix_len(
     recorded: list[dict[str, any]], incoming: list[dict[str, any]]

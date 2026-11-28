@@ -950,9 +950,15 @@ graph import agent {
         get_thinking_level_state,
     }
     compaction ++> plugin_bridge_ctx { compute_context_usage }
-    plugin_bridge_ctx ++> plugin_bridge_extensions { bridge_ctx_static, bridge_ctx_live }
-    plugin_bridge_ctx ++> plugin_bridge_hooks { bridge_ctx_live }
-    plugin_bridge_ctx ++> plugin_bridge_core { bridge_ctx_live }
+    sessions_core ++> plugin_bridge_ctx { session_snapshot }
+    plugin_bridge_ctx ++> plugin_bridge_extensions {
+        bridge_ctx_static,
+        bridge_ctx_live,
+        bridge_ctx_session,
+        bridge_ctx_session_dirty,
+    }
+    plugin_bridge_ctx ++> plugin_bridge_hooks { bridge_ctx_live, bridge_ctx_session_dirty }
+    plugin_bridge_ctx ++> plugin_bridge_core { bridge_ctx_live, bridge_ctx_session_dirty }
     project_trust ++> session_lifecycle {
         default_project_trust,
         remember_trust,

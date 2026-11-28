@@ -133,6 +133,7 @@ impl load_extension_path(
             "builtins": builtins,
             "ctx": bridge_ctx_static(),
             "ctx_live": bridge_ctx_live(),
+            "ctx_session": bridge_ctx_session(),
         },
     );
     _write_node(bridge, req);
@@ -379,7 +380,12 @@ impl invoke_command(
             kind="cmd_invoke",
             session_id=bridge.session_id,
             correlation_id=corr,
-            payload={"name": name, "args": args, "ctx_live": bridge_ctx_live()},
+            payload={
+                "name": name,
+                "args": args,
+                "ctx_live": bridge_ctx_live(),
+                "ctx_session": bridge_ctx_session_dirty(),
+            },
         );
         try {
             _write_node(bridge, req);

@@ -1136,3 +1136,63 @@ test "handler ctx carries the pushed session state, not defaults" {
     assert cmd_data["cwd"] == os.getcwd(), str(cmd_data);
     dispose_bridge(bridge);
 }
+
+import from .session_state { plugins, history }
+import from .session_config { clear_history }
+import tempfile;
+import shutil;
+
+test "ctx.sessionManager reports the live session tree" {
+    bridge = create_bridge("s-session-mgr");
+    reg = create_registry();
+    ensure_node_host(bridge);
+    host = resolve_host_mjs();
+    fx = os.path.join(_path_dirname(str(host)), "fixtures", "pi_session_probe.mjs");
+    load_extension_path(bridge, reg, "pi.session", fx);
+
+    tmp = tempfile.mkdtemp(prefix="jackal-session-mgr-");
+    old_cwd = plugins.cwd;
+    old_sid = plugins.session_id;
+    old_name = plugins.session_name;
+    old_sent = plugins.session_entries_sent;
+    try {
+        plugins.cwd = tmp;
+        plugins.session_id = "sess_777000111222";
+        plugins.session_name = "probe run";
+        plugins.session_entries_sent = -1;
+        clear_history();
+        history.append({"role": "system", "content": "sys prompt"});
+        history.append({"role": "user", "content": "hi"});
+        history.append({"role": "assistant", "content": "hello"});
+
+        out = invoke(reg, "probe_session", {}, bridge);
+        data: any = json.loads(out);
+        assert isinstance(data, dict), out;
+        assert data["missing"] is False, out;
+        assert data["sessionId"] == "sess_777000111222", out;
+        assert data["cwd"] == tmp, out;
+        assert data["name"] == "probe run", out;
+        assert int(data["headerVersion"]) == 3, out;
+        assert int(data["entries"]) >= 2, out;
+        assert int(data["branch"]) == int(data["entries"]), out;
+        assert int(data["contextEntries"]) == int(data["entries"]), out;
+        assert int(data["contextMessages"]) == 2, out;
+        assert data["leafIsLast"] is True, out;
+        assert data["firstParentNull"] is True, out;
+        assert int(data["treeRoots"]) == 1, out;
+        assert data["unknownEntry"] is None, out;
+        assert str(data["sessionFile"]).endswith(".jsonl"), out;
+        assert tmp in str(data["sessionFile"]), out;
+
+        hist_after = len(history);
+        assert hist_after == 3, str(hist_after);
+    } finally {
+        plugins.cwd = old_cwd;
+        plugins.session_id = old_sid;
+        plugins.session_name = old_name;
+        plugins.session_entries_sent = old_sent;
+        clear_history();
+        shutil.rmtree(tmp, ignore_errors=True);
+        dispose_bridge(bridge);
+    }
+}

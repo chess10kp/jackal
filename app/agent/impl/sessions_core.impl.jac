@@ -63,6 +63,110 @@ impl _common_prefix_len(
     return count;
 }
 
+impl sync_session_entries(
+    cwd: str,
+    session_id: str,
+    history: list[dict[str, any]],
+    name: str = "",
+    model: str = "",
+) -> list[dict[str, any]] {
+    if session_id != _live_sid {
+        transcript: dict[str, any] = _read_transcript(cwd, session_id);
+        _live_entries.clear();
+        for row in transcript["entries"] {
+            _live_entries.append(row);
+        }
+        _live_sid = session_id;
+    }
+    pending: dict[str, any] = pending_compaction();
+    if pending.get("summary") is not None {
+        summary: str = str(pending.get("summary", ""));
+        tokens: int = int(pending.get("tokens_before", 0));
+        comp: dict[str, any] = make_compaction_entry(
+            summary, "", tokens, leaf_id_of(_live_entries)
+        );
+        comp["firstKeptEntryId"] = entry_id_of(comp);
+        _live_entries.clear();
+        _live_entries.append(comp);
+        clear_pending_compaction();
+    }
+    incoming: list[dict[str, any]] = store_messages(history);
+    previous_model: str = model_of(_live_entries);
+    current_name: str = session_name_of(_live_entries);
+    stored: list[dict[str, any]] = messages_of(_live_entries);
+    prefix: int = _common_prefix_len(stored, incoming);
+    rebuilt: bool = False;
+    if prefix < len(stored) {
+        _live_entries.clear();
+        stored = [];
+        rebuilt = True;
+    }
+    parent: str = leaf_id_of(_live_entries);
+    index: int = len(stored);
+    while index < len(incoming) {
+        new_row: dict[str, any] = make_message_entry(incoming[index], parent);
+        _live_entries.append(new_row);
+        parent = entry_id_of(new_row);
+        index += 1;
+    }
+    final_model: str = model.strip() if isinstance(model, str) else "";
+    if not final_model and previous_model {
+        final_model = previous_model;
+    }
+    if final_model and (final_model != previous_model or rebuilt) {
+        _live_entries.append(
+            make_model_change_entry("", final_model, leaf_id_of(_live_entries))
+        );
+    }
+    final_name: str = current_name;
+    if name.strip() {
+        final_name = name.strip();
+    }
+    if final_name and (final_name != current_name or rebuilt) {
+        _live_entries.append(make_session_info_entry(final_name, leaf_id_of(_live_entries)));
+    }
+    return _live_entries;
+}
+
+impl live_session_entries -> list[dict[str, any]] {
+    rows: list[dict[str, any]] = [];
+    for row in _live_entries {
+        rows.append(row);
+    }
+    return rows;
+}
+
+impl session_snapshot(
+    cwd: str,
+    session_id: str,
+    history: list[dict[str, any]],
+    name: str = "",
+    model: str = "",
+) -> dict[str, any] {
+    entries: list[dict[str, any]] = sync_session_entries(cwd, session_id, history, name, model);
+    transcript: dict[str, any] = _read_transcript(cwd, session_id);
+    header: any = transcript.get("header");
+    header_row: dict[str, any] = header if isinstance(header, dict) else make_header(session_id, cwd);
+    labels: dict[str, str] = {};
+    for row in entries {
+        if str(row.get("type", "")) != "label" {
+            continue;
+        }
+        labels[str(row.get("targetId", ""))] = str(row.get("label", ""));
+    }
+    return {
+        "session_id": session_id,
+        "session_file": _session_path(cwd, session_id),
+        "session_dir": _sessions_dir(cwd),
+        "cwd": str(header_row.get("cwd", cwd)) or cwd,
+        "name": session_name_of(entries),
+        "leaf_id": leaf_id_of(entries),
+        "header": header_row,
+        "entries": entries,
+        "labels": labels,
+    };
+}
+
 impl note_compaction(summary: str, tokens_before: int) {
     _PENDING_COMPACTION.clear();
     _PENDING_COMPACTION["summary"] = str(summary);
@@ -452,59 +556,11 @@ impl save_session(
     } except OSError as exc {
         raise ValueError("cannot create sessions dir: " + str(exc));
     }
+    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history, name, model);
     transcript: dict[str, any] = _read_transcript(cwd, sid);
     header: any = transcript.get("header");
     header_row: dict[str, any] = header if isinstance(header, dict) else make_header(sid, cwd);
-    entries: list[dict[str, any]] = list(transcript["entries"]);
-    incoming: list[dict[str, any]] = store_messages(history);
-
-    pending: dict[str, any] = pending_compaction();
-    if pending.get("summary") is not None {
-        summary: str = str(pending.get("summary", ""));
-        tokens: int = int(pending.get("tokens_before", 0));
-        comp: dict[str, any] = make_compaction_entry(summary, "", tokens, leaf_id_of(entries));
-        comp["firstKeptEntryId"] = entry_id_of(comp);
-        entries = [comp];
-        clear_pending_compaction();
-    }
-
-    previous_model: str = model_of(entries);
-    current_name: str = session_name_of(entries);
-    stored: list[dict[str, any]] = messages_of(entries);
-    prefix: int = _common_prefix_len(stored, incoming);
-    if prefix < len(stored) {
-        entries = [];
-        stored = [];
-    }
-    already: int = len(stored);
-
-    final_model: str = model.strip() if isinstance(model, str) else "";
-    if not final_model and previous_model {
-        final_model = previous_model;
-    }
-    trimmed: str = name.strip();
-    final_name: str = current_name;
-    if trimmed {
-        final_name = trimmed;
-    }
-    if not final_name {
-        final_name = _DEFAULT_NAME;
-    }
-
-    parent: str = leaf_id_of(entries);
-    index: int = already;
-    while index < len(incoming) {
-        row: dict[str, any] = make_message_entry(incoming[index], parent);
-        entries.append(row);
-        parent = entry_id_of(row);
-        index += 1;
-    }
-    if final_model and final_model != previous_model {
-        entries.append(make_model_change_entry("", final_model, leaf_id_of(entries)));
-    }
-    if final_name != current_name {
-        entries.append(make_session_info_entry(final_name, leaf_id_of(entries)));
-    }
+    header_row["id"] = sid;
     if not _write_transcript(cwd, sid, header_row, entries) {
         raise ValueError("cannot write transcript: " + _session_path(cwd, sid));
     }
@@ -515,6 +571,9 @@ impl save_session(
         raise ValueError("cannot build session record: " + sid);
     }
     rec: dict[str, any] = record;
+    final_name: str = str(rec.get("sessionName", "")) or _DEFAULT_NAME;
+    final_model: str = model_of(entries);
+    message_count: int = len(messages_of(entries));
     updated: str = str(rec.get("updatedAt", "")) or _now_iso();
     _upsert_index_entry(
         cwd,
@@ -523,17 +582,16 @@ impl save_session(
             "name": final_name,
             "cwd": str(rec.get("cwd", cwd)),
             "updatedAt": updated,
-            "messageCount": len(incoming),
+            "messageCount": message_count,
         },
     );
-    messages: any = rec.get("messages", []);
     return {
         "id": sid,
         "name": final_name,
         "path": _session_path(cwd, sid),
         "created": str(rec.get("createdAt", "")),
         "updated": updated,
-        "messageCount": len(messages) if isinstance(messages, list) else 0,
+        "messageCount": message_count,
         "model": final_model,
     };
 }

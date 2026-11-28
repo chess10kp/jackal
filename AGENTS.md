@@ -261,6 +261,14 @@ account sign-in stores tokens in `openai-accounts.json` (see
 - Never build with `pkill -f <pattern>` matching your own command line; it
   kills the shell (exit 144).
 
+### Session storage
+
+- Transcripts are Pi's session format: `<cwd>/.jackal/sessions/<sid>.jsonl`,
+  a v3 header plus entries with `id`/`parentId` (`agent/session_entries.jac`).
+  Legacy `<sid>.json` records still load and convert on the next save.
+- System prompts are not persisted; they are rebuilt per boot. `resume` relies
+  on `_ensure_system_prompt` seeding one when the restored history lacks it.
+
 ### Plugin host (D21)
 
 - Invariant: **JS does not block the first frame** — not "JS never starts at boot."

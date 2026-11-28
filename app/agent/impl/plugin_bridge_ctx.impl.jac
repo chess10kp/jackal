@@ -41,6 +41,45 @@ impl bridge_ctx_static -> dict[str, any] {
     };
 }
 
+impl bridge_ctx_session -> dict[str, any] {
+    snap: dict[str, any] = session_snapshot(
+        plugins.cwd or os.getcwd(),
+        plugins.session_id,
+        history,
+        str(plugins.session_name),
+        get_model_state(),
+    );
+    entries: any = snap.get("entries", []);
+    count: int = len(entries) if isinstance(entries, list) else 0;
+    plugins.session_entries_sent = count;
+    return snap;
+}
+
+impl bridge_ctx_session_dirty -> dict[str, any] {
+    snap: dict[str, any] = session_snapshot(
+        plugins.cwd or os.getcwd(),
+        plugins.session_id,
+        history,
+        str(plugins.session_name),
+        get_model_state(),
+    );
+    entries: any = snap.get("entries", []);
+    count: int = len(entries) if isinstance(entries, list) else 0;
+    if count == plugins.session_entries_sent {
+        return {};
+    }
+    plugins.session_entries_sent = count;
+    return snap;
+}
+
+impl session_name -> str {
+    return str(plugins.session_name);
+}
+
+impl set_session_name_state(name: str) {
+    plugins.session_name = str(name);
+}
+
 impl bridge_ctx_live -> dict[str, any] {
     pending: int = len(plugins.prompt_queue);
     return {

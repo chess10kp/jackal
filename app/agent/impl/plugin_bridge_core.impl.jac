@@ -134,7 +134,12 @@ impl _invoke_tool_node(bridge: PluginBridge, name: str, args: dict[str, any]) ->
         session_id=bridge.session_id,
         tool_id=name,
         correlation_id=corr,
-        payload={"name": name, "args": args, "ctx_live": bridge_ctx_live()},
+        payload={
+            "name": name,
+            "args": args,
+            "ctx_live": bridge_ctx_live(),
+            "ctx_session": bridge_ctx_session_dirty(),
+        },
     );
     try {
         _write_node(bridge, req);

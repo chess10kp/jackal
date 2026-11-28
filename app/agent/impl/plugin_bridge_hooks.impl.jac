@@ -20,7 +20,12 @@ impl fire_hook_data(
             kind="hook_fire",
             session_id=bridge.session_id,
             correlation_id=corr,
-            payload={"event": event, "data": data, "ctx_live": bridge_ctx_live()},
+            payload={
+                "event": event,
+                "data": data,
+                "ctx_live": bridge_ctx_live(),
+                "ctx_session": bridge_ctx_session_dirty(),
+            },
         );
         try {
             _write_node(bridge, req);
@@ -270,7 +275,12 @@ impl fire_hook(
             kind="hook_fire",
             session_id=bridge.session_id,
             correlation_id=corr,
-            payload={"event": event, "data": data, "ctx_live": bridge_ctx_live()},
+            payload={
+                "event": event,
+                "data": data,
+                "ctx_live": bridge_ctx_live(),
+                "ctx_session": bridge_ctx_session_dirty(),
+            },
         );
         try {
             _write_node(bridge, req);
