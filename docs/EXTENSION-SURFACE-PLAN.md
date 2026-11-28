@@ -1,0 +1,344 @@
+# Plan: copy Pi's whole extension surface
+
+Pi's addon story is its extension API: `~/.pi/extensions/*.mjs` exporting
+`default function (pi) { … }` and touching `pi.*`, `ctx.*`, `ctx.ui.*`. Jackal
+already runs those files through the Node sidecar in `app/plugin_host/` at
+**T2-partial**, which means some of an extension's calls work and others are
+stubs that fail loud. This document inventories Pi's surface, states what is
+real today, and sequences the work to close every gap.
+
+Sources of truth while implementing:
+
+- `/opt/npm/lib/node_modules/@earendil-works/pi-coding-agent/docs/extensions.md`
+  (3377 lines — the API spec, with per-event and per-method contracts).
+- `…/docs/packages.md`, `…/docs/configuration.md` (loading, settings,
+  `requires`).
+- `dist/**` for behaviour the docs only imply (ordering, retries, coercion).
+- Our side: `app/plugin_host/pi_shim.mjs` (API shim), `host.mjs` (stdin loop),
+  `app/agent/plugin_bridge*.jac` (Jac bridge), `app/tui/*` (frontends).
+
+---
+
+## 0. What "copy the surface" means
+
+An extension is compatible when, for every call it makes, the observable
+behaviour matches Pi:
+
+| Call class | Match means |
+|------------|-------------|
+| `pi.register*` | The registration is accepted, visible to the model/user, owned by the extension, and removed on unload/disable. |
+| `pi.on(event, fn)` | Fired at the same point in the turn with the same payload; return values have the same effect (block, transform, terminate, replace). |
+| `pi.<action>` | Same effect on session state (messages, model, thinking level, tools, labels, name). |
+| `ctx.*` | Same values available; `ctx.ui.*` methods resolve the same way. |
+| `ctx.ui.*` | Same interaction, same return value shapes including cancel/timeout differences. |
+
+Two rules we keep from the current host:
+
+1. **D21 — JS never blocks the first frame.** Extensions load concurrently with
+   the session; anything slow is awaited at its own seam, never at startup.
+2. **Fail loud, never silently wrong.** If a surface is not implemented, the
+   call rejects with a capability error and (for `requires`) the extension
+   refuses to load. Silent no-ops are the one thing we do not ship.
+
+---
+
+## 1. Pi's surface, grouped
+
+### 1.1 `pi.*` methods (docs §§1567–2140)
+
+| Group | Methods |
+|-------|---------|
+| Tools | `registerTool(def)`, `registerToolRenderer(resolver)`, `getActiveTools()`, `getAllTools()`, `setActiveTools(names)`, `registerProvider(name, cfg)`, `unregisterProvider(name)` |
+| Commands & keys | `registerCommand(name, opts)`, `getCommands()`, `registerShortcut(combo, opts)`, `registerFlag(name, opts)` |
+| Messages & entries | `sendMessage(msg, opts)`, `sendUserMessage(content, opts)`, `appendEntry(customType, data)`, `setSessionName(name)`, `getSessionName()`, `setLabel(entryId, label)` |
+| Rendering | `registerMessageRenderer(customType, fn)`, `registerEntryRenderer(customType, fn)`, `registerMarkdownTransformer(fn, opts)` |
+| Models | `setModel(model)`, `getThinkingLevel()`, `setThinkingLevel(level)`, `registerVirtualModel(m)`, `unregisterVirtualModel(provider, id)` |
+| MCP | `registerMcpServer(name, cfg)`, `unregisterMcpServer(name)`, `getMcpServers()` |
+| Runtime | `exec(cmd, args, opts)`, `getSettings()`, `events` (extension-to-extension bus) |
+
+### 1.2 Events (docs §§427–1163)
+
+Lifecycle: `project_trust`, `resources_discover`, `mcp_servers_change`,
+`session_start`, `session_info_changed`, `session_before_switch`,
+`session_before_fork`, `session_before_compact`, `session_compact`,
+`session_compact_failed`, `session_before_tree`, `session_tree`,
+`session_shutdown`.
+
+Agent: `before_agent_start`, `agent_start`, `agent_end`,
+`agent_before_settle`, `agent_settled`, `ui_prompt_start`, `ui_prompt_end`,
+`turn_start`, `turn_end`.
+
+Messages: `message_start`, `message_update`, `message_end`.
+
+Provider: `context`, `context_with_system`, `before_provider_headers`,
+`before_provider_request`, `after_provider_response`, `provider_stream_event`,
+`cache_warming_decision`.
+
+Models: `model_select`, `thinking_level_select`.
+
+Tools & shell: `tool_call`, `tool_result`, `tool_execution_start`,
+`tool_execution_update`, `tool_execution_end`, `user_bash`.
+
+Input: `input`.
+
+Rendering: `render`, and renderer hooks (`renderCall`, `renderResult`,
+`renderMessage`, `renderEntry`).
+
+### 1.3 `ctx` and `ctx.ui` (docs §§1163–1567, 2815–3260)
+
+`ctx`: `ui`, `mode`, `hasUI`, `cwd`, `isProjectTrusted()`,
+`sessionManager`, `modelRegistry`, `model`, `thinkingLevel`, `scopedModels`,
+`signal`, `isIdle()`, `abort()`, `hasPendingMessages()`, `shutdown()`,
+`getContextUsage()`, `compact()`, `getSystemPrompt()`.
+
+Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
+`newSession(opts)`, `fork(entryId, opts)`, `navigateTree(targetId, opts)`,
+`switchSession(path, opts)`, `reload()`.
+
+`ctx.ui`: `select`, `confirm`, `input`, `editor`, `custom`, `notify`,
+`setStatus`, `setWidget`, `setFooter`, `setHeader`, `setTitle`, `setTheme`,
+`getTheme`, `getAllThemes`, `theme`, `setEditorComponent`,
+`getEditorComponent`, `setEditorText`, `getEditorText`, `pasteToEditor`,
+`setWorkingMessage`, `setWorkingVisible`, `setWorkingIndicator`,
+`setHiddenThinkingLabel`, `setToolsExpanded`, `getToolsExpanded`,
+`addAutocompleteProvider`, `onTerminalInput`.
+
+---
+
+## 2. Where Jackal is today
+
+| Area | State | Where |
+|------|-------|-------|
+| Extension discovery/load | real | `agent/impl/extensions.impl.jac`, `plugin_host/host.mjs` |
+| Tools (`registerTool`, execute, cancel, updates) | real | shim `makePiApi.registerTool`, `tool_invoke`/`tool_result`/`tool_update`/`tool_cancel` |
+| Commands (`registerCommand`, `getCommands`) | real | `cmd_invoke`/`cmd_result`, `/commands` |
+| Shortcuts (`registerShortcut`) | real | `shortcut_invoke`/`shortcut_result` |
+| Markdown transformers | real | `md_transform`/`md_transformed` |
+| Providers without `oauth` | real | `registerProvider` + `PROVIDER_ROUTES` overlay |
+| Message renderers | real (plain data) | `render_message`/`rendered` |
+| `ctx.ui.select/confirm/input` | real | `ui_request`/`ui_response`/`ui_cancel`, approval-overlay queueing |
+| `ctx.ui` status/footer/widget/header/title | recorded only | shim records into `ui_events`; **no frontend renders them** |
+| `ctx.ui.editor/custom` | rejected | shim throws |
+| `ctx.ui` theme + editor component + autocomplete | missing | — |
+| Events | ~15 of ~40 wired | `fire_hook` call sites listed in §3 |
+| `ctx` fields | `cwd`, `ui` only | shim `run`/`hook` ctx object |
+| `ctx.sessionManager`, `modelRegistry`, `getContextUsage`, `compact`, `abort`, `shutdown` | missing | — |
+| `pi.exec` | real (no streaming) | shim |
+| `pi.sendMessage`/`appendEntry`/`setLabel`/`setSessionName` | partial (queued traffic) | `takeTraffic`, `plugin_bridge_traffic` |
+| `pi.registerEntryRenderer` | missing | — |
+| `pi.registerVirtualModel` | missing | — |
+| `pi.registerMcpServer` | missing (MCP is config-file only) | — |
+| `pi.registerToolRenderer` | missing | — |
+| `pi.getSettings` | partial | — |
+| `pi.events` (extension bus) | missing | — |
+| Command-only `ctx` (`waitForIdle`, `newSession`, `fork`, `navigateTree`, `switchSession`, `reload`) | missing | — |
+| `requires`/capability negotiation | real (fails loud) | shim `requireCap` |
+| Pi package install (`pi install`, npm/git) | missing | — |
+
+---
+
+## 3. Workstreams
+
+Each stream is independently shippable and ends with green tests. Order is
+chosen so later streams do not rewrite earlier seams.
+
+### P-A. Event completion (biggest compatibility win per line of code)
+
+Events are cheap: they need a call site, a payload contract, and a place to
+apply the return value.
+
+- **A1. Wire the missing lifecycle events.** `session_before_switch`,
+  `session_before_fork`, `session_before_compact`/`session_compact`/
+  `session_compact_failed`, `session_before_tree`/`session_tree`,
+  `mcp_servers_change`, `ui_prompt_start`/`ui_prompt_end`, `turn_end`
+  (already fired), `agent_before_settle`, `message_start`/`message_update`/
+  `message_end`, `tool_execution_start`/`update`/`end`,
+  `context_with_system`, `before_provider_headers`, `before_provider_request`,
+  `after_provider_response`, `provider_stream_event`, `cache_warming_decision`,
+  `render`.
+- **A2. Verdict semantics.** Extend the bridge's verdict vocabulary to match
+  Pi per event: `{block, reason}` (tool_call, before_provider_request),
+  `{transform, text}` (input, context), `{content, isError}` (tool_result),
+  `{terminate}` (agent_start), `{messages}` (context), `{headers}`
+  (before_provider_headers), `{model}`/`{level}` (select events).
+- **A3. Payload fidelity tests.** One fixture extension per event that echoes
+  the payload back into `appendEntry`, so a mismatch shows up in the transcript;
+  the test asserts the transcript.
+
+Seams: `agent/impl/{session_lifecycle,session_turn,llm_loop,llm_transport,
+compaction,sessions,checkpoints,session_config}.impl.jac`,
+`plugin_bridge_hooks.impl.jac`.
+
+### P-B. `ctx` completion
+
+- **B1.** Build one `makeCtx(...)` in the shim used by every handler, carrying
+  `cwd`, `hasUI`, `mode`, `isProjectTrusted()`, `signal`, `isIdle()`,
+  `hasPendingMessages()`, `getContextUsage()`, `getSystemPrompt()`, `abort()`,
+  `shutdown()`, `compact()`, `sessionManager` (JIDs, entries, labels),
+  `model`/`thinkingLevel`/`scopedModels`/`modelRegistry` (read-through).
+- **B2.** Jac side supplies those values on `ext_load` (a capability/state
+  block) and refreshes them on `host_status`/state-change traffic, so a ctx
+  read never round-trips per call.
+- **B3.** Command-only ctx methods become request kinds: `ctx_wait_idle`,
+  `ctx_new_session`, `ctx_fork`, `ctx_navigate_tree`, `ctx_switch_session`,
+  `ctx_reload`, each answered by the Jac session manager. `fork`/`switchSession`
+  need the session-format work below.
+
+Seams: shim `makeCtx`, `plugin_bridge_host`/`plugin_bridge_io`,
+`sessions.jac`, `checkpoints.jac`.
+
+### P-C. `ctx.ui` completion (the visible half)
+
+Split by rendering needs:
+
+- **C1. Text-only surfaces (cheap, no new widgets).** `setStatus`, `setFooter`,
+  `setTitle`, `setWorkingMessage`, `setWorkingVisible`, `setHiddenThinkingLabel`,
+  `notify(level)`, `setToolsExpanded`/`getToolsExpanded`. Jac side gains a
+  `ui_state` map on `LiveShell`; the TUI already has a status row, a header, a
+  toast queue and a loader chip (§`docs/TUI.md`), so this is wiring plus
+  precedence rules (extension status composes with the busy chip; extension
+  footer replaces the hint row only while set).
+- **C2. Widgets.** `setWidget(id, lines|fn, {placement})` renders in the
+  transcript footer band; `custom`/`editor` stay rejected until C4.
+  Extension-supplied `fn` must be ticked at most 10 Hz and never block input.
+- **C3. Themes and editor.**
+  `setTheme/getTheme/getAllThemes/theme` map onto `tui/theme.jac` role colours
+  (extension themes are `{role: colour}` overrides layered over `THEME_*`).
+  `setEditorComponent/getEditorComponent/setEditorText/getEditorText/
+  pasteToEditor` map onto `ui/editor.jac`; a custom component is a Pi `pi-tui`
+  component today, so we accept a *line renderer* subset and reject the rest.
+- **C4. `ui.custom` and `ui.editor` dialogs.** Full `pi-tui` component support
+  needs a component ABI over the wire (JS renders lines + handles keys). Phase
+  after C1–C3; needs the `ui_request` lease work from
+  [`PLUGIN-UI-ROUNDTRIP-PLAN.md`](PLUGIN-UI-ROUNDTRIP-PLAN.md) generalised to
+  long-lived dialogs.
+- **C5. Autocomplete and terminal input.** `addAutocompleteProvider` plugs into
+  `ui/fuzzy.jac` ranking (`@` mentions and `/` palette already have providers);
+  `onTerminalInput` gets a raw-key tap before the normalizer.
+
+### P-D. Rendering surfaces
+
+- **D1. `registerEntryRenderer`** — parallel to message renderers but keyed by
+  custom entry type; `render`/`renderEntry` hook per Pi's contract.
+- **D2. `registerToolRenderer`** — replaces `format_tool_call`/
+  `format_tool_result` output for matched tools. Jac seam: the transcript
+  painter asks the bridge for lines before falling back to the default
+  formatter, with a bounded, cached result (render never blocks a frame).
+- **D3. `render` hook** — last chance to rewrite any transcript line; must stay
+  pure (we call it on the paint path, off the input thread).
+
+### P-E. State and registry surfaces
+
+- **E1. `pi.events`** — extension-to-extension bus; local `EventEmitter` in the
+  host is sufficient (same process), so this is nearly free, plus `requires`
+  entries so extensions can declare dependencies.
+- **E2. `registerVirtualModel`/`unregisterVirtualModel`** — models that exist
+  only while an extension is loaded; they appear in `/model` (catalog overlay)
+  and route through the extension (its `stream` callback) instead of HTTP.
+- **E3. `registerMcpServer`** — runtime MCP registration into
+  `session_config`'s server map (config files already merge); unload stops the
+  client. Ties into `mcp_servers_change`.
+- **E4. `getSettings`** — expose the merged settings map read-only; `setLabel`,
+  `setSessionName`, `sendMessage`/`appendEntry` gain Pi's option shapes
+  (`{deliverAs}`, `{customType}`), and entries become addressable by id so
+  `setLabel` works.
+- **E5. `pi.exec` streaming/`{timeout, signal, cwd, env}`** — finish the option
+  surface; return `{stdout, stderr, code}` like Pi.
+
+### P-F. Package + process surface
+
+- **F1. Pi package loading.** `pi install` (npm/git) layout and
+  `packages.md` resolution, so an installed Pi package's extensions load
+  unchanged; `package.json` deps resolved next to the extension (already
+  supported by Node module resolution in the host).
+- **F2. Trust and sandboxing.** `project_trust` gates project-local extensions;
+  per-extension `requires` check; extension path allow-list and a
+  `JACKAL_EXTENSION_SANDBOX` root.
+- **F3. Hot reload.** `pi.reload()` and file watching: unload extension,
+  drop its tools/commands/renderers/status/widgets, reload, keep the session.
+
+---
+
+## 4. Protocol changes
+
+The wire protocol is `Envelope`-based and currently v1 (`app/agent/protocol.jac`).
+All new kinds are additive; `host_hello` advertises `caps` and `compat`, and the
+Jac side checks them before enabling a seam.
+
+New/changed kinds:
+
+| Kind | Direction | Payload |
+|------|-----------|---------|
+| `state_snapshot` | Jac → host | ctx values: `cwd`, `has_ui`, `mode`, `trusted`, `model`, `thinking_level`, `scoped_models`, `context_usage`, `session` |
+| `ctx_request` / `ctx_reply` | host ⇄ Jac | command-ctx methods (`ctx_fork`, `ctx_new_session`, …); child correlation |
+| `ui_state` | host → Jac | text-only `ctx.ui` updates: status/footer/header/title/working/tools-expanded |
+| `ui_widget` | host → Jac | widget id, `placement`, lines or a tick handle |
+| `ui_theme` | host → Jac | role→colour overrides, plus `reset` |
+| `ui_dialog_open` / `ui_dialog_key` / `ui_dialog_close` | both | long-lived `custom`/`editor` components (C4) |
+| `render_request` / `render_reply` | Jac → host | ask renderers for lines (tool/entry/message), with `deadline_ms` |
+| `ext_state` | Jac → host | per-extension enable/disable, labels, session id changes |
+| `ext_event` | host ⇄ host | `pi.events` bus (local only; never crosses the wire) |
+
+Rules: parent correlation never reused for a child; a `render_request` that
+misses its deadline falls back to the default renderer (frames never wait);
+`ui_state` is coalesced per frame.
+
+---
+
+## 5. Milestones
+
+| Milestone | Streams | Exit criteria |
+|-----------|---------|---------------|
+| M1 "events complete" | P-A | All Pi events fire with matching payloads; verdict tests per event; `compat: T3-events`. |
+| M2 "ctx complete" | P-B | A fixture extension that reads every `ctx` field and calls every ctx method runs clean; command ctx round-trips (`fork`/`switch`/`reload`). |
+| M3 "chrome from JS" | P-C1/C2 | `setStatus`/`setFooter`/`setWidget`/`setTitle` visible in the TUI and tested in `tui/*.test.jac`; status composes with the busy chip. |
+| M4 "renderers" | P-D | Tool/entry/message renderers replace default output; paint never blocks; fallback on timeout. |
+| M5 "themes + editor" | P-C3 | Extension theme overrides role colours; editor text APIs work; custom components rejected with a precise error. |
+| M6 "registries" | P-E | `pi.events`, virtual models (in `/model`), runtime MCP servers, settings, labels. |
+| M7 "packages + trust" | P-F | A real `pi install`ed package loads unmodified; trust prompt gates project extensions; reload works. |
+
+After M7 the host advertises `compat: "T5-full"` and `HOST_CAPS` matches Pi's
+documented surface one-for-one.
+
+---
+
+## 6. Compatibility harness (how we prove it)
+
+1. **Surface manifest test.** Generate a manifest of Pi's documented
+   `pi.*`/`ctx.*`/`ctx.ui.*` names from `extensions.md` and assert every name
+   exists on the shim (implemented or explicitly `unsupported`). This makes
+   silent gaps impossible — a doc bump fails the test.
+2. **Golden extensions.** Port Pi's own example extensions (the ones the docs
+   reference) into `app/plugin_host/fixtures/` with a recorded transcript;
+   run them under both Pi and Jackal and diff the transcripts.
+3. **Capability honesty.** `requires` must name only real caps; the manifest
+   test also asserts `HOST_CAPS` ⊇ every cap a fixture declares.
+4. **No-block regression.** Extend `e2e/` with a fixture whose extension
+   sleeps in `registerTool` and in `session_start`; first frame must still
+   land inside the existing budget (D21).
+
+---
+
+## 7. Non-goals (now)
+
+- Running Pi's TUI components in-process (C4 covers the component ABI; we are
+  not embedding `pi-tui`).
+- Pi's remote-execution tool transport (`Remote Execution` in the docs) — we
+  keep in-process/stdio tools.
+- Extension OAuth flows (`registerProvider({oauth})`): still fails loud; the
+  login flow belongs to `/login`.
+- Reproducing Pi's `@mariozechner/*` legacy import aliases beyond what module
+  resolution already gives us.
+
+---
+
+## 8. Immediate first PRs
+
+1. `P-A1` payload contracts for the ten cheapest events
+   (`session_before_compact`, `session_compact`, `message_start`,
+   `message_end`, `tool_execution_start/end`, `ui_prompt_start/end`,
+   `agent_before_settle`, `render`), plus `render_request` wiring for `render`.
+2. `P-B1` `makeCtx` with the read-only fields fed by `state_snapshot`.
+3. `P-C1` `ui_state` → TUI status row + footer, with the busy chip keeping
+   precedence.
+4. Surface manifest test (it will immediately tell us what else is missing).

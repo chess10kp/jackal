@@ -226,6 +226,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
 | [`docs/PLUGIN-UI-ROUNDTRIP-PLAN.md`](docs/PLUGIN-UI-ROUNDTRIP-PLAN.md) | Extension `ctx.ui` round-trip design |
+| [`docs/EXTENSION-SURFACE-PLAN.md`](docs/EXTENSION-SURFACE-PLAN.md) | Full Pi extension-surface inventory, jackal's current compat, and the P-A…P-F plan to close every gap |
 | [`docs/LAYOUT-ENGINE-PLAN.md`](docs/LAYOUT-ENGINE-PLAN.md) | Constraint layout engine plan |
 | [`docs/VENDOR-JAC.md`](docs/VENDOR-JAC.md) | Historical vendored-compiler workflow (`vendor/` is not present) |
 | [`ROADMAP.md`](ROADMAP.md) | Positioning and binding decisions (status dated 2026-08-30) |
