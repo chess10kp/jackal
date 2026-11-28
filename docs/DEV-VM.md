@@ -62,6 +62,14 @@ modules take about 4 minutes at `-P4`. Two rules for this box (4 vCPU / 8 GiB):
 - Cap each process (see `scripts/neojac-test-each.sh`, `systemd-run -p MemoryMax=4G`)
   when running anything in parallel.
 
+Status on 2026-11-27 (latest run): provider/credential work landed — `/connect`
+reuses Pi's `auth.json`/`settings.json`/`models.json`, duplicate jackal copies are
+pruned, OpenRouter is gated behind `JACKAL_ENABLE_OPENROUTER`, and the TUI header
+spins Pi's braille loader while a turn runs. Suites were re-run module by module
+without OOM: `ui` 271, `tui` 85, `agent` 382, `e2e/*` 10/10/3/3/14. See
+`docs/PROVIDERS.md` and `docs/TUI.md`. Glyphs now follow Pi's vocabulary
+(`● › → ↳ ✓ • ─│┌┐└┘`, braille loader).
+
 Status on 2026-11-27 (later run): all 80 modules green. `tui/harness` is
 unquarantined (9/9 after the pi-style chrome landed and its mode-badge
 assertions were reworked), and the `e2e/*` suites pass serially (14/10/3/3/10).
