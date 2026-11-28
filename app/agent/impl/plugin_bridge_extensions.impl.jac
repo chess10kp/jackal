@@ -131,6 +131,8 @@ impl load_extension_path(
             "requires": [str(x) for x in requires],
             "has_ui": bool(has_ui),
             "builtins": builtins,
+            "ctx": bridge_ctx_static(),
+            "ctx_live": bridge_ctx_live(),
         },
     );
     _write_node(bridge, req);
@@ -377,7 +379,7 @@ impl invoke_command(
             kind="cmd_invoke",
             session_id=bridge.session_id,
             correlation_id=corr,
-            payload={"name": name, "args": args},
+            payload={"name": name, "args": args, "ctx_live": bridge_ctx_live()},
         );
         try {
             _write_node(bridge, req);

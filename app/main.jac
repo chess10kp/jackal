@@ -60,6 +60,7 @@ with entry:__main__ {
         sys.exit(code);
     }
     json_mode: bool = bool(opts["json"]);
+    _session.plugins.session_mode = "json" if json_mode else "print";
     if json_mode {
         _session.json_event("session_ready", {"model": _session.get_model(), "cwd": os.getcwd()});
     } else {

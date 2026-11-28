@@ -15,6 +15,8 @@ def _is_transient_error(message: str) -> bool;
 
 def _cap_tool_result(result: any) -> str;
 def _notify_message_end(bridge: any, message: dict[str, any]);
+def _notify_message_start(bridge: any, message: dict[str, any]);
+def _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any);
 def react_loop(
     messages: list[dict[str, any]],
     specs: list[ToolSpec],

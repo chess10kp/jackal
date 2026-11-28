@@ -122,9 +122,9 @@ Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
 | `ctx.ui` status/footer/title | real | `ui_events` → `agent/ext_ui_state.jac` → header chips, the rule row above the prompt, and the terminal title (`setWidget`/`setHeader` still recorded only) |
 | `ctx.ui.editor/custom` | rejected | shim throws |
 | `ctx.ui` theme + editor component + autocomplete | missing | — |
-| Events | 23 of 41 wired (Pi 1.6.1) | `fire_hook` call sites listed in §3 |
-| `ctx` fields | `cwd`, `ui` only | shim `run`/`hook` ctx object |
-| `ctx.sessionManager`, `modelRegistry`, `getContextUsage`, `compact`, `abort`, `shutdown` | missing | — |
+| Events | 26 of 41 wired from Jac, plus `ui_prompt_start/end` emitted in-process by the host (Pi 1.6.1) | `fire_hook` call sites listed in §3 |
+| `ctx` fields | 12 of 18: `ui`, `cwd`, `hasUI`, `mode`, `model`, `thinkingLevel`, `scopedModels`, `isIdle()`, `isProjectTrusted()`, `hasPendingMessages()`, `getContextUsage()`, `getSystemPrompt()` | `agent/plugin_bridge_ctx.jac` pushes a static block on `ext_load` and a live block on every `hook_fire`/`cmd_invoke`/`tool_invoke` |
+| `ctx.sessionManager`, `modelRegistry`, `signal`, `compact`, `abort`, `shutdown` | missing (declared) | `UNSUPPORTED_SURFACE.ctx` in the shim |
 | `pi.exec` | real (no streaming) | shim |
 | `pi.sendMessage`/`appendEntry`/`setLabel`/`setSessionName` | partial (queued traffic) | `takeTraffic`, `plugin_bridge_traffic` |
 | `pi.registerVirtualModel` | missing | — |
@@ -157,7 +157,15 @@ files — and `dist/**/types.d.ts`), not an earlier doc snapshot.
   `resources_discover` serves Pi's `{cwd, reason}` and consumes
   `{skillPaths, promptPaths, themePaths}`; project-local extensions are
   trust-gated with a pi-compatible `trust.json` and a loud note when skipped.
-- **Still wrong**: 18 events unfired (see §3 P-A); `pi-tui` component ABI absent
+- **Context (P-B1) landed**: handler ctx carries cwd, mode, hasUI, model,
+  thinkingLevel, scopedModels, isIdle(), isProjectTrusted(), hasPendingMessages(),
+  getContextUsage() and getSystemPrompt(), all pushed from the Jac side — a ctx
+  read never costs a round trip, and the six names we do not have are declared
+  unsupported instead of returning defaults.
+- **Still wrong**: 15 events unfired. Two of them (`message_update`,
+  `provider_stream_event`) are per-stream-chunk events, and one round trip per
+  chunk is a trap — they need the in-process path, not the wire. Twelve need
+  session/tree/MCP state we do not model yet. `pi-tui` component ABI absent
   (C4); prompt templates and themes have no loader, so `promptPaths`/`themePaths`
   are reported rather than honoured.
 

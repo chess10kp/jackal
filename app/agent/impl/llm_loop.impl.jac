@@ -55,6 +55,20 @@ impl _notify_message_end(bridge: any, message: dict[str, any]) {
     } except Exception {}
 }
 
+impl _notify_message_start(bridge: any, message: dict[str, any]) {
+    if bridge is None {
+        return;
+    }
+    try {
+        fire_hook(bridge as PluginBridge, "message_start", {"message": message});
+    } except Exception {}
+}
+
+impl _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any) {
+    _notify_message_start(bridge, message);
+    messages.append(message);
+}
+
 impl react_loop(
     messages: list[dict[str, any]],
     specs: list[ToolSpec],
@@ -137,12 +151,12 @@ impl react_loop(
         }
         if not tool_calls {
             final_msg: dict[str, any] = {"role": "assistant", "content": text};
-            messages.append(final_msg);
+            _append_message(messages, final_msg, bridge);
             _notify_message_end(bridge, final_msg);
             return text;
         }
         tc_msg: dict[str, any] = {"role": "assistant", "content": text, "tool_calls": tool_calls};
-        messages.append(tc_msg);
+        _append_message(messages, tc_msg, bridge);
         _notify_message_end(bridge, tc_msg);
         for call in tool_calls {
             cl: any = call;
@@ -163,7 +177,10 @@ impl react_loop(
             } except ValueError {
                 args: dict[str, any] = {};
             }
-            on_event("tool_call", {"tool": name, "args": args});
+            tool_call_id: str = str(cl.get("id", ""));
+            on_event(
+                "tool_call", {"tool": name, "args": args, "tool_call_id": tool_call_id}
+            );
             gate: dict[str, any] = {"blocked": False, "reason": "", "terminate": False};
             if bridge is not None {
                 try {
@@ -217,7 +234,10 @@ impl react_loop(
                     safe_result = str(rg.get("result", safe_result));
                 } except Exception {}
             }
-            on_event("tool_result", {"tool": name, "result": safe_result});
+            on_event(
+                "tool_result",
+                {"tool": name, "result": safe_result, "tool_call_id": tool_call_id},
+            );
             messages.append({
                 "role": "tool",
                 "tool_call_id": str(cl.get("id", "")),

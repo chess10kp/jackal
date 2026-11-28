@@ -19,7 +19,13 @@
  */
 
 import readline from "node:readline";
-import { createHostState, handleEnvelope, HOST_CAPS, COMPAT_TIER } from "./pi_shim.mjs";
+import {
+  createHostState,
+  emitLocal,
+  handleEnvelope,
+  HOST_CAPS,
+  COMPAT_TIER,
+} from "./pi_shim.mjs";
 
 const PROTOCOL = 1;
 const state = createHostState();
@@ -98,7 +104,21 @@ function settleUi(childCorr, outcome) {
 /** Send a ui_request and return a promise settled by ui_response or local
  * timeout. The child correlation id is minted here — never the parent's. */
 function requestUi(parentCorr, extensionId, method, payload, callOpts) {
-  return new Promise((resolve) => {
+  const promptTitle = String(payload?.message ?? payload?.title ?? "");
+  void emitLocal(state, "ui_prompt_start", {
+    type: "ui_prompt_start",
+    reason: "ui_prompt",
+    kind: method,
+    title: promptTitle,
+  }).catch(() => {});
+  const done = () =>
+    emitLocal(state, "ui_prompt_end", {
+      type: "ui_prompt_end",
+      reason: "ui_prompt",
+      kind: method,
+      title: promptTitle,
+    }).catch(() => {});
+  const promise = new Promise((resolve) => {
     const childCorr = `ui-${++uiCounter}`;
     const timeoutMs = Math.max(
       1000,
@@ -127,6 +147,9 @@ function requestUi(parentCorr, extensionId, method, payload, callOpts) {
         timeout_ms: timeoutMs,
       },
     });
+  });
+  return promise.finally(() => {
+    void done();
   });
 }
 

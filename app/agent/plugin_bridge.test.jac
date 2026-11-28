@@ -1105,3 +1105,34 @@ test "node host returns Pi resources_discover paths as verdicts" {
     assert isinstance(themes, list) and len(themes) == 1, str(themes);
     dispose_bridge(bridge);
 }
+
+test "handler ctx carries the pushed session state, not defaults" {
+    bridge = create_bridge("s-ctx-full");
+    reg = create_registry();
+    ensure_node_host(bridge);
+    host = resolve_host_mjs();
+    fx = os.path.join(_path_dirname(str(host)), "fixtures", "pi_ctx_full.mjs");
+    load_extension_path(bridge, reg, "pi.ctxfull", fx);
+
+    out = invoke(reg, "probe_ctx_full", {}, bridge);
+    data: any = json.loads(out);
+    assert isinstance(data, dict), out;
+    assert data["hasUI"] is False, out;
+    assert data["mode"] == "print", out;
+    assert data["cwd"] == os.getcwd(), out;
+    assert data["isIdle"] is True, out;
+    assert data["hasPendingMessages"] is False, out;
+    assert data["scopedModels"] == 0, out;
+    assert data["systemPromptLen"] >= 0, out;
+    assert data["usageWindow"] > 0, out;
+    assert data["uiSelect"] == "function", out;
+    assert data["uiNotify"] == "function", out;
+
+    res = invoke_command(bridge, "ctx-probe", "");
+    assert res["ok"] is True, str(res);
+    cmd_data: any = json.loads(str(res["result"]));
+    assert cmd_data["mode"] == "print", str(cmd_data);
+    assert cmd_data["isIdle"] is True, str(cmd_data);
+    assert cmd_data["cwd"] == os.getcwd(), str(cmd_data);
+    dispose_bridge(bridge);
+}

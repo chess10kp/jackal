@@ -7,6 +7,7 @@ graph import {
         COMPAT_TIER,
         HOST_CAPS,
         createHostState,
+        emitLocal,
         handleEnvelope,
     }
     plugin_host.pi_shim --> plugin_host.check_surface {
@@ -927,6 +928,16 @@ graph import agent {
         collect_extension_resources,
         extension_resource_notes,
     }
+    session_state ++> plugin_bridge_ctx {
+        plugins,
+        history,
+        get_model_state,
+        get_thinking_level_state,
+    }
+    compaction ++> plugin_bridge_ctx { compute_context_usage }
+    plugin_bridge_ctx ++> plugin_bridge_extensions { bridge_ctx_static, bridge_ctx_live }
+    plugin_bridge_ctx ++> plugin_bridge_hooks { bridge_ctx_live }
+    plugin_bridge_ctx ++> plugin_bridge_core { bridge_ctx_live }
     project_trust ++> session_lifecycle {
         default_project_trust,
         remember_trust,

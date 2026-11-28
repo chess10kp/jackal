@@ -70,23 +70,12 @@ export const UNSUPPORTED_SURFACE = {
   },
   events: {},
   ctx: {
-    mode: "handler ctx carries ui only; state_snapshot is P-B1",
-    hasUI: "handler ctx carries ui only; state_snapshot is P-B1",
-    cwd: "handler ctx carries ui only; state_snapshot is P-B1",
     sessionManager: "session entries model is not exposed yet (P-B2)",
     modelRegistry: "model registry read-through is not wired (P-B2)",
-    model: "current model is not pushed into ctx yet (P-B2)",
-    scopedModels: "scoped model list is not pushed into ctx yet (P-B2)",
-    thinkingLevel: "thinking level is not pushed into ctx yet (P-B2)",
-    isIdle: "ctx state requests are not implemented (P-B3)",
-    isProjectTrusted: "trust state is not pushed into ctx yet (P-B2)",
     signal: "abort signals are not passed to handlers (P-B2)",
     abort: "ctx state requests are not implemented (P-B3)",
-    hasPendingMessages: "ctx state requests are not implemented (P-B3)",
     shutdown: "ctx state requests are not implemented (P-B3)",
-    getContextUsage: "ctx state requests are not implemented (P-B3)",
     compact: "ctx compaction requests are not implemented (P-B3)",
-    getSystemPrompt: "ctx state requests are not implemented (P-B3)",
   },
   command_ctx: {
     getSystemPromptOptions: "command ctx methods are P-B3",
@@ -165,15 +154,59 @@ export function createHostState() {
     pendingThinkingLevel: "",
     /** Inter-extension event bus — local only, never crosses the wire. */
     eventBus: new EventEmitter(),
+    /** Static ctx block from the last ext_load (cwd, mode, has_ui, ...). */
+    ctxStatic: {},
+    /** Most recent live ctx block (model, is_idle, context_usage, ...). */
+    ctxLive: {},
   };
 }
 
 /**
- * Context handed to handlers. Pi's handler ctx is `{ ui, ...session state }`;
- * today only `ui` is real, and the keys here are what describeSurface reports.
+ * Context handed to handlers, shaped like Pi's ExtensionContext.
+ *
+ * The Jac side is the source of truth for these values: a static block arrives
+ * on ext_load (`ctx`) and a live block rides each hook_fire/cmd_invoke/
+ * tool_invoke (`ctx_live`), so a ctx read never costs a round trip. Missing
+ * names are declared in UNSUPPORTED_SURFACE rather than faked.
  */
-export function makeCtx(_state, ui) {
-  return { ui };
+export function makeCtx(state, ui, live) {
+  const stat = state?.ctxStatic && typeof state.ctxStatic === "object" ? state.ctxStatic : {};
+  const dyn = live && typeof live === "object" ? live : {};
+  const usage = dyn.context_usage;
+  return {
+    ui,
+    cwd: String(stat.cwd || process.cwd()),
+    hasUI: stat.has_ui === true,
+    mode: String(stat.mode || "print"),
+    model: String(dyn.model ?? ""),
+    thinkingLevel: String(dyn.thinking_level ?? ""),
+    scopedModels: Array.isArray(dyn.scoped_models) ? dyn.scoped_models : [],
+    isIdle: () => dyn.is_idle !== false,
+    isProjectTrusted: () => stat.project_trusted === true,
+    hasPendingMessages: () => dyn.has_pending_messages === true,
+    getContextUsage: () => (usage && typeof usage === "object" ? usage : undefined),
+    getSystemPrompt: () => String(stat.system_prompt ?? ""),
+  };
+}
+
+/**
+ * Dispatch an observational event to this process's listeners.
+ *
+ * Pi fires `ui_prompt_start`/`ui_prompt_end` in-process around its own dialogs;
+ * routing them over the wire from the Jac side would deadlock (node is parked
+ * inside the handler awaiting the answer), so the host emits them locally.
+ * Verdict-free by design: these events observe a prompt, they cannot change it.
+ */
+export async function emitLocal(state, event, payload) {
+  const listeners = state.listeners.get(event) ?? [];
+  for (const listener of listeners) {
+    const ui = makeUi(state, listener.extensionId, null);
+    try {
+      await listener.handler(payload, makeCtx(state, ui, state.ctxLive));
+    } catch {
+      /* observational events never fail the caller */
+    }
+  }
 }
 
 /**
@@ -427,12 +460,15 @@ function makePiApi(state, extensionId) {
           `registerTool(${def.name}): execute or handler required`,
         );
       }
-      const run = async (args, toolCallId = "call", signal, onUpdate, ui) => {
+      const run = async (args, toolCallId = "call", signal, onUpdate, ui, liveCtx) => {
         if (typeof execute === "function") {
-          const out = await execute(toolCallId, args, signal, onUpdate, {
-            cwd: process.cwd(),
-            ui: ui ?? null,
-          });
+          const out = await execute(
+            toolCallId,
+            args,
+            signal,
+            onUpdate,
+            makeCtx(state, ui ?? null, liveCtx),
+          );
           return resultToString(out);
         }
         return resultToString(await handler(args));
@@ -880,6 +916,12 @@ export async function handleEnvelope(state, env, ctx = {}) {
 
 async function handleEnvelopeInner(state, env, ctx = {}) {
   const kind = env?.kind ?? "";
+  if (env?.payload && typeof env.payload.ctx === "object" && env.payload.ctx) {
+    state.ctxStatic = { ...state.ctxStatic, ...env.payload.ctx };
+  }
+  if (env?.payload && typeof env.payload.ctx_live === "object" && env.payload.ctx_live) {
+    state.ctxLive = env.payload.ctx_live;
+  }
   const base = {
     version: env?.version ?? 1,
     session_id: env?.session_id ?? "",
@@ -1022,7 +1064,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       makeUiBridge(state, ctx, base.correlation_id, sc.extensionId),
     );
     try {
-      const ret = await handler(makeCtx(state, ui));
+      const ret = await handler(makeCtx(state, ui, env.payload?.ctx_live));
       const payload = {
         ok: true,
         result: ret == null ? "" : String(ret),
@@ -1064,7 +1106,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       makeUiBridge(state, ctx, base.correlation_id, cmd.extensionId),
     );
     try {
-      const result = await cmd.handler(args, makeCtx(state, ui));
+      const result = await cmd.handler(args, makeCtx(state, ui, env.payload?.ctx_live));
       const payload = {
         ok: true,
         result: result == null ? "" : String(result),
@@ -1129,7 +1171,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       );
       let entry = {};
       try {
-        const out = await listener.handler(working, makeCtx(state, ui));
+        const out = await listener.handler(working, makeCtx(state, ui, env.payload?.ctx_live));
         // Transform verdicts rewrite the working text so later handlers see
         // the composed input (Pi input-transform chaining).
         if (
@@ -1239,7 +1281,14 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       makeUiBridge(state, ctx, corr || "call", tool.extensionId),
     );
     try {
-      const result = await tool.run(args, corr || "call", signal, onUpdate, ui);
+      const result = await tool.run(
+        args,
+        corr || "call",
+        signal,
+        onUpdate,
+        ui,
+        env.payload?.ctx_live,
+      );
       if (signal?.aborted || (corr && state.cancelled.has(corr))) {
         state.cancelled.delete(corr);
         return [

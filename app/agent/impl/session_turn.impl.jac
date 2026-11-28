@@ -31,17 +31,31 @@ impl relay_tool_hooks(bridge: PluginBridge | None, inner: any) -> any {
         return inner;
     }
     def relayed(kind: str, data: dict[str, any]) {
+        tool_name: str = str(data.get("tool", ""));
+        call_id: str = str(data.get("tool_call_id", ""));
         if kind == "tool_call" {
             fire_hook(
                 bridge,
                 "tool_execution_start",
-                {"tool": str(data.get("tool", "")), "args": data.get("args", {})},
+                {
+                    "toolCallId": call_id,
+                    "toolName": tool_name,
+                    "args": data.get("args", {}),
+                    "tool": tool_name,
+                },
             );
         } elif kind == "tool_result" {
+            result_text: str = str(data.get("result", ""));
             fire_hook(
                 bridge,
                 "tool_execution_end",
-                {"tool": str(data.get("tool", "")), "result": str(data.get("result", ""))[:2000]},
+                {
+                    "toolCallId": call_id,
+                    "toolName": tool_name,
+                    "result": result_text[:2000],
+                    "isError": result_text.startswith("ERROR"),
+                    "tool": tool_name,
+                },
             );
         }
         inner(kind, data);
@@ -349,6 +363,7 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
     answer = "";
     turn_cancel = TurnCancel();
     plugins.active_cancel = turn_cancel;
+    plugins.turn_active = True;
     try {
         reg = plugins.reg if plugins.reg is not None else default_registry();
         answer = react_loop(
@@ -363,6 +378,7 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
         );
     } finally {
         plugins.active_cancel = None;
+        plugins.turn_active = False;
         if sys_idx >= 0 {
             try {
                 history[sys_idx]["content"] = saved_sys;

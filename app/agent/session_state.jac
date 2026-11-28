@@ -29,7 +29,9 @@ obj SessionPlugins {
         mcp_notices: list[str] = [],
         resource_notes: list[str] = [],
         project_trusted: bool = False,
-        trust_detail: str = "";
+        trust_detail: str = "",
+        session_mode: str = "",
+        turn_active: bool = False;
 }
 
 glob history: list[dict[str, any]] = [],
