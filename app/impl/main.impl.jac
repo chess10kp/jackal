@@ -17,7 +17,6 @@ impl print_help {
             "  /export [PATH] write the current transcript as markdown\n"
             "  /logout PROV   remove a stored provider credential\n"
             "  /compact       summarize older history to free context\n"
-            "  /mode [NAME]   show or set dev mode (normal|auto-accept|yolo|plan|ask)\n"
             "  /reload        reload skills from disk\n"
             "  /skills        list available skills\n"
             "  /skill:NAME    run a skill (/skill:NAME args…)\n"
@@ -175,17 +174,6 @@ impl handle_command(line: str) -> str | None {
         arg = line[len("/connect"):].strip();
         return format_connect_report(connect_from_pi(arg));
     }
-    if line == "/mode" {
-        return "mode: " + _session.get_mode();
-    }
-    if line.startswith("/mode ") {
-        want = line[len("/mode "):].strip();
-        try {
-            return "mode -> " + _session.set_mode(want);
-        } except ValueError as e {
-            return str(e);
-        }
-    }
     if line == "/model" or line.startswith("/model ") {
         name = line[len("/model"):].strip();
         if name {
@@ -232,84 +220,6 @@ impl resume_session(sid: str) -> str {
     return reply;
 }
 
-impl make_approver(ask: any) -> any {
-    def approve(name: str, args: dict[str, any]) -> any {
-        cmd: str = "";
-        if isinstance(args, dict) {
-            cmd = str(args.get("cmd", ""));
-        }
-        mode: str = _session.get_mode();
-        policy: str = requires_approval(mode, name, cmd);
-        if policy == "auto" {
-            return True;
-        }
-        if policy == "blocked" {
-            if is_read_only_mode(mode) {
-                return read_only_mode_block_reason(name, mode);
-            }
-            return "blocked in " + mode + " mode";
-        }
-        if ask is None {
-            return (
-                "tool \""
-                + name
-                + "\" needs approval in "
-                + mode
-                + " mode; rerun with --mode auto-accept or --mode yolo"
-            );
-        }
-        if ask(name, args) {
-            return True;
-        }
-        return "denied by user";
-    }
-    return approve;
-}
-
-impl _args_preview(args: dict[str, any]) -> str {
-    try {
-        return json.dumps(args)[:400];
-    } except Exception {
-        return str(args)[:400];
-    }
-}
-
-impl term_ask(name: str, args: dict[str, any]) -> bool {
-    print("\n  ? " + name + " " + _args_preview(args));
-    try {
-        got = input("  approve? [y/N] ").strip().lower();
-    } except EOFError {
-        return False;
-    } except KeyboardInterrupt {
-        return False;
-    }
-    return got in ("y", "yes");
-}
-
-impl json_ask(name: str, args: dict[str, any]) -> bool {
-    while True {
-        raw = sys.stdin.readline();
-        if not raw {
-            return False;
-        }
-        text_in: str = str(raw).strip();
-        if not text_in {
-            continue;
-        }
-        try {
-            req: any = json.loads(text_in);
-        } except ValueError {
-            _session.json_event("error", {"message": "bad json: " + text_in[:80]});
-            continue;
-        }
-        if isinstance(req, dict) and str(req.get("type", "")) == "approval" {
-            return bool(req.get("approved", False));
-        }
-        _session.json_event("error", {"message": "awaiting approval decision"});
-    }
-    return False;
-}
-
 impl apply_cli_options(opts: dict[str, any]) -> str {
     if opts["continue"] or opts["resume"] {
         got = resume_session(str(opts["resume"]));
@@ -326,9 +236,6 @@ impl apply_cli_options(opts: dict[str, any]) -> str {
     }
     if opts["thinking"] {
         _session.set_thinking_level(str(opts["thinking"]));
-    }
-    if opts["mode"] {
-        _session.set_mode(str(opts["mode"]));
     }
     return "";
 }
@@ -359,9 +266,7 @@ impl run_print(prompt: str, opts: dict[str, any]) -> int {
     max_turns: int = int(opts["max_turns"]) if opts["max_turns"] else 30;
     answer: str = "";
     try {
-        answer = _session.run_turn(
-            prompt, on_event, approve=make_approver(None), max_iters=max_turns
-        );
+        answer = _session.run_turn(prompt, on_event, max_iters=max_turns);
     } except KeyboardInterrupt {
         errors.append("interrupted");
     } except Exception as e {

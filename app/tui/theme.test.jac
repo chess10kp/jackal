@@ -62,19 +62,19 @@ test "assistant lines keep the terminal default colour" {
     assert paints[2].attrs is None, str(paints[2].attrs);
 }
 
-test "header brands the product and tints the mode badge" {
+test "header brands the product and mutes the status row" {
     paints = header_paints([
         "● jackal • mock                     ~/proj",
-        "● normal • 3 skills       / help • @ files",
+        "3 skills                  / help • @ files • ctrl+c interrupts",
     ]);
     assert paints[0].marker == display_width("● jackal"), str(paints[0].marker);
     assert paints[0].marker_attrs.fg == THEME_ACCENT and paints[0].marker_attrs.bold;
     assert paints[0].body_attrs.fg == THEME_MUTED, str(paints[0].body_attrs);
-    assert paints[1].marker == display_width("● normal"), str(paints[1].marker);
-    assert paints[1].marker_attrs.fg == THEME_SUCCESS, str(paints[1].marker_attrs);
-    assert paints[1].body_attrs.fg == THEME_HINT;
-    badge = header_paints(["● jackal • mock", "⊘ yolo • 0 skills"])[1];
-    assert badge.marker_attrs.fg == THEME_ERROR, str(badge.marker_attrs);
+    assert paints[1].attrs.fg == THEME_MUTED, str(paints[1].attrs);
+    loader = header_paints(["● jackal • mock", "⠹ working 4s • 3 skills       / help"]);
+    assert loader[1].marker == 2, str(loader[1].marker);
+    assert loader[1].marker_attrs.fg == THEME_ACCENT and loader[1].marker_attrs.bold;
+    assert loader[1].body_attrs.fg == THEME_MUTED, str(loader[1].body_attrs);
     scrolled = header_paints(["● jackal • mock", "↑ 12 • ↓ 0 • ctrl+end follows"]);
     assert scrolled[1].attrs.fg == THEME_WARN, str(scrolled[1].attrs);
 }

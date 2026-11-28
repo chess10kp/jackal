@@ -1,95 +1,3 @@
-impl _approval_diff_preview(name: str, args: dict[str, any]) -> list[str] {
-    old_text = "";
-    new_text = "";
-    if name == "edit_file" {
-        old_text = str(args.get("old_text", ""));
-        new_text = str(args.get("new_text", ""));
-    } elif name == "write_file" {
-        new_text = str(args.get("content", ""));
-        path = str(args.get("path", ""));
-        if path {
-            full = path if os.path.isabs(path) else os.path.join(os.getcwd(), path);
-            if os.path.isfile(full) {
-                try {
-                    fh = open(full);
-                    old_text = fh.read();
-                    fh.close();
-                } except Exception {
-                    return [];
-                }
-            }
-        } else {
-            return [];
-        }
-    } else {
-        return [];
-    }
-    diff = compute_unified_diff(old_text, new_text);
-    if not diff or diff.startswith("ERROR") {
-        return [];
-    }
-    raw: list[str] = diff.split("\n");
-    cap = 20;
-    shown: list[str] = raw[:cap];
-    out: list[str] = ["diff:"];
-    for ln in shown {
-        prefix = " ";
-        if ln.startswith("+") or ln.startswith("-") or ln.startswith("@") {
-            prefix = "";
-        }
-        out.append(prefix + ln);
-    }
-    more = len(raw) - cap;
-    if more > 0 {
-        out.append("…  +" + str(more) + " lines");
-    }
-    return out;
-}
-
-impl _approval_lines(app: LiveShell) -> list[str] {
-    inner = 46;
-    approval: any = _approval_state(app);
-    tool_name = str(approval.get("tool", "?"));
-    args: any = approval.get("args", {});
-    head = "TOOL APPROVAL • " + tool_name;
-    body: list[str] = [];
-    if isinstance(args, dict) {
-        if tool_name == "run_command" {
-            body.append("$ " + str(args.get("cmd", "")));
-            timeout_secs = str(args.get("timeout_secs", ""));
-            if timeout_secs {
-                body.append("timeout " + timeout_secs + "s");
-            }
-        } elif tool_name == "write_file" {
-            body.append(str(args.get("path", "")));
-            body.append("+ " + str(len(str(args.get("content", "")))) + " chars");
-        } elif tool_name == "edit_file" {
-            body.append(str(args.get("path", "")));
-            body.append(
-                "- "
-                    + str(len(str(args.get("old_text", ""))))
-                    + " / + "
-                    + str(len(str(args.get("new_text", ""))))
-                    + " chars",
-            );
-        } else {
-            parts: list[str] = [];
-            for pair in args.items() {
-                parts.append(str(pair[0]) + "=" + str(pair[1])[:40]);
-            }
-            body.append((", ".join(parts))[:inner - 6]);
-        }
-        body.extend(_approval_diff_preview(tool_name, args));
-    }
-    if not body {
-        body.append("(no details available)");
-    }
-    body = [""] + body;
-    body.append("");
-    body.append("  [a] Accept    [r] Reject    [esc]");
-    return window_frame(WindowSpec(title=head, width=inner), body);
-}
-
 impl _ui_modal_lines(app: LiveShell) -> list[str] {
     m: any = _ui_modal_state(app);
     inner = 46;
@@ -339,10 +247,7 @@ impl _popup_suppressed(raw: str, dismissed: str) -> bool {
 }
 
 impl _slash_popup_state(app: LiveShell) -> list[list[str]] | None {
-    if _picker_state(app) is not None
-        or _ui_modal_state(app) is not None
-        or app.shell.approval is not None
-    {
+    if _picker_state(app) is not None or _ui_modal_state(app) is not None {
         return None;
     }
     raw = app.shell.prompt.draft;
@@ -459,17 +364,13 @@ impl _paint(app: LiveShell) {
         LayoutSpec(width=fill_axis(), height=fixed_axis(len(prompt_lines) + len(popup_rows))),
     );
     overlay: list[str] | None = None;
-    if app.phase == "approval" {
-        overlay = _approval_lines(app);
-    } elif _ui_modal_state(app) is not None
-        and str(_ui_modal_state(app).get("method", "")) != "select"
+    if _ui_modal_state(app) is not None and str(_ui_modal_state(app).get("method", "")) != "select"
     {
         overlay = _ui_modal_lines(app);
     }
     win_lines: list[str] | None = None;
     if overlay is None
         and _picker_state(app) is None
-        and app.phase != "approval"
         and not (
             _ui_modal_state(app) is not None
             and str(_ui_modal_state(app).get("method", "")) == "select"
@@ -504,7 +405,7 @@ impl _paint(app: LiveShell) {
     mark_semantic_dirty(app.renderer, app.shell.transcript);
     mark_semantic_dirty(app.renderer, app.shell.prompt);
     mark_layout_dirty(app.renderer, app.shell.screen);
-    prefix_w = display_width(_prompt_prefix(app.mode));
+    prefix_w = display_width("› ");
     draft_w = display_width(app.shell.prompt.draft);
     cursor_col = prefix_w + draft_w;
     max_col = app.columns - 1;

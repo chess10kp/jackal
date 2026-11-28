@@ -7,4 +7,3 @@ def _picker_state(app: LiveShell) -> any;
 
 def _ui_modal_state(app: LiveShell) -> any;
 
-def _approval_state(app: LiveShell) -> any;

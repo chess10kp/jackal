@@ -10,8 +10,6 @@ def compaction_cut(msgs: list[dict[str, any]], keep_tail: int, floor: int = 0) -
 def compact_history(bridge: PluginBridge | None = None, force: bool = False) -> dict[str, any];
 def _maybe_auto_compact(bridge: PluginBridge | None);
 def compact_now -> str;
-def _ensure_mode_system_prompt;
+def _ensure_system_prompt;
 
-def run_turn(
-    message: str, on_event: any = render_event, approve: any = None, max_iters: int = 30
-) -> str;
+def run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -> str;

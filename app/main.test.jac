@@ -22,7 +22,7 @@ def _with_fake_bridge -> PluginBridge {
 
 test "handle_command builtins" {
     assert handle_command("/clear") == "history cleared";
-    assert handle_command("/model ") == "usage: /model NAME";
+    assert str(handle_command("/model ")).startswith("current model: ");
     assert handle_command("/help") == "";
     assert handle_command("/exit") is None;
     assert handle_command("/abort") == "no active turn";
@@ -126,30 +126,9 @@ test "handle_command sessions resume export round-trip" {
     }
 }
 
-test "headless approver follows the dev-mode policy" {
-    _session.set_mode("normal");
-    deny = make_approver(None);
-    verdict = deny("write_file", {"path": "x"});
-    assert isinstance(verdict, str) and "--mode" in verdict;
-    asked: list[str] = [];
-    def yes(name: str, args: dict[str, any]) -> bool {
-        asked.append(name);
-        return True;
-    }
-    assert make_approver(yes)("write_file", {"path": "x"}) is True;
-    assert asked == ["write_file"];
-    _session.set_mode("yolo");
-    assert deny("write_file", {"path": "x"}) is True;
-    _session.set_mode("plan");
-    assert isinstance(deny("write_file", {"path": "x"}), str);
-    _session.set_mode("normal");
-}
-
-test "mode command shows and sets the dev mode" {
-    assert handle_command("/mode yolo") == "mode -> yolo";
-    assert handle_command("/mode") == "mode: yolo";
-    assert "invalid mode" in str(handle_command("/mode turbo"));
-    handle_command("/mode normal");
+test "there is no mode command; tools always run with full access" {
+    assert str(handle_command("/mode")).startswith("unknown command");
+    assert str(handle_command("/mode yolo")).startswith("unknown command");
 }
 
 test "logout and compact commands answer without a live turn" {

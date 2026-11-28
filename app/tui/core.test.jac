@@ -22,7 +22,7 @@ test "the busy label reports elapsed time in Pi's loader wording" {
     assert busy_label("streaming", 0.2) == "working";
     assert busy_label("streaming", 5.9) == "working 5s";
     assert busy_label("streaming", 75.0) == "working 1m15s";
-    assert busy_label("approval", 1.0) == "waiting for approval";
+    assert busy_label("approval", 1.0) == "";
 }
 
 test "the header swaps the brand dot for the spinner while working" {
@@ -41,8 +41,8 @@ test "the header swaps the brand dot for the spinner while working" {
         assert chip.startswith(spin_glyph(3)), chip;
         assert "working" in chip, chip;
         assert chip.endswith(" • "), chip;
-        h.app.phase = "approval";
-        assert "waiting for approval" in _busy_chip(h.app), _busy_chip(h.app);
+        h.app.phase = "ready";
+        assert _busy_chip(h.app) == "", _busy_chip(h.app);
     } finally {
         h.close();
     }
@@ -80,12 +80,12 @@ test "the live screen animates the logo and keeps the header on one width" {
 }
 
 test "the spinning logo is painted with the accent colour" {
-    paints = header_paints([spin_glyph(2) + " jackal • mock      ~/proj", "⠹ working 2s • ● normal"]);
+    paints = header_paints([spin_glyph(2) + " jackal • mock      ~/proj", "⠹ working 2s • 2 skills"]);
     assert paints[0].marker_attrs.fg == THEME_ACCENT and paints[0].marker_attrs.bold;
     assert paints[0].body_attrs.fg == THEME_MUTED, str(paints[0].body_attrs);
     assert paints[1].marker == 2, str(paints[1].marker);
     assert paints[1].marker_attrs.fg == THEME_ACCENT;
     assert paints[1].body_attrs.fg == THEME_MUTED, str(paints[1].body_attrs);
-    idle = header_paints(["● jackal • mock      ~/proj", "● normal • 2 skills"]);
-    assert idle[1].marker_attrs.fg == THEME_SUCCESS, str(idle[1].marker_attrs);
+    idle = header_paints(["● jackal • mock      ~/proj", "2 skills"]);
+    assert idle[1].attrs.fg == THEME_MUTED, str(idle[1].attrs);
 }

@@ -11,7 +11,6 @@ def _justify(left: str, right: str, width: int) -> str;
 
 def _cwd_label -> str;
 
-def _mode_badge(mode: str) -> str;
 
 def _busy(app: LiveShell) -> bool;
 
@@ -33,7 +32,6 @@ def _rewrite_turn(app: LiveShell, message_id: str, role: str, body: str);
 def _finish_turn(app: LiveShell, message_id: str, role: str, body: str);
 
 def _install_layout(app: LiveShell);
-def _prompt_prefix(mode: str) -> str;
 
 def _prompt_lines(app: LiveShell) -> list[str];
 def _scroll_transcript(app: LiveShell, delta: int);

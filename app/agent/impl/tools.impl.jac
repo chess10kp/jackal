@@ -463,7 +463,7 @@ impl tool_specs -> list[ToolSpec] {
         ),
         make_tool_spec(
             name="jac_format",
-            description="Format Jac files in place with the Jac formatter (jac format). Modifies files; blocked in plan/ask modes.",
+            description="Format Jac files in place with the Jac formatter (jac format).",
             parameters={
                 "type": "object",
                 "properties": {

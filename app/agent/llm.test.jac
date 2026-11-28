@@ -111,17 +111,10 @@ test "react loop runs a tool then finishes" {
     answer = react_loop(messages, specs, ScriptedTransport() as Transport, _noop_event);
     assert answer == "done";
     kinds = [e[0] for e in _events];
-    assert kinds == [
-        "chunk",
-        "approval_request",
-        "approval_decision",
-        "tool_call",
-        "tool_result",
-        "chunk",
-    ];
-    tc = _events[3][1];
+    assert kinds == ["chunk", "tool_call", "tool_result", "chunk"];
+    tc = _events[1][1];
     assert tc["tool"] == "echo" and tc["args"] == {"text": "hi"};
-    tr = _events[4][1];
+    tr = _events[2][1];
     assert tr["result"] == "ECHO:hi";
     roles = [m["role"] for m in messages];
     assert roles == ["user", "assistant", "tool", "assistant"];
@@ -196,15 +189,7 @@ test "cancel before tool calls fills cancelled tool results" {
     assert _events[-1][1]["phase"] == "tool";
 }
 
-def _deny_all(name: str, args: dict[str, any]) -> any {
-    return "denied by test policy";
-}
-
-def _allow_all(name: str, args: dict[str, any]) -> any {
-    return True;
-}
-
-test "approve hook denial yields error tool result without executing" {
+test "tools run without an approval hook" {
     messages: list[dict[str, any]] = [{"role": "user", "content": "echo hi"}];
     specs = [
         ToolSpec(
@@ -215,34 +200,10 @@ test "approve hook denial yields error tool result without executing" {
         ),
     ];
     _events.clear();
-    answer = react_loop(
-        messages, specs, ScriptedTransport() as Transport, _noop_event, approve=_deny_all
-    );
-    roles = [m["role"] for m in messages];
-    assert roles == ["user", "assistant", "tool", "assistant"];
-    assert messages[2]["content"].startswith("ERROR:");
-    assert "denied by test policy" in messages[2]["content"];
-    kinds = [e[0] for e in _events];
-    assert "approval_request" in kinds and "approval_decision" in kinds;
-    idx_req = kinds.index("approval_request");
-    assert _events[idx_req][1]["tool"] == "echo";
-}
-
-test "approve hook allow runs the tool unchanged" {
-    messages: list[dict[str, any]] = [{"role": "user", "content": "echo hi"}];
-    specs = [
-        ToolSpec(
-            name="echo",
-            description="echo",
-            parameters={"type": "object", "properties": {"text": {"type": "string"}}},
-            handler=_tool_echo,
-        ),
-    ];
-    _events.clear();
-    answer = react_loop(
-        messages, specs, ScriptedTransport() as Transport, _noop_event, approve=_allow_all
-    );
+    react_loop(messages, specs, ScriptedTransport() as Transport, _noop_event);
     assert messages[2]["content"] == "ECHO:hi";
+    kinds = [e[0] for e in _events];
+    assert "approval_request" not in kinds and "approval_decision" not in kinds;
 }
 
 test "react loop emits loop limit" {
@@ -340,7 +301,7 @@ test "unknown tool yields error result without crashing" {
     spec.tool_name = "missing";
     _events.clear();
     answer = react_loop(messages, [], spec as Transport, _noop_event);
-    assert "unknown tool" in _events[4][1]["result"];
+    assert "unknown tool" in _events[2][1]["result"];
     assert messages[2]["content"].startswith("ERROR");
 }
 
@@ -375,7 +336,7 @@ test "react loop invokes js tool via registry bridge" {
     _events.clear();
     answer = react_loop(messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge);
     assert answer == "done";
-    assert _events[4][1]["result"] == "JS:hi";
+    assert _events[2][1]["result"] == "JS:hi";
     dispose_bridge(bridge);
 }
 

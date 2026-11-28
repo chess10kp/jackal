@@ -13,10 +13,9 @@ test "print mode joins positional words into the prompt" {
 }
 
 test "value flags accept separate and inline forms" {
-    opts = parse_cli(["--model", "openrouter/x", "--mode=yolo", "-r", "abc", "--max-turns", "5"]);
+    opts = parse_cli(["--model", "openrouter/x", "-r", "abc", "--max-turns", "5"]);
     assert opts["error"] == "";
     assert opts["model"] == "openrouter/x";
-    assert opts["mode"] == "yolo";
     assert opts["resume"] == "abc";
     assert opts["max_turns"] == 5;
 }
@@ -30,7 +29,6 @@ test "double dash ends flag parsing" {
 test "invalid values and unknown flags set error" {
     assert parse_cli(["--bogus"])["error"].startswith("unknown option");
     assert parse_cli(["--model"])["error"].startswith("missing value");
-    assert parse_cli(["--mode", "turbo"])["error"].startswith("invalid --mode");
     assert parse_cli(["--output-format", "xml"])["error"].startswith("invalid --output-format");
     assert parse_cli(["--max-turns", "0"])["error"].startswith("invalid --max-turns");
     assert parse_cli(["-c", "-r", "x"])["error"] != "";

@@ -33,7 +33,7 @@ impl _run_slash(app: LiveShell, line: str) -> str {
             lines.append("  /" + name + " — " + SLASH_BUILTINS[name]);
         }
         lines.append("  /skill:NAME — run a skill");
-        lines.append("extension commands: /commands · shift+tab cycles mode");
+        lines.append("extension commands: /commands");
         return "\n".join(lines);
     }
     if line in ("/clear", "/new") {
@@ -75,19 +75,6 @@ impl _run_slash(app: LiveShell, line: str) -> str {
             + str(len(get_history()))
             + " messages · /compact to shrink"
         );
-    }
-    if line == "/mode" or line.startswith("/mode ") {
-        want = line[len("/mode"):].strip();
-        if not want {
-            opened = _open_picker(app, "DEV MODE", DEV_MODES, DEV_MODES);
-            return "" if opened else "mode picker unavailable (another choice is open)";
-        }
-        if want not in DEV_MODES {
-            return "invalid mode: " + want + " (" + " | ".join(DEV_MODES) + ")";
-        }
-        app.mode = set_mode(want);
-        app.dirty = True;
-        return "";
     }
     if line == "/logout" or line.startswith("/logout ") {
         prov = line[len("/logout"):].strip();

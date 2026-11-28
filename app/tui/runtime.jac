@@ -9,6 +9,4 @@ def _finish_stream(app: LiveShell, final_body: str);
 
 def _tick_stream(app: LiveShell);
 
-def _accept_approval(app: LiveShell);
-
-def _reject_approval(app: LiveShell);
+def _interrupt_turn(app: LiveShell);

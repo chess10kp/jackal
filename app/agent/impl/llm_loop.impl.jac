@@ -65,20 +65,9 @@ impl react_loop(
     bridge: any = None,
     max_retries: int = 2,
     cancel: TurnCancel | None = None,
-    approve: any = None,
 ) -> str {
     def _is_cancelled -> bool {
         return cancel is not None and cancel.cancelled;
-    }
-    def _approved(name: str, args: dict[str, any]) -> any {
-        if approve is None {
-            return True;
-        }
-        try {
-            return approve(name, args);
-        } except Exception as e {
-            return "approval gate failed: " + str(e);
-        }
     }
     active_specs = as_tool_specs(reg) if reg is not None else specs;
     defs = _tool_defs(active_specs);
@@ -174,21 +163,6 @@ impl react_loop(
             } except ValueError {
                 args: dict[str, any] = {};
             }
-            on_event("approval_request", {"tool": name, "args": args});
-            verdict: any = _approved(name, args if isinstance(args, dict) else {});
-            if verdict is not True or _is_cancelled() {
-                result = "ERROR: cancelled by user" if _is_cancelled() else f"ERROR: {verdict}";
-                on_event("approval_decision", {"tool": name, "approved": False});
-                safe_result = _cap_tool_result(result);
-                on_event("tool_result", {"tool": name, "result": safe_result});
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": str(cl.get("id", "")),
-                    "content": safe_result,
-                });
-                continue;
-            }
-            on_event("approval_decision", {"tool": name, "approved": True});
             on_event("tool_call", {"tool": name, "args": args});
             gate: dict[str, any] = {"blocked": False, "reason": "", "terminate": False};
             if bridge is not None {

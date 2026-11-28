@@ -34,7 +34,6 @@ def role_attrs(role: str) -> StyleAttrs | None;
 
 def transcript_paints(lines: list[str], roles: list[str]) -> list[LinePaint];
 
-def _badge_attrs(badge: str) -> StyleAttrs;
 
 def _is_spinner(first: str) -> bool;
 

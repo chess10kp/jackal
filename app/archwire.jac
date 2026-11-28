@@ -60,14 +60,6 @@ graph import {
     }
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
-    agent.modes ++> main { requires_approval, is_read_only_mode, read_only_mode_block_reason }
-    agent.modes ++> tui.commands { DEV_MODES }
-    include agent.modes ++> tui.input { cycle_mode, is_read_only_mode }
-    agent.modes ++> tui.runtime {
-        requires_approval,
-        is_read_only_mode,
-        read_only_mode_block_reason,
-    }
     agent.plugin_bridge ++> tui.commands { poll_ui_request, respond_ui, cancel_ui }
     agent.plugin_bridge ++> ui.keybinding_probe { create_bridge, dispose_bridge }
     agent.protocol ++> ui.demo_complex_shell {
@@ -95,7 +87,6 @@ graph import {
         get_model,
         cancel_active_turn,
         compact_now,
-        set_mode,
         set_current_session_id,
         mcp_restart,
         mcp_restart_failed,
@@ -103,18 +94,17 @@ graph import {
         mcp_resources,
         mcp_configured_specs,
     }
-    agent.session ++> tui.harness { restore_model, clear_history, set_mode }
+    agent.session ++> tui.harness { restore_model, clear_history }
     agent.session ++> tui.input {
         cancel_active_turn,
         list_extension_shortcuts,
         run_extension_shortcut,
-        set_mode,
     }
     agent.session ++> tui.overlay { get_model, model_preferences }
     agent.session ++> tui.core { get_model }
     agent.session ++> tui.picker_actions { get_history, restore_history, get_model }
     agent.session ++> tui.runtime { run_turn, cancel_active_turn }
-    agent.session ++> tui.shell { session_boot, get_model, set_mode, get_mode, drain_mcp_notices }
+    agent.session ++> tui.shell { session_boot, get_model, drain_mcp_notices }
     agent.session ++> ui.keybinding_probe {
         plugins,
         list_extension_shortcuts,
@@ -166,7 +156,6 @@ graph import {
     constraints.solver ++> ui.layout_compile_emit { SolveError }
     constraints.solver ++> ui.layout_compile_model { Solver }
     core.edit ++> agent.tools { apply_edit }
-    core.edit ++> tui.overlay { compute_unified_diff }
     tui.format ++> ui.demo_live_shell_messages { format_turn }
     ui.editor ++> tui.input {
         editor_backspace,
@@ -455,22 +444,6 @@ graph import agent {
     include mcp ++> session_lifecycle { McpClient, mcp_stop }
     mcp ++> session_state { McpClient }
     include model_catalog ++> llm { catalog_models, warm_model_catalog, refresh_model_catalog }
-    modes ++> agent_tools {
-        requires_approval,
-        is_read_only_mode,
-        is_tool_blocked,
-        read_only_mode_block_reason,
-        READ_ONLY_TOOLS,
-    }
-    modes ++> approvals { requires_approval }
-    modes ++> cli { DEV_MODES }
-    include modes ++> session { DEV_MODES, system_prompt_for_mode }
-    modes ++> session_config {
-        DEV_MODES,
-        register_mcp_read_only_tools,
-        unregister_mcp_read_only_tools,
-    }
-    modes ++> session_turn { system_prompt_for_mode }
     plugin_bridge ++> llm_loop {
         PluginBridge,
         context_gate,
@@ -706,8 +679,6 @@ graph import agent {
         json_event,
     }
     include session_config ++> session {
-        set_mode,
-        get_mode,
         model_preferences,
         set_model as _set_model,
         set_thinking_level as _set_thinking_level,
@@ -722,7 +693,7 @@ graph import agent {
         drain_mcp_notices,
     }
     session_config ++> session_commands { _apply_pending_model_requests }
-    session_config ++> session_lifecycle { set_mode, _attach_mcp_servers, _load_model_prefs }
+    session_config ++> session_lifecycle { _attach_mcp_servers, _load_model_prefs }
     include session_config ++> session_turn {
         set_model,
         set_thinking_level,
@@ -742,13 +713,11 @@ graph import agent {
         plugins,
         get_model_state,
         get_thinking_level_state,
-        get_mode_state,
     }
     include session_state ++> session {
         SessionPlugins,
         history,
         show_stats,
-        mode,
         plugins,
         get_model_state,
         get_thinking_level_state,
@@ -759,12 +728,9 @@ graph import agent {
         history,
         model,
         thinking_level,
-        mode,
         plugins,
         _model_prefs,
         _model_prefs_loaded,
-        set_mode_state,
-        get_mode_state,
         set_model_state,
         get_model_state,
         set_thinking_level_state,
@@ -782,7 +748,6 @@ graph import agent {
         bump_tool_count,
         get_model_state,
         get_thinking_level_state,
-        get_mode_state,
     }
     include session_turn ++> session {
         render_event,
@@ -1065,7 +1030,7 @@ graph import tui {
         _scroll_transcript_top,
         _transcript_following,
     }
-    core ++> overlay { _header_lines, _prompt_prefix, _prompt_lines, _welcome_lines }
+    core ++> overlay { _header_lines, _prompt_lines, _welcome_lines }
     core ++> picker_actions { _push_turn, _meter }
     core ++> runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout }
     core ++> shell { _push_turn, _install_layout }
@@ -1098,8 +1063,7 @@ graph import tui {
         _begin_assistant_reply,
         _finish_stream,
         _tick_stream,
-        _accept_approval,
-        _reject_approval,
+        _interrupt_turn,
     }
     runtime ++> shell { _apply_resize }
     shell ++> harness { boot_tui, tui_step, shutdown_tui }
@@ -1124,16 +1088,14 @@ graph import tui {
     include window ++> mcp { WindowSpec, WindowState, window_lines }
     window ++> overlay { WindowSpec, window_frame, window_view }
     window ++> picker_base { WindowSpec, WindowState }
-    window ++> runtime { WindowSpec, WindowState }
     window ++> state { WindowState }
     window ++> windows { WindowState, window_lines }
     windows ++> commands { _picker_state, _ui_modal_state, _close_top_window, _open_window }
     windows ++> context { _picker_state, _ui_modal_state }
     windows ++> input { _picker_state, _handle_window_key, _ui_modal_state }
-    windows ++> overlay { _picker_state, _window_paint_lines, _ui_modal_state, _approval_state }
+    windows ++> overlay { _picker_state, _window_paint_lines, _ui_modal_state }
     windows ++> picker_actions { _picker_state }
     windows ++> picker_base { _open_window, _close_top_window, _picker_state, _ui_modal_state }
-    windows ++> runtime { _open_window, _close_top_window, _approval_state }
 }
 
 graph import ui {

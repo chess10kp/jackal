@@ -182,10 +182,8 @@ impl compact_now -> str {
     );
 }
 
-impl _ensure_mode_system_prompt {
-    desired: str = append_skills_to_prompt(
-        system_prompt_for_mode(SYSTEM_PROMPT, get_mode_state()), cached_skills()
-    );
+impl _ensure_system_prompt {
+    desired: str = append_skills_to_prompt(SYSTEM_PROMPT, cached_skills());
     if not history {
         history.append({"role": "system", "content": desired});
         return;
@@ -195,21 +193,14 @@ impl _ensure_mode_system_prompt {
             continue;
         }
         current: str = str(history[i].get("content", ""));
-        if (
-            current == SYSTEM_PROMPT
-            or current.startswith(SYSTEM_PROMPT)
-            or "## Plan mode (active)" in current
-            or "## Ask mode (active)" in current
-        ) {
+        if current == SYSTEM_PROMPT or current.startswith(SYSTEM_PROMPT) {
             history[i]["content"] = desired;
         }
         return;
     }
 }
 
-impl run_turn(
-    message: str, on_event: any = render_event, approve: any = None, max_iters: int = 30
-) -> str {
+impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -> str {
     if plugins.reg is None {
         session_boot(plugins.session_id, plugins.cwd or os.getcwd(), []);
     }
@@ -246,7 +237,7 @@ impl run_turn(
             message = str(igate.get("text", message));
         }
     }
-    _ensure_mode_system_prompt();
+    _ensure_system_prompt();
     history.append({"role": "user", "content": message});
     _maybe_auto_compact(bridge);
     transport: any = None;
@@ -313,7 +304,6 @@ impl run_turn(
             reg=reg,
             bridge=bridge,
             cancel=turn_cancel,
-            approve=approve,
         );
     } finally {
         plugins.active_cancel = None;

@@ -27,7 +27,7 @@ test "print mode reads the prompt from stdin" {
     }
 }
 
-test "tool loop edits a file in yolo mode" {
+test "tool loop edits a file" {
     sb = make_sandbox({"notes.txt": "alpha\n"});
     try {
         sb.script([
@@ -43,7 +43,7 @@ test "tool loop edits a file in yolo mode" {
             },
             {"text": "done"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "rename alpha"]);
+        r = run_jackal(sb, ["-p", "rename alpha"]);
         assert r.code == 0, str(sb.explain(r));
         assert sb.read("notes.txt") == "beta\n", str(sb.explain(r));
         calls = sb.calls();
@@ -55,7 +55,7 @@ test "tool loop edits a file in yolo mode" {
     }
 }
 
-test "normal mode refuses confirm-gated tools without a prompt" {
+test "full access writes without an approval prompt" {
     sb = make_sandbox({"keep.txt": "original\n"});
     try {
         sb.script([
@@ -65,31 +65,14 @@ test "normal mode refuses confirm-gated tools without a prompt" {
                     {"name": "write_file", "args": {"path": "keep.txt", "content": "clobbered"}},
                 ],
             },
-            {"text": "could not write"},
+            {"text": "wrote it"},
         ]);
         r = run_jackal(sb, ["-p", "overwrite it"]);
         assert r.code == 0, str(sb.explain(r));
-        assert sb.read("keep.txt") == "original\n", str(sb.explain(r));
+        assert sb.read("keep.txt") == "clobbered", str(sb.explain(r));
         calls = sb.calls();
-        assert "needs approval" in calls[1]["last"]["content"], str(sb.explain(r));
-    } finally {
-        sb.cleanup();
-    }
-}
-
-test "plan mode blocks writes" {
-    sb = make_sandbox();
-    try {
-        sb.script([
-            {
-                "text": "",
-                "tool_calls": [{"name": "write_file", "args": {"path": "new.txt", "content": "x"}}],
-            },
-            {"text": "planned"},
-        ]);
-        r = run_jackal(sb, ["-p", "--mode", "plan", "make a file"]);
-        assert r.code == 0, str(sb.explain(r));
-        assert not sb.exists("new.txt"), str(sb.explain(r));
+        assert "needs approval" not in calls[1]["last"]["content"], str(sb.explain(r));
+        assert "await approve" not in r.stdout, str(sb.explain(r));
     } finally {
         sb.cleanup();
     }

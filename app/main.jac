@@ -7,11 +7,6 @@ def print_banner;
 def print_help;
 def handle_command(line: str) -> str | None;
 def resume_session(sid: str) -> str;
-def make_approver(ask: any) -> any;
-
-def _args_preview(args: dict[str, any]) -> str;
-def term_ask(name: str, args: dict[str, any]) -> bool;
-def json_ask(name: str, args: dict[str, any]) -> bool;
 def apply_cli_options(opts: dict[str, any]) -> str;
 def run_print(prompt: str, opts: dict[str, any]) -> int;
 
@@ -60,7 +55,6 @@ with entry:__main__ {
         sys.exit(code);
     }
     json_mode: bool = bool(opts["json"]);
-    approver: any = make_approver(json_ask if json_mode else term_ask);
     if json_mode {
         _session.json_event("session_ready", {"model": _session.get_model(), "cwd": os.getcwd()});
     } else {
@@ -68,7 +62,7 @@ with entry:__main__ {
         if prompt {
             print("\n> " + prompt);
             try {
-                _session.run_turn(prompt, approve=approver);
+                _session.run_turn(prompt);
             } except KeyboardInterrupt {
                 print("\n[interrupted]");
             }
@@ -144,9 +138,9 @@ with entry:__main__ {
             }
             try {
                 if json_mode {
-                    _session.run_turn(text, _session.json_event, approve=approver);
+                    _session.run_turn(text, _session.json_event);
                 } else {
-                    _session.run_turn(text, approve=approver);
+                    _session.run_turn(text);
                 }
             } except KeyboardInterrupt {
                 if json_mode {

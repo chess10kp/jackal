@@ -142,7 +142,6 @@ impl open_tui(
     rows: int = 30,
     files: dict[str, str] | None = None,
     script: list[dict[str, any]] | None = None,
-    mode: str = "normal",
 ) -> TuiHarness {
     base: str = tempfile.mkdtemp(prefix="jackal-tui-");
     project: str = os.path.join(base, "project");
@@ -180,8 +179,6 @@ impl open_tui(
     clear_history();
     restore_model("mock");
     app = boot_tui(term);
-    set_mode(mode);
-    app.mode = mode;
     h = TuiHarness(
         app=app,
         term=term,

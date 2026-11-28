@@ -23,7 +23,7 @@ test "tui boots, streams a reply, and quits cleanly on esc" {
     }
 }
 
-test "tui approval modal accepts with y" {
+test "tui runs tools without an approval modal" {
     sb = make_sandbox();
     tui: TuiSession | None = None;
     try {
@@ -37,10 +37,9 @@ test "tui approval modal accepts with y" {
         tui = spawn_tui(sb);
         tui.type_text("make t.txt");
         tui.press("enter");
-        tui.wait_for("approve", 60.0);
-        tui.press("y");
         tui.wait_for("file written", 60.0);
         assert sb.read("t.txt") == "tui";
+        assert "TOOL APPROVAL" not in tui.screen_text();
     } finally {
         if tui is not None {
             tui.close();
@@ -49,34 +48,7 @@ test "tui approval modal accepts with y" {
     }
 }
 
-test "tui approval modal rejects with n" {
-    sb = make_sandbox();
-    tui: TuiSession | None = None;
-    try {
-        sb.script([
-            {
-                "text": "",
-                "tool_calls": [{"name": "write_file", "args": {"path": "no.txt", "content": "x"}}],
-            },
-            {"text": "not written"},
-        ]);
-        tui = spawn_tui(sb);
-        tui.type_text("make no.txt");
-        tui.press("enter");
-        tui.wait_for("approve", 60.0);
-        tui.press("n");
-        tui.wait_for("not written", 60.0);
-        assert not sb.exists("no.txt");
-        assert "denied" in sb.calls()[1]["last"]["content"];
-    } finally {
-        if tui is not None {
-            tui.close();
-        }
-        sb.cleanup();
-    }
-}
-
-test "tui slash commands and mode cycling" {
+test "tui slash commands render and there is no mode switch" {
     sb = make_sandbox();
     tui: TuiSession | None = None;
     try {
@@ -85,10 +57,9 @@ test "tui slash commands and mode cycling" {
         tui.press("enter");
         tui.wait_for("/compact", 20.0);
         tui.press("shift+tab");
-        tui.wait_for("auto-accept", 10.0);
         tui.type_text("/mode plan");
         tui.press("enter");
-        tui.wait_for("[plan]", 10.0);
+        tui.wait_for("unknown command", 10.0);
         assert sb.calls() == [];
     } finally {
         if tui is not None {

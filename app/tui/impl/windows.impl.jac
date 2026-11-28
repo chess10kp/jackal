@@ -123,9 +123,3 @@ impl _ui_modal_state(app: LiveShell) -> any {
     return None;
 }
 
-impl _approval_state(app: LiveShell) -> any {
-    if app.windows and app.windows[len(app.windows) - 1].kind == "approval" {
-        return app.windows[len(app.windows) - 1].payload;
-    }
-    return None;
-}

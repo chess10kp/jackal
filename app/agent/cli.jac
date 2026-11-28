@@ -13,7 +13,6 @@ glob CLI_USAGE: str = ("usage: jackal [options] [prompt...]\n"
     "  --json                   JSONL protocol on stdio (UI clients)\n"
     "  -m, --model NAME         model, e.g. openrouter/anthropic/claude-sonnet-5\n"
     "  --thinking LEVEL         thinking level (off|minimal|low|medium|high)\n"
-    "  --mode MODE              normal | auto-accept | yolo | plan | ask\n"
     "  -c, --continue           resume the most recent session in this directory\n"
     "  -r, --resume ID          resume a saved session by id\n"
     "  --max-turns N            cap tool-loop iterations per prompt (default 30)\n"
@@ -25,7 +24,6 @@ glob _VALUE_FLAGS: dict[str, str] = {
     "-m": "model",
     "--model": "model",
     "--thinking": "thinking",
-    "--mode": "mode",
     "-r": "resume",
     "--resume": "resume",
     "--max-turns": "max_turns",

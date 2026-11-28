@@ -6,7 +6,7 @@ impl _open_picker(
     extra_last_input: bool = False,
     multi: bool = False,
 ) -> bool {
-    if app.windows or _ui_modal_state(app) is not None or app.phase == "approval" {
+    if app.windows or _ui_modal_state(app) is not None {
         return False;
     }
     options = list(rows);

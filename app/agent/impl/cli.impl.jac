@@ -21,7 +21,6 @@ impl default_cli_options -> dict[str, any] {
         "output_format": "text",
         "model": "",
         "thinking": "",
-        "mode": "",
         "continue": False,
         "resume": "",
         "max_turns": 0,
@@ -91,11 +90,6 @@ impl _validate(opts: dict[str, any]) -> dict[str, any] {
     fmt: str = str(opts["output_format"]);
     if fmt not in OUTPUT_FORMATS {
         opts["error"] = "invalid --output-format: " + fmt + " (text|json|stream-json)";
-        return opts;
-    }
-    mode: str = str(opts["mode"]);
-    if mode and mode not in DEV_MODES {
-        opts["error"] = "invalid --mode: " + mode + " (" + "|".join(DEV_MODES) + ")";
         return opts;
     }
     raw_turns: any = opts["max_turns"];

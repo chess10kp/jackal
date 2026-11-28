@@ -122,12 +122,6 @@ impl _handle_picker_key(app: LiveShell, key: str) {
             app.dirty = True;
             return;
         }
-        if title == "DEV MODE" {
-            _close_picker(app);
-            app.mode = set_mode(chosen_id);
-            app.dirty = True;
-            return;
-        }
         if chosen_id == "__header__" {
             app.dirty = True;
             return;
@@ -209,8 +203,6 @@ impl _tick_app(app: LiveShell) {
     _tick_ui_modal(app);
     if app.phase == "streaming" {
         _tick_stream(app);
-    } elif app.phase == "approval" {
-        app.spin_i += 1;
     }
     if app.phase != "ready" and app.spin_i % 2 == 0 {
         app.dirty = True;
@@ -224,14 +216,6 @@ impl _handle_key(app: LiveShell, key: str) {
     }
     if key == "ctrl+l" {
         app.dirty = True;
-        return;
-    }
-    if app.phase == "approval" {
-        if key == "a" or key == "y" or key == "enter" {
-            _accept_approval(app);
-        } elif key == "r" or key == "n" or key == "escape" {
-            _reject_approval(app);
-        }
         return;
     }
     if _ui_modal_state(app) is not None {
@@ -253,12 +237,6 @@ impl _handle_key(app: LiveShell, key: str) {
         if reply {
             _push_turn(app, "tool", reply);
         }
-        app.dirty = True;
-        return;
-    }
-    if key == "shift+tab" {
-        app.mode = cycle_mode(app.mode);
-        set_mode(app.mode);
         app.dirty = True;
         return;
     }
@@ -526,12 +504,6 @@ impl _handle_key(app: LiveShell, key: str) {
 impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
     for event in coalesce_events(events) {
         if isinstance(event, TextEvent) {
-            if app.phase == "approval" {
-                if event.text in ["a", "y", "r", "n"] {
-                    _handle_key(app, event.text);
-                }
-                continue;
-            }
             if _ui_modal_state(app) is not None {
                 for ch in event.text {
                     _handle_ui_modal_key(app, ch);
@@ -544,15 +516,9 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
                 }
                 continue;
             }
-            if app.windows and app.phase != "approval" {
+            if app.windows {
                 for ch in event.text {
                     _handle_window_key(app, ch);
-                }
-                continue;
-            }
-            if app.shell.approval is not None {
-                if event.text in ["a", "y", "r", "n"] {
-                    _handle_key(app, event.text);
                 }
                 continue;
             }
@@ -564,9 +530,6 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
         } elif isinstance(event, KeyEvent) {
             _handle_key(app, event.key);
         } elif isinstance(event, PasteEvent) {
-            if app.phase == "approval" {
-                continue;
-            }
             if _ui_modal_state(app) is not None {
                 for ch in event.text {
                     _handle_ui_modal_key(app, ch);
@@ -579,13 +542,13 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
                 }
                 continue;
             }
-            if app.windows and app.phase != "approval" {
+            if app.windows {
                 for ch in event.text {
                     _handle_window_key(app, ch);
                 }
                 continue;
             }
-            if app.shell.approval is None and app.phase != "streaming" {
+            if app.phase != "streaming" {
                 shell_insert_text(app.session, app.shell, event.text);
                 app.dirty = True;
             }

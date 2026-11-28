@@ -34,36 +34,9 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
             q.put((str(kind), dict(data)));
         } except Exception {}
     }
-    def approve(name: str, args: dict[str, any]) -> any {
-        cmd = "";
-        if isinstance(args, dict) {
-            cmd = str(args.get("cmd", ""));
-        }
-        policy = requires_approval(app.mode, name, cmd);
-        if policy == "auto" {
-            return True;
-        }
-        if policy == "blocked" {
-            if is_read_only_mode(app.mode) {
-                return read_only_mode_block_reason(name, app.mode);
-            }
-            return "blocked in " + app.mode + " mode";
-        }
-        q.put(("__approve__", {"tool": name, "args": args}));
-        ev = threading.Event();
-        app.appr_event = ev;
-        app.appr_approved = False;
-        approved = ev.wait(600.0);
-        app.appr_event = None;
-        if not approved or not app.appr_approved {
-            return "denied by user";
-        }
-        return True;
-    }
-
     def worker_main {
         try {
-            answer = run_turn(payload, collector, approve=approve);
+            answer = run_turn(payload, collector);
             q.put(("__done__", {"answer": str(answer)}));
         } except Exception as e {
             try {
@@ -153,29 +126,6 @@ impl _tick_stream(app: LiveShell) {
             _rewrite_turn(app, app.stream_msg_id, "assistant", "ERROR: " + msg[:400]);
             _finish_stream(app, "ERROR: " + msg[:400]);
             return;
-        } elif kind == "__approve__" {
-            tool_name = str(data.get("tool", "?"));
-            args: any = data.get("args", {});
-            parts: list[str] = [];
-            if isinstance(args, dict) {
-                for pair in args.items() {
-                    parts.append(str(pair[0]) + "=" + str(pair[1])[:60]);
-                }
-            }
-            approval_args: dict[str, any] = args if isinstance(args, dict) else {};
-            approval_label = tool_name + "(" + (", ".join(parts))[:160] + ")";
-            app.phase = "approval";
-            _open_window(
-                app,
-                WindowState(
-                    spec=WindowSpec(title="TOOL APPROVAL", width=46),
-                    kind="approval",
-                    payload={"tool": tool_name, "args": approval_args},
-                ),
-                force=True,
-            );
-            _push_turn(app, "tool", "await  approve\n        " + approval_label);
-            app.dirty = True;
         } elif kind == "__done__" {
             _finish_stream(app, str(data.get("answer", "")));
             return;
@@ -189,35 +139,7 @@ impl _tick_stream(app: LiveShell) {
     }
 }
 
-impl _accept_approval(app: LiveShell) {
-    if app.phase != "approval" or _approval_state(app) is None {
-        return;
-    }
-    _close_top_window(app);
-    app.appr_approved = True;
-    if app.appr_event is not None {
-        app.appr_event.set();
-    }
-    _push_turn(app, "tool", "ok  approved");
-    app.phase = "streaming";
-    app.dirty = True;
-}
-
-impl _reject_approval(app: LiveShell) {
-    if app.phase == "approval" {
-        if _approval_state(app) is None {
-            return;
-        }
-        _close_top_window(app);
-        app.appr_approved = False;
-        if app.appr_event is not None {
-            app.appr_event.set();
-        }
-        _push_turn(app, "tool", "ok  denied");
-        app.phase = "streaming";
-        app.dirty = True;
-        return;
-    }
+impl _interrupt_turn(app: LiveShell) {
     if app.phase == "streaming" {
         cancel_active_turn();
         app.dirty = True;

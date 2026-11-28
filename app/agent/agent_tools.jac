@@ -23,8 +23,6 @@ def _update_task_tool(args: dict[str, any]) -> str;
 
 def _delete_task_tool(args: dict[str, any]) -> str;
 def subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> list[str];
-def _subagent_approve(name: str, args: dict[str, any]) -> any;
-
 def _subagent_tool(args: dict[str, any]) -> str;
 
 def agent_tool_specs -> list[ToolSpec];

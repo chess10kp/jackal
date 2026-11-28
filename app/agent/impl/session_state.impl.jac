@@ -1,11 +1,3 @@
-impl set_mode_state(next_mode: str) {
-    mode = next_mode;
-}
-
-impl get_mode_state -> str {
-    return mode;
-}
-
 impl set_model_state(name: str) {
     model = name;
 }

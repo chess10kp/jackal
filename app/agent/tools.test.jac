@@ -1,4 +1,3 @@
-import from .modes { is_tool_blocked }
 
 test "glob finds files and skips generated directories" {
     tmp = tempfile.mkdtemp();
@@ -36,15 +35,11 @@ test "grep finds literal and regex matches with a cap" {
     }
 }
 
-test "jac_check and jac_format register with correct read-only blocking" {
+test "jac_check and jac_format register as tools" {
     reg = default_registry();
     names = [spec.name for spec in tool_specs()];
     assert "jac_check" in names;
     assert "jac_format" in names;
-    assert is_tool_blocked("plan", "jac_format") is True;
-    assert is_tool_blocked("ask", "jac_format") is True;
-    assert is_tool_blocked("normal", "jac_format") is False;
-    assert is_tool_blocked("plan", "jac_check") is False;
 }
 
 test "jac_check happy path formats real CLI output" {

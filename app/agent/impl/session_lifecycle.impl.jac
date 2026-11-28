@@ -83,8 +83,6 @@ impl session_boot(
     wait_budget_s: float = 5.0,
     interactive_ui: bool = False,
 ) -> ExtensionStatus {
-    requested_mode: str = os.environ.get("JACKAL_MODE", "");
-    set_mode(requested_mode or "normal");
     plugins.session_id = sid or "session";
     plugins.cwd = cwd or os.getcwd();
     plugins.interactive_ui = interactive_ui;

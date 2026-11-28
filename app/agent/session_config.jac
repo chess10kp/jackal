@@ -6,9 +6,6 @@ import threading;
 
 glob _MCP_REVIVE_LOCK: any = threading.Lock();
 
-def set_mode(next_mode: str) -> str;
-def get_mode -> str;
-
 def _mcp_name_chunk(raw: any) -> str;
 def _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]];
 def _make_mcp_handler(client: McpClient, server_name: str, tool_name: str) -> Callable[[

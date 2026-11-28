@@ -28,17 +28,12 @@ impl create_live_shell(term: Terminal | None = None) -> LiveShell {
         normalizer=InputNormalizer(),
         columns=cols,
         rows=rows,
-        mode=get_mode(),
     );
     _install_layout(app);
     return app;
 }
 
 impl boot_tui(term: Terminal | None = None) -> LiveShell {
-    requested_mode: str = os.environ.get("JACKAL_MODE", "");
-    if requested_mode {
-        set_mode(requested_mode);
-    }
     try {
         session_boot(interactive_ui=True);
     } except Exception {}

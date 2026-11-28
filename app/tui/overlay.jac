@@ -1,6 +1,4 @@
 import os;
-def _approval_diff_preview(name: str, args: dict[str, any]) -> list[str];
-def _approval_lines(app: LiveShell) -> list[str];
 def _ui_modal_lines(app: LiveShell) -> list[str];
 def _picker_popup_rows(app: LiveShell) -> list[str];
 def _ui_select_popup_rows(app: LiveShell) -> list[str];

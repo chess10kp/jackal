@@ -50,27 +50,8 @@ impl _cwd_label -> str {
     return cwd;
 }
 
-impl _mode_badge(mode: str) -> str {
-    if mode == "normal" {
-        return "● normal";
-    }
-    if mode == "auto-accept" {
-        return "◉ auto-accept";
-    }
-    if mode == "yolo" {
-        return "⊘ yolo";
-    }
-    if mode == "plan" {
-        return "○ plan";
-    }
-    if mode == "ask" {
-        return "⊞ ask";
-    }
-    return "● " + mode;
-}
-
 impl _busy(app: LiveShell) -> bool {
-    return app.phase == "streaming" or app.phase == "approval";
+    return app.phase == "streaming";
 }
 
 impl _brand(app: LiveShell) -> str {
@@ -105,15 +86,8 @@ impl _header_lines(app: LiveShell) -> list[str] {
     }
     left1 = _brand(app) + " • " + get_model();
     right1 = _cwd_label();
-    left2 = (
-        _busy_chip(app)
-        + _mode_badge(app.mode)
-        + " • "
-        + str(skills_n)
-        + " skill"
-        + ("" if skills_n == 1 else "s")
-    );
-    right2 = "/ help • @ files • shift+tab mode";
+    left2 = _busy_chip(app) + str(skills_n) + " skill" + ("" if skills_n == 1 else "s");
+    right2 = "/ help • @ files • ctrl+c interrupts";
     try {
         st = scroll_state(app.proj);
         if not bool(st.get("following", True)) {
@@ -140,7 +114,7 @@ impl _welcome_lines(app: LiveShell) -> list[str] {
         "  " + THEME_READY_GLYPH + " jackal — a terminal coding agent, written in Jac.",
         "",
         "  Ask a question, describe a task, or type / for commands.",
-        "  @path attaches a file • shift+tab cycles mode • ctrl+c interrupts",
+        "  @path attaches a file • tools run without prompts • ctrl+c interrupts",
         "",
         "  /help     all commands        /skills   " + str(skills_n) + " available",
         "  /mcp      server status       /model    switch model",
@@ -237,20 +211,10 @@ impl _install_layout(app: LiveShell) {
     );
 }
 
-impl _prompt_prefix(mode: str) -> str {
-    if mode == "plan" {
-        return "[plan] › ";
-    }
-    if mode == "ask" {
-        return "[ask] › ";
-    }
-    return "› ";
-}
-
 impl _prompt_lines(app: LiveShell) -> list[str] {
     draft = app.shell.prompt.draft;
     w = app.columns;
-    body = truncate_text(_prompt_prefix(app.mode) + draft, w, ellipsis="…");
+    body = truncate_text("› " + draft, w, ellipsis="…");
     return [_rule(w), body];
 }
 

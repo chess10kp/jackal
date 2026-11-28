@@ -2,10 +2,10 @@ test "repl runs a turn and slash commands then exits" {
     sb = make_sandbox();
     try {
         sb.script([{"text": "repl answer"}]);
-        r = run_jackal(sb, [], stdin_text="hello\n/mode yolo\n/sessions\n/exit\n");
+        r = run_jackal(sb, [], stdin_text="hello\n/connect\n/sessions\n/exit\n");
         assert r.code == 0, str(sb.explain(r));
         assert "repl answer" in r.stdout, str(sb.explain(r));
-        assert "mode -> yolo" in r.stdout, str(sb.explain(r));
+        assert "pi configuration" in r.stdout or "pi credentials" in r.stdout, str(sb.explain(r));
         assert "saved sessions:" in r.stdout, str(sb.explain(r));
         assert "bye." in r.stdout, str(sb.explain(r));
     } finally {
@@ -13,7 +13,7 @@ test "repl runs a turn and slash commands then exits" {
     }
 }
 
-test "repl approval prompt accepts y" {
+test "repl runs tools without an approval prompt" {
     sb = make_sandbox();
     try {
         sb.script([
@@ -23,7 +23,7 @@ test "repl approval prompt accepts y" {
             },
             {"text": "ok"},
         ]);
-        r = run_jackal(sb, [], stdin_text="write y\ny\n/exit\n");
+        r = run_jackal(sb, [], stdin_text="write y\n/exit\n");
         assert r.code == 0, str(sb.explain(r));
         assert sb.read("y.txt") == "yes", str(sb.explain(r));
     } finally {

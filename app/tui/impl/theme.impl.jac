@@ -103,25 +103,6 @@ impl transcript_paints(lines: list[str], roles: list[str]) -> list[LinePaint] {
     return paints;
 }
 
-impl _badge_attrs(badge: str) -> StyleAttrs {
-    if "normal" in badge {
-        return _attrs(fg=THEME_SUCCESS, bold=True);
-    }
-    if "plan" in badge {
-        return _attrs(fg=THEME_ACCENT, bold=True);
-    }
-    if "auto" in badge {
-        return _attrs(fg=THEME_WARN, bold=True);
-    }
-    if "yolo" in badge {
-        return _attrs(fg=THEME_ERROR, bold=True);
-    }
-    if "ask" in badge {
-        return _attrs(fg=THEME_SKILL, bold=True);
-    }
-    return _attrs(fg=THEME_MUTED, bold=True);
-}
-
 impl _is_spinner(first: str) -> bool {
     return first in THEME_SPINNER;
 }
@@ -163,19 +144,7 @@ impl header_paints(lines: list[str]) -> list[LinePaint] {
             );
             continue;
         }
-        badge_end = text.find(" • ");
-        if badge_end > 0 {
-            badge = text[:badge_end];
-            paints.append(
-                LinePaint(
-                    marker=display_width(badge),
-                    marker_attrs=_badge_attrs(badge),
-                    body_attrs=role_attrs("hint"),
-                ),
-            );
-            continue;
-        }
-        paints.append(LinePaint(attrs=role_attrs("hint")));
+        paints.append(LinePaint(attrs=role_attrs("muted")));
     }
     return paints;
 }
@@ -307,9 +276,6 @@ impl spin_glyph(tick: int) -> str {
 }
 
 impl busy_label(phase: str, elapsed_s: float) -> str {
-    if phase == "approval" {
-        return "waiting for approval";
-    }
     if phase != "streaming" {
         return "";
     }

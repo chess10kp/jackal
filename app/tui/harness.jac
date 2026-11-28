@@ -54,5 +54,4 @@ def open_tui(
     rows: int = 30,
     files: dict[str, str] | None = None,
     script: list[dict[str, any]] | None = None,
-    mode: str = "normal",
 ) -> TuiHarness;

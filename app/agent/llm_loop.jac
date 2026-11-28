@@ -25,5 +25,4 @@ def react_loop(
     bridge: any = None,
     max_retries: int = 2,
     cancel: TurnCancel | None = None,
-    approve: any = None,
 ) -> str;

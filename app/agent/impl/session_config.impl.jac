@@ -1,17 +1,3 @@
-impl set_mode(next_mode: str) -> str {
-    if next_mode not in DEV_MODES {
-        raise ValueError(
-            "invalid mode '" + next_mode + "' (expected normal, auto-accept, yolo, plan, or ask)"
-        );
-    }
-    set_mode_state(next_mode);
-    return get_mode_state();
-}
-
-impl get_mode -> str {
-    return get_mode_state();
-}
-
 impl _mcp_name_chunk(raw: any) -> str {
     s = str(raw);
     out = "".join([c if (c.isalnum() or c == "_") else "_" for c in s]);
@@ -223,7 +209,6 @@ impl _register_resource_tool(reg: ToolRegistry, server_name: str, client: McpCli
         return 0;
     }
     plugins.mcp_owned[full_name] = server_name;
-    register_mcp_read_only_tools([full_name]);
     owned_ro: list[str] = list(plugins.mcp_read_only.get(server_name, []));
     if full_name not in owned_ro {
         owned_ro.append(full_name);
@@ -717,10 +702,6 @@ impl _refresh_server_tools(server_name: str) {
     spec: dict[str, any] = dict(plugins.mcp_specs.get(server_name, {}));
     stats = _register_server_tools(reg, server_name, client, spec, raw_tools);
     ro_names: list[str] = list(stats["ro_names"]);
-    unregister_mcp_read_only_tools(list(plugins.mcp_read_only.get(server_name, [])));
-    if ro_names {
-        register_mcp_read_only_tools(ro_names);
-    }
     n_res: int = _register_resource_tool(reg, server_name, client);
     plugins.mcp_read_only[server_name] = list(plugins.mcp_read_only.get(server_name, []));
     plugins.mcp_tools = max(0, plugins.mcp_tools - removed) + int(stats["registered"]) + n_res;
@@ -873,9 +854,6 @@ impl _register_server_tools(
             lost_names.append(raw_tool);
         }
     }
-    if ro_names {
-        register_mcp_read_only_tools(ro_names);
-    }
     return {
         "registered": registered,
         "lost": lost,
@@ -903,10 +881,6 @@ impl _attach_one_mcp_server(server_name: str, spec_json: str) {
             return;
         }
         spec: dict[str, any] = parsed_spec;
-        stale_ro: list[str] = list(plugins.mcp_read_only.get(server_name, []));
-        if stale_ro {
-            unregister_mcp_read_only_tools(stale_ro);
-        }
         plugins.mcp_read_only[server_name] = [];
         cmd: list[str] = [str(c) for c in spec.get("cmd", [])];
         env_extra: dict[str, str] = {};

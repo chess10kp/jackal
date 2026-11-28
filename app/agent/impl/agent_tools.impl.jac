@@ -89,28 +89,6 @@ impl subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> lis
     return picked or usable;
 }
 
-impl _subagent_approve(name: str, args: dict[str, any]) -> any {
-    cmd: str = str(args.get("cmd", "")) if isinstance(args, dict) else "";
-    mode: str = get_mode_state();
-    if name in READ_ONLY_TOOLS and not is_tool_blocked(mode, name) {
-        return True;
-    }
-    policy: str = requires_approval(mode, name, cmd);
-    if policy == "auto" {
-        return True;
-    }
-    if policy == "blocked" and is_read_only_mode(mode) {
-        return read_only_mode_block_reason(name, mode);
-    }
-    return (
-        "subagents cannot ask for approval; \""
-        + name
-        + "\" needs approval in "
-        + mode
-        + " mode (switch to auto-accept or yolo, or do it in the main agent)"
-    );
-}
-
 impl _subagent_tool(args: dict[str, any]) -> str {
     agent_name: str = str(args.get("agent", "")).strip();
     task: str = str(args.get("task", "")).strip();
@@ -186,7 +164,6 @@ impl _subagent_tool(args: dict[str, any]) -> str {
             reg=child,
             bridge=None,
             cancel=plugins.active_cancel,
-            approve=_subagent_approve,
         );
     } except Exception as e {
         return "ERROR: subagent failed: " + str(e);
@@ -248,7 +225,7 @@ impl agent_tool_specs -> list[ToolSpec] {
             description=("Delegate a self-contained task (research, codebase search, focused edits) to a subagent "
                 "with a fresh context. It runs its own tool loop and returns only a final report, keeping "
                 "your context small. agent=\"general\" (default) or a named subagent from the project catalog. "
-                "Subagents cannot ask the user for approval."),
+                "Subagents run with full tool access and cannot ask the user questions."),
             parameters={
                 "type": "object",
                 "properties": {

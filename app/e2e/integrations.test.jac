@@ -27,7 +27,7 @@ test "mcp tools are offered on the first request and callable" {
             {"text": "", "tool_calls": [{"name": "mcp_fake_echo", "args": {"text": "ping"}}]},
             {"text": "mcp said hi"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "use mcp"]);
+        r = run_jackal(sb, ["-p", "use mcp"]);
         assert r.code == 0, str(sb.explain(r));
         calls = sb.calls();
         assert "mcp_fake_echo" in calls[0]["tools"], str(sb.explain(r));
@@ -92,7 +92,7 @@ test "mcp env and cwd reach the server subprocess" {
             {"text": "", "tool_calls": [{"name": "mcp_fake_where", "args": {}}]},
             {"text": "probed"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "probe the server"]);
+        r = run_jackal(sb, ["-p", "probe the server"]);
         assert r.code == 0, str(sb.explain(r));
         calls = sb.calls();
         assert calls[1]["last"]["content"] == "token=xyz42", str(sb.explain(r));
@@ -177,7 +177,7 @@ test "a dead mcp server degrades, then recovers on the next call" {
             {"text": "", "tool_calls": [{"name": "mcp_fake_echo", "args": {"text": "back"}}]},
             {"text": "recovered"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "kill then use"]);
+        r = run_jackal(sb, ["-p", "kill then use"]);
         assert r.code == 0, str(sb.explain(r));
         calls = sb.calls();
         assert calls[1]["last"]["content"] == "dying", str(sb.explain(r));
@@ -229,7 +229,7 @@ test "an http mcp server attaches and its tools are callable" {
             {"text": "", "tool_calls": [{"name": "mcp_rem_echo", "args": {"text": "hi"}}]},
             {"text": "remote done"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "use the remote server"]);
+        r = run_jackal(sb, ["-p", "use the remote server"]);
         assert r.code == 0, str(sb.explain(r));
         calls = sb.calls();
         assert "mcp_rem_echo" in calls[0]["tools"], str(sb.explain(r));
@@ -301,7 +301,7 @@ test "mcp resources surface as a generated read-only tool" {
             },
             {"text": "read the memo"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "yolo", "read the resource"]);
+        r = run_jackal(sb, ["-p", "read the resource"]);
         assert r.code == 0, str(sb.explain(r));
         calls = sb.calls();
         assert "mcp_fake_read_resource" in calls[0]["tools"], str(sb.explain(r));
@@ -341,7 +341,7 @@ test "subagent runs a nested loop and returns its report" {
             {"text": "the word is kumquat"},
             {"text": "subagent found kumquat"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "auto-accept", "delegate it"]);
+        r = run_jackal(sb, ["-p", "delegate it"]);
         assert r.code == 0, str(sb.explain(r));
         assert r.stdout.strip() == "subagent found kumquat", str(sb.explain(r));
         calls = sb.calls();
@@ -363,7 +363,7 @@ test "task tools persist the board across processes" {
             {"text": "", "tool_calls": [{"name": "create_task", "args": {"title": "ship it"}}]},
             {"text": "planned"},
         ]);
-        r = run_jackal(sb, ["-p", "--mode", "auto-accept", "plan work"]);
+        r = run_jackal(sb, ["-p", "plan work"]);
         assert r.code == 0, str(sb.explain(r));
         assert "ship it" in sb.read(".jackal/tasks.json"), str(sb.explain(r));
     } finally {
