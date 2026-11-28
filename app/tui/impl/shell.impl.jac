@@ -66,6 +66,9 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         }
     } except Exception {}
     app.term.start();
+    try {
+        reset_ext_ui();
+    } except Exception {}
     app.term.set_title("Jackal — " + get_model());
     app.dirty = True;
     _render(app);
@@ -73,6 +76,23 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         warm_model_catalog();
     } except Exception {}
     return app;
+}
+
+impl _sync_ext_title(app: LiveShell) {
+    title: str = "";
+    try {
+        title = ext_title_text();
+    } except Exception {
+        title = "";
+    }
+    want: str = "Jackal — " + get_model();
+    if title {
+        want = title + " — " + get_model();
+    }
+    if want != app.ext_title_applied {
+        app.ext_title_applied = want;
+        app.term.set_title(want);
+    }
 }
 
 impl tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool {
@@ -93,6 +113,7 @@ impl tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool {
         _handle_host_events(app, events);
     }
     _tick_app(app);
+    _sync_ext_title(app);
     for notice in drain_mcp_notices() {
         _push_turn(app, "tool", notice);
         app.dirty = True;

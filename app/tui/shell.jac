@@ -4,6 +4,7 @@ import queue;
 def create_live_shell(term: Terminal | None = None) -> LiveShell;
 def boot_tui(term: Terminal | None = None) -> LiveShell;
 def tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool;
+def _sync_ext_title(app: LiveShell);
 def shutdown_tui(app: LiveShell);
 
 def run_tui;

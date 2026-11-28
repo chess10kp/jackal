@@ -1,6 +1,7 @@
 import time;
 
 import from tui.harness { open_tui }
+import from agent.ext_ui_state { absorb_ui_events, reset_ext_ui }
 import from tui.theme { THEME_ACCENT, THEME_MUTED, THEME_SPINNER, THEME_SUCCESS, header_paints }
 
 test "the working logo spins through Pi's loader frames" {
@@ -88,4 +89,71 @@ test "the spinning logo is painted with the accent colour" {
     assert paints[1].body_attrs.fg == THEME_MUTED, str(paints[1].body_attrs);
     idle = header_paints(["● jackal • mock      ~/proj", "2 skills"]);
     assert idle[1].attrs.fg == THEME_MUTED, str(idle[1].attrs);
+}
+
+test "extension status rides on header line two" {
+    h = open_tui(columns=100, rows=24);
+    try {
+        reset_ext_ui();
+        h.app.dirty = True;
+        h.step();
+        assert "indexing" not in h.screen(), str(h.dump());
+        absorb_ui_events("index", [{"method": "setStatus", "args": ["indexing 42 files"]}]);
+        h.app.dirty = True;
+        h.step();
+        lines: list[str] = h.term.viewport();
+        assert "2 skills • indexing 42 files" in lines[1], str(h.dump());
+        absorb_ui_events("alpha", [{"method": "setStatus", "args": ["ready"]}]);
+        h.app.dirty = True;
+        h.step();
+        assert "alpha: ready • index: indexing 42 files" in h.term.viewport()[1], str(h.dump());
+        reset_ext_ui();
+        h.app.dirty = True;
+        h.step();
+        assert "indexing" not in h.term.viewport()[1], str(h.dump());
+    } finally {
+        reset_ext_ui();
+        h.close();
+    }
+}
+
+test "extension footer replaces the rule row above the prompt" {
+    h = open_tui(columns=80, rows=24);
+    try {
+        reset_ext_ui();
+        h.app.dirty = True;
+        h.step();
+        assert h.term.viewport()[-2] == "─" * 80, str(h.dump());
+        absorb_ui_events("alpha", [{"method": "setFooter", "args": ["shift+tab switches model"]}]);
+        h.app.dirty = True;
+        h.step();
+        footer_row: str = h.term.viewport()[-2].rstrip();
+        assert footer_row.endswith(" shift+tab switches model"), footer_row;
+        assert footer_row.startswith("─"), footer_row;
+        assert len(footer_row) <= 80, str(len(footer_row));
+        reset_ext_ui();
+        h.app.dirty = True;
+        h.step();
+        assert h.term.viewport()[-2] == "─" * 80, str(h.dump());
+    } finally {
+        reset_ext_ui();
+        h.close();
+    }
+}
+
+test "extension title reaches the terminal title" {
+    h = open_tui(columns=80, rows=24);
+    try {
+        reset_ext_ui();
+        assert h.term.title.startswith("Jackal"), h.term.title;
+        absorb_ui_events("alpha", [{"method": "setTitle", "args": ["ext demo"]}]);
+        h.step();
+        assert h.term.title.startswith("ext demo — "), h.term.title;
+        reset_ext_ui();
+        h.step();
+        assert h.term.title.startswith("Jackal"), h.term.title;
+    } finally {
+        reset_ext_ui();
+        h.close();
+    }
 }

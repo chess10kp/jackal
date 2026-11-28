@@ -20,15 +20,23 @@ impl _absorb_payload(bridge: any, payload: dict[str, any]) {
     }
     uis: any = payload.get("ui_events", []);
     if isinstance(uis, list) {
+        events: list[dict[str, any]] = [];
         for u in uis {
             if isinstance(u, dict) {
-                bridge.traffic_entries.append({
-                    "type": "ui_event",
+                item: dict[str, any] = {
                     "method": str(u.get("method", "")),
                     "args": u.get("args", []),
+                    "owner": str(u.get("owner", "")),
+                };
+                events.append(item);
+                bridge.traffic_entries.append({
+                    "type": "ui_event",
+                    "method": item["method"],
+                    "args": item["args"],
                 });
             }
         }
+        absorb_ui_events("", events);
     }
     sn = payload.get("session_name", "");
     if sn {

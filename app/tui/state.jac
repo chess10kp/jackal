@@ -57,6 +57,7 @@ obj LiveShell {
         stream_msg_id: str = "",
         stream_tick: int = 0,
         turn_started: float = 0.0,
+        ext_title_applied: str = "",
         spin_i: int = 0,
         running: bool = True,
         dirty: bool = True,

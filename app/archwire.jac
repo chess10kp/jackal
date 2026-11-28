@@ -12,6 +12,8 @@ graph import {
 }
 
 graph import {
+    agent.ext_ui_state ++> tui.core { ext_status_text, ext_footer_text }
+    agent.ext_ui_state ++> tui.shell { ext_title_text, reset_ext_ui }
     include agent.auth ++> tui.picker_actions {
         load_auth_file,
         load_auth_merged,
@@ -273,6 +275,7 @@ graph import agent {
     skills ++> agent_tools { cached_skills }
     skills_support ++> agent_tools { parse_frontmatter }
     extensions ++> pi_extensions { ExtensionDecl, load_extension_decls }
+    ext_ui_state ++> plugin_bridge_traffic { absorb_ui_events }
     pi_extensions ++> session_lifecycle { all_extension_decls }
     auth ++> auth_env {
         load_auth_file,
