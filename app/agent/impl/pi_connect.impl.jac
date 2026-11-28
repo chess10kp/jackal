@@ -250,7 +250,11 @@ impl pi_account_status(provider: str = "") -> any {
     try {
         token = access_token();
     } except Exception as e {
-        out["error"] = str(e);
+        raw_err: str = str(e);
+        if "400" in raw_err or "invalid_grant" in raw_err {
+            raw_err = "OpenAI rejected the stored refresh token (expired or revoked)";
+        }
+        out["error"] = raw_err;
         return out;
     }
     if token {
