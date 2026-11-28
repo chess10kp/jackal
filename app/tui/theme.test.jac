@@ -31,10 +31,10 @@ test "roles map to distinct palette entries" {
 test "transcript paints colour user turns, tool calls and their output" {
     lines = [
         "hi there",
-        "⏺ read_file",
+        "● read_file",
         "    path a.jac",
         "  ↳ result",
-        "⏺ skill demo — a demo",
+        "● skill demo — a demo",
         "  /tmp/demo/SKILL.md",
     ];
     roles = ["user", "tool", "tool", "tool", "tool", "tool"];
@@ -49,7 +49,7 @@ test "transcript paints colour user turns, tool calls and their output" {
 }
 
 test "tool calls without a skill prefix use the tool colour" {
-    paints = transcript_paints(["⏺ write_file", "    path b"], ["tool", "tool"]);
+    paints = transcript_paints(["● write_file", "    path b"], ["tool", "tool"]);
     assert paints[0].attrs.fg == THEME_TOOL, str(paints[0].attrs);
     assert paints[1].attrs.dim;
 }
@@ -64,24 +64,24 @@ test "assistant lines keep the terminal default colour" {
 
 test "header brands the product and tints the mode badge" {
     paints = header_paints([
-        "◆ jackal · mock                     ~/proj",
-        "● normal · 3 skills       / help · @ files",
+        "● jackal • mock                     ~/proj",
+        "● normal • 3 skills       / help • @ files",
     ]);
-    assert paints[0].marker == display_width("◆ jackal"), str(paints[0].marker);
+    assert paints[0].marker == display_width("● jackal"), str(paints[0].marker);
     assert paints[0].marker_attrs.fg == THEME_ACCENT and paints[0].marker_attrs.bold;
     assert paints[0].body_attrs.fg == THEME_MUTED, str(paints[0].body_attrs);
     assert paints[1].marker == display_width("● normal"), str(paints[1].marker);
     assert paints[1].marker_attrs.fg == THEME_SUCCESS, str(paints[1].marker_attrs);
     assert paints[1].body_attrs.fg == THEME_HINT;
-    badge = header_paints(["◆ jackal · mock", "◉ yolo · 0 skills"])[1];
+    badge = header_paints(["● jackal • mock", "⊘ yolo • 0 skills"])[1];
     assert badge.marker_attrs.fg == THEME_ERROR, str(badge.marker_attrs);
-    scrolled = header_paints(["◆ jackal · mock", "▲ 12 · ▼ 0 · ctrl+end follows"]);
+    scrolled = header_paints(["● jackal • mock", "↑ 12 • ↓ 0 • ctrl+end follows"]);
     assert scrolled[1].attrs.fg == THEME_WARN, str(scrolled[1].attrs);
 }
 
 test "prompt paints the rule, the gate and the selected popup row" {
     paints = prompt_paints(
-        ["> /exit — quit jackal", "/help — list commands"], ["────────────────", "❯ "]
+        ["→ /exit — quit jackal", "/help — list commands"], ["────────────────", "› "]
     );
     assert paints[0].marker == 2 and paints[0].marker_attrs.bg == THEME_SEL_BG, str(paints[0]);
     assert paints[0].body_attrs.fg == THEME_SEL_FG, str(paints[0].body_attrs);
@@ -92,13 +92,13 @@ test "prompt paints the rule, the gate and the selected popup row" {
 
 test "window chrome frames borders, titles and the selected row" {
     lines = [
-        "╭──────╮",
+        "┌──────┐",
         "│  MCP STATUS  │",
-        "│  > alpha     │",
+        "│  → alpha     │",
         "│    beta      │",
         "│              │",
         "│  esc close   │",
-        "╰──────╯",
+        "└──────┘",
     ];
     paints = window_paints(lines);
     assert paints[0].attrs.fg == THEME_FRAME, str(paints[0].attrs);
@@ -119,14 +119,14 @@ test "the live screen uses colour for roles instead of gutters" {
         assert row is not None, h.dump();
         brand = h.term.cell(0, 0);
         assert brand["fg"] == _hex256(THEME_ACCENT), str(brand);
-        gate = h.term.find("❯");
+        gate = h.term.find("›");
         assert gate is not None, h.dump();
         assert h.term.cell(int(gate[0]), int(gate[1]))["fg"] == _hex256(THEME_ACCENT);
         user_row = h.term.find("zebra");
         assert h.term.cell(int(user_row[0]), int(user_row[1]))["fg"] == _hex256(THEME_USER), str(
             h.term.cell(int(user_row[0]), int(user_row[1]))
         );
-        assert "›" not in h.screen(), "user lines should not carry a gutter any more";
+        assert "› zebra" not in h.screen(), "user lines should not carry a gutter any more";
     } finally {
         h.close();
     }

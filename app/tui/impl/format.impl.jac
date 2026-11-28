@@ -16,9 +16,9 @@ impl format_turn(role: str, body: str) -> str {
 impl format_tool_call(tool: str, args: dict[str, any]) -> str {
     name = str(tool);
     if not isinstance(args, dict) or not args {
-        return "⏺ " + name;
+        return "● " + name;
     }
-    out: list[str] = ["⏺ " + name];
+    out: list[str] = ["● " + name];
     for pair in args.items() {
         key = str(pair[0]);
         val = str(pair[1]);

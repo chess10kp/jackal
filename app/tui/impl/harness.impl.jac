@@ -173,6 +173,7 @@ impl open_tui(
     os.environ["JACKAL_MOCK_SCRIPT"] = script_path;
     os.environ["JACKAL_MOCK_LOG"] = os.path.join(base, "calls.jsonl");
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    os.environ["PI_CODING_AGENT_DIR"] = os.path.join(base, "pi-agent");
     saved_cwd: str = os.getcwd();
     os.chdir(project);
     term = EmulatedTerminal(columns, rows);

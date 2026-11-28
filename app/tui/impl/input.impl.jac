@@ -211,9 +211,9 @@ impl _tick_app(app: LiveShell) {
         _tick_stream(app);
     } elif app.phase == "approval" {
         app.spin_i += 1;
-        if app.spin_i % 4 == 0 {
-            app.dirty = True;
-        }
+    }
+    if app.phase != "ready" and app.spin_i % 2 == 0 {
+        app.dirty = True;
     }
 }
 

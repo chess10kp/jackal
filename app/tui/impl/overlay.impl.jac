@@ -51,7 +51,7 @@ impl _approval_lines(app: LiveShell) -> list[str] {
     approval: any = _approval_state(app);
     tool_name = str(approval.get("tool", "?"));
     args: any = approval.get("args", {});
-    head = "TOOL APPROVAL · " + tool_name;
+    head = "TOOL APPROVAL • " + tool_name;
     body: list[str] = [];
     if isinstance(args, dict) {
         if tool_name == "run_command" {
@@ -111,20 +111,20 @@ impl _ui_modal_lines(app: LiveShell) -> list[str] {
         sel = int(m.get("selected", 0));
         i = 0;
         for opt in options[:8] {
-            mark = ">" if i == sel else " ";
+            mark = "→" if i == sel else " ";
             body.append(mark + " " + str(opt)[:inner - 6]);
             i += 1;
         }
         body.append("");
-        body.append("  [\u2191\u2193] move   [enter] choose   [esc] cancel");
+        body.append("  ↑↓ move   Enter choose   Esc cancel");
     } elif method == "confirm" {
-        body.append("  [y] yes    [n/Esc] no");
+        body.append("  y yes    n/Esc no");
     } else {
         draft = str(m.get("draft", ""));
         shown = draft or placeholder;
-        body.append("  > " + shown[:inner - 6] + "\u258c");
+        body.append("  › " + shown[:inner - 6]);
         body.append("");
-        body.append("  [enter] submit (empty allowed)   [esc] cancel");
+        body.append("  Enter submit (empty allowed)   Esc cancel");
     }
     return window_frame(WindowSpec(title=head, width=inner), body);
 }
@@ -136,7 +136,7 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
     }
     width = max(12, app.columns - 2);
     title = str(p.get("title", "CHOICE"));
-    out: list[str] = [truncate_text("⌃ " + title, width, ellipsis="…")];
+    out: list[str] = [truncate_text(" " + title, width, ellipsis="…")];
     if str(p.get("mode", "select")) == "input" {
         draft = str(p.get("draft", ""));
         if title == "LOGIN" {
@@ -145,8 +145,8 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
         } else {
             shown = draft or "(type a value)";
         }
-        out.append(truncate_text("> " + shown + "▌", width, ellipsis="…"));
-        out.append("Enter submit · Esc cancel");
+        out.append(truncate_text("› " + shown, width, ellipsis="…"));
+        out.append("Enter submit • Esc cancel");
         return out;
     }
     vis: tuple[list[str], list[str]] = _picker_filtered(p);
@@ -158,7 +158,7 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
         label = str(opts[i]);
         if bool(p.get("multi", False)) {
             rid = str(ids[i]) if i < len(ids) else "";
-            label = ("[x] " if rid in toggled else "[ ] ") + label;
+            label = ("✓ " if rid in toggled else "  ") + label;
         }
         labels.append(label);
     }
@@ -170,12 +170,12 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
         view: tuple[list[str], int] = window_view(labels, int(p.get("selected", 0)), max_rows);
         out.extend([truncate_text(row, width, ellipsis="…") for row in view[0]]);
     } else {
-        out.append("(no matches)");
+        out.append("  No matches");
     }
     if bool(p.get("multi", False)) {
-        out.append("↑↓ move · type filter · Space toggle · Enter choose · Esc close");
+        out.append("↑↓ move • type filter • Space toggle • Enter choose • Esc close");
     } else {
-        out.append("↑↓ move · type filter · Enter choose · Esc close");
+        out.append("↑↓ move • type filter • Enter choose • Esc close");
     }
     return [truncate_text(row, width, ellipsis="…") for row in out];
 }
@@ -197,7 +197,7 @@ impl _ui_select_popup_rows(app: LiveShell) -> list[str] {
     }
     width = max(12, app.columns - 2);
     title = str(m.get("title", "")) or str(m.get("message", "SELECT"));
-    out: list[str] = [truncate_text("⌃ " + title, width, ellipsis="…")];
+    out: list[str] = [truncate_text(" " + title, width, ellipsis="…")];
     if filt {
         out.append(truncate_text("/ " + filt, width, ellipsis="…"));
     }
@@ -206,9 +206,9 @@ impl _ui_select_popup_rows(app: LiveShell) -> list[str] {
         view: tuple[list[str], int] = window_view(labels, int(m.get("selected", 0)), max_rows);
         out.extend([truncate_text(row, width, ellipsis="…") for row in view[0]]);
     } else {
-        out.append("(no matches)");
+        out.append("  No matches");
     }
-    out.append("↑↓ move · type filter · Enter choose · Esc cancel");
+    out.append("↑↓ move • type filter • Enter choose • Esc cancel");
     return [truncate_text(row, width, ellipsis="…") for row in out];
 }
 
@@ -243,6 +243,9 @@ impl _model_completion_candidates(prefix: str) -> list[list[str]] {
         prefs = {};
     }
     for prov in PROVIDER_ROUTES {
+        if not route_available(str(prov)) {
+            continue;
+        }
         models = catalog_models(str(prov));
         for m in models {
             mid = routed_model_id(str(prov), str(m));

@@ -33,18 +33,18 @@ test "the slash popup scrolls a window over a long list" {
     try {
         rows = _slash_popup_rows(h.app, _fake_matches(25));
         assert len(rows) <= 10, "popup should stay compact: " + str(len(rows));
-        assert rows[0].lstrip().startswith(">"), str(rows[0]);
-        assert any("more" in str(r) for r in rows), str(rows);
+        assert rows[0].lstrip().startswith("→"), str(rows[0]);
+        assert any("/25)" in str(r) for r in rows), str(rows);
         h.app.slash_sel = 24;
         tail_rows = _slash_popup_rows(h.app, _fake_matches(25));
         assert any("/cmd24" in str(r) for r in tail_rows), str(tail_rows);
-        assert str(tail_rows[len(tail_rows) - 1]).lstrip().startswith("> "), str(tail_rows);
+        assert str(tail_rows[len(tail_rows) - 2]).lstrip().startswith("→ "), str(tail_rows);
         joined: str = " ".join([str(r) for r in tail_rows]);
-        assert "more" in joined, joined;
+        assert "/25)" in joined, joined;
         h.app.slash_sel = 0;
         short = _slash_popup_rows(h.app, _fake_matches(3));
         assert len(short) == 3, str(short);
-        assert not any("more" in str(r) for r in short), str(short);
+        assert not any("/3)" in str(r) for r in short), str(short);
     } finally {
         h.close();
     }
@@ -56,15 +56,17 @@ test "the popup highlights the selected row even when it is scrolled" {
         h.type_text("/");
         h.step(1);
         h.app.slash_sel = 22;
+        h.app.dirty = True;
         h.step(1);
+        assert h.app.slash_sel == 22, "post " + str(h.app.slash_sel);
         screen = h.screen();
-        assert ">" in screen, screen;
+        assert "→ /" in screen, screen;
         for row in screen.split("\n") {
-            if ">" in row {
-                assert row.strip().startswith(">/") or row.strip().startswith("> /"), str(row);
+            if row.strip().startswith("→") {
+                assert row.strip().startswith("→ /"), str(row);
             }
         }
-        assert "more" in screen, screen;
+        assert "(23/" in screen, screen;
     } finally {
         h.close();
     }

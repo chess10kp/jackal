@@ -13,6 +13,14 @@ glob THEME_ACCENT: int = 111,
      THEME_SEL_BG: int = 238,
      THEME_SEL_FG: int = 255;
 
+glob THEME_READY_GLYPH: str = "●";
+
+glob THEME_SPINNER: list[str] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+def spin_glyph(tick: int) -> str;
+
+def busy_label(phase: str, elapsed_s: float) -> str;
+
 def _attrs(
     fg: int = -1,
     bg: int = -1,
@@ -27,6 +35,8 @@ def role_attrs(role: str) -> StyleAttrs | None;
 def transcript_paints(lines: list[str], roles: list[str]) -> list[LinePaint];
 
 def _badge_attrs(badge: str) -> StyleAttrs;
+
+def _is_spinner(first: str) -> bool;
 
 def header_paints(lines: list[str]) -> list[LinePaint];
 

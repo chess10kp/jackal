@@ -1,4 +1,5 @@
 import os;
+import time;
 
 def _rule(width: int, ch: str = "─") -> str;
 
@@ -11,6 +12,12 @@ def _justify(left: str, right: str, width: int) -> str;
 def _cwd_label -> str;
 
 def _mode_badge(mode: str) -> str;
+
+def _busy(app: LiveShell) -> bool;
+
+def _brand(app: LiveShell) -> str;
+
+def _busy_chip(app: LiveShell) -> str;
 
 def _header_lines(app: LiveShell) -> list[str];
 

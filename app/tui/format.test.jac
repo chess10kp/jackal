@@ -9,14 +9,14 @@ test "format_turn leaves assistant text unadorned" {
 }
 
 test "format_turn passes tool blocks through without a header" {
-    out = format_turn("tool", "⏺ read\n    path /tmp/a");
-    assert out == "⏺ read\n    path /tmp/a", str(out);
+    out = format_turn("tool", "● read\n    path /tmp/a");
+    assert out == "● read\n    path /tmp/a", str(out);
 }
 
 test "format_tool_call lists args on separate lines" {
     out = format_tool_call("read", {"path": "/tmp/a.txt"});
-    assert out == "⏺ read\n    path /tmp/a.txt", str(out);
-    assert format_tool_call("pwd", {}) == "⏺ pwd";
+    assert out == "● read\n    path /tmp/a.txt", str(out);
+    assert format_tool_call("pwd", {}) == "● pwd";
 }
 
 test "format_tool_result wraps preview with a result arrow" {

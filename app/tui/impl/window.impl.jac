@@ -8,7 +8,7 @@ impl _wpad(text: str, width: int) -> str {
 
 impl window_frame(spec: WindowSpec, body: list[str]) -> list[str] {
     lines: list[str] = [
-        "╭" + ("─" * spec.width) + "╮",
+        "┌" + ("─" * spec.width) + "┐",
         "│" + _wpad("  " + spec.title, spec.width) + "│",
     ];
     for ln in body {
@@ -18,7 +18,7 @@ impl window_frame(spec: WindowSpec, body: list[str]) -> list[str] {
         lines.append("│" + _wpad("", spec.width) + "│");
         lines.append("│" + _wpad("  " + spec.hint, spec.width) + "│");
     }
-    lines.append("╰" + ("─" * spec.width) + "╯");
+    lines.append("└" + ("─" * spec.width) + "┘");
     return lines;
 }
 
@@ -33,7 +33,7 @@ impl window_view(rows: list[str], selected: int, max_rows: int) -> tuple[list[st
         i = 0;
         for r in rows {
             if sel >= 0 and i == sel {
-                out.append("> " + r);
+                out.append("→ " + r);
             } elif sel >= 0 {
                 out.append("  " + r);
             } else {
@@ -50,22 +50,16 @@ impl window_view(rows: list[str], selected: int, max_rows: int) -> tuple[list[st
     }
     visible: list[str] = rows[offset:offset + max_rows];
     out2: list[str] = [];
-    if offset > 0 {
-        out2.append("… " + str(offset) + " more");
-    }
     i = offset;
     for r in visible {
         if i == sel {
-            out2.append("> " + r);
+            out2.append("→ " + r);
         } else {
             out2.append("  " + r);
         }
         i += 1;
     }
-    below = count - offset - max_rows;
-    if below > 0 {
-        out2.append("… " + str(below) + " more");
-    }
+    out2.append("  (" + str(sel + 1) + "/" + str(count) + ")");
     return (out2, offset);
 }
 

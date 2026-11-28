@@ -6,15 +6,14 @@ impl _rule(width: int, ch: str = "─") -> str {
 }
 
 impl _meter(value: float, width: int) -> str {
-    if width < 3 {
-        return "▪" * max(0, width);
+    if width < 1 {
+        return "";
     }
-    inner = width - 2;
-    filled = int(max(0.0, min(1.0, value)) * float(inner));
-    if filled > inner {
-        filled = inner;
+    filled = int(max(0.0, min(1.0, value)) * float(width));
+    if filled > width {
+        filled = width;
     }
-    return "▐" + ("█" * filled) + ("░" * (inner - filled)) + "▌";
+    return ("█" * filled) + ("░" * (width - filled));
 }
 
 impl _pad_to(text: str, width: int) -> str {
@@ -56,18 +55,44 @@ impl _mode_badge(mode: str) -> str {
         return "● normal";
     }
     if mode == "auto-accept" {
-        return "◐ auto-accept";
+        return "◉ auto-accept";
     }
     if mode == "yolo" {
-        return "◑ yolo";
+        return "⊘ yolo";
     }
     if mode == "plan" {
-        return "◇ plan";
+        return "○ plan";
     }
     if mode == "ask" {
-        return "○ ask";
+        return "⊞ ask";
     }
     return "● " + mode;
+}
+
+impl _busy(app: LiveShell) -> bool {
+    return app.phase == "streaming" or app.phase == "approval";
+}
+
+impl _brand(app: LiveShell) -> str {
+    if _busy(app) {
+        return spin_glyph(app.spin_i) + " jackal";
+    }
+    return THEME_READY_GLYPH + " jackal";
+}
+
+impl _busy_chip(app: LiveShell) -> str {
+    if not _busy(app) {
+        return "";
+    }
+    elapsed: float = 0.0;
+    if app.turn_started > 0.0 {
+        elapsed = time.time() - app.turn_started;
+    }
+    label = busy_label(app.phase, elapsed);
+    if not label {
+        return "";
+    }
+    return spin_glyph(app.spin_i) + " " + label + " • ";
 }
 
 impl _header_lines(app: LiveShell) -> list[str] {
@@ -78,19 +103,24 @@ impl _header_lines(app: LiveShell) -> list[str] {
     } except Exception {
         skills_n = 0;
     }
-    left1 = "◆ jackal · " + get_model();
+    left1 = _brand(app) + " • " + get_model();
     right1 = _cwd_label();
     left2 = (
-        _mode_badge(app.mode) + " · " + str(skills_n) + " skill" + ("" if skills_n == 1 else "s")
+        _busy_chip(app)
+        + _mode_badge(app.mode)
+        + " • "
+        + str(skills_n)
+        + " skill"
+        + ("" if skills_n == 1 else "s")
     );
-    right2 = "/ help · @ files · shift+tab mode";
+    right2 = "/ help • @ files • shift+tab mode";
     try {
         st = scroll_state(app.proj);
         if not bool(st.get("following", True)) {
             above = int(st.get("hidden_above", 0));
             below = int(st.get("hidden_below", 0));
             right2 = (
-                "▲ " + str(above) + " · ▼ " + str(below) + " · ctrl+end follows · shift+↑↓ lines"
+                "↑ " + str(above) + " • ↓ " + str(below) + " • ctrl+end follows • shift+↑↓ lines"
             );
         }
     } except Exception {}
@@ -107,10 +137,10 @@ impl _welcome_lines(app: LiveShell) -> list[str] {
     }
     rows: list[str] = [
         "",
-        "  ◆ jackal — a terminal coding agent, written in Jac.",
+        "  " + THEME_READY_GLYPH + " jackal — a terminal coding agent, written in Jac.",
         "",
         "  Ask a question, describe a task, or type / for commands.",
-        "  @path attaches a file · shift+tab cycles mode · ctrl+c interrupts",
+        "  @path attaches a file • shift+tab cycles mode • ctrl+c interrupts",
         "",
         "  /help     all commands        /skills   " + str(skills_n) + " available",
         "  /mcp      server status       /model    switch model",
@@ -209,12 +239,12 @@ impl _install_layout(app: LiveShell) {
 
 impl _prompt_prefix(mode: str) -> str {
     if mode == "plan" {
-        return "[plan] ❯ ";
+        return "[plan] › ";
     }
     if mode == "ask" {
-        return "[ask] ❯ ";
+        return "[ask] › ";
     }
-    return "❯ ";
+    return "› ";
 }
 
 impl _prompt_lines(app: LiveShell) -> list[str] {

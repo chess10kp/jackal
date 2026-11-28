@@ -501,12 +501,12 @@ impl _mention_popup_rows(app: LiveShell, state: dict[str, any]) -> list[str] {
     }
     rows: list[str] = [];
     for i in range(len(matches)) {
-        mark = ">" if i == sel else " ";
+        mark = "→" if i == sel else " ";
         path = str(matches[i][0]);
         parent = str(matches[i][1]) if len(matches[i]) > 1 else "";
         label = "@" + path;
         if parent {
-            label += "  · " + parent;
+            label += "  • " + parent;
         }
         rows.append(truncate_text(mark + " " + label, max_w, ellipsis="…"));
     }

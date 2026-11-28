@@ -1,5 +1,5 @@
-glob THEME_BRAND: str = "◆ jackal",
-     THEME_PROMPT: str = "❯ ";
+glob THEME_BRAND: str = "● jackal",
+     THEME_PROMPT: str = "› ";
 
 impl _attrs(
     fg: int = -1,
@@ -68,7 +68,7 @@ impl transcript_paints(lines: list[str], roles: list[str]) -> list[LinePaint] {
     for (i, line) in enumerate(lines) {
         text = str(line);
         role = str(roles[i]) if i < len(roles) else "";
-        if text.startswith("⏺ skill ") {
+        if text.startswith("● skill ") {
             paints.append(LinePaint(attrs=role_attrs("skill")));
             continue;
         }
@@ -122,16 +122,20 @@ impl _badge_attrs(badge: str) -> StyleAttrs {
     return _attrs(fg=THEME_MUTED, bold=True);
 }
 
+impl _is_spinner(first: str) -> bool {
+    return first in THEME_SPINNER;
+}
+
 impl header_paints(lines: list[str]) -> list[LinePaint] {
     paints: list[LinePaint] = [];
     for (i, line) in enumerate(lines) {
         text = str(line);
         if i == 0 {
-            brand_w = display_width(THEME_BRAND);
-            if text.startswith(THEME_BRAND) {
+            word = text.find("jackal");
+            if word >= 0 {
                 paints.append(
                     LinePaint(
-                        marker=brand_w,
+                        marker=word + display_width("jackal"),
                         marker_attrs=role_attrs("brand"),
                         body_attrs=_attrs(fg=THEME_MUTED),
                     ),
@@ -141,11 +145,25 @@ impl header_paints(lines: list[str]) -> list[LinePaint] {
             }
             continue;
         }
-        if "▲" in text {
+        if "↑ " in text and "↓ " in text {
             paints.append(LinePaint(attrs=role_attrs("warn")));
             continue;
         }
-        badge_end = text.find(" · ");
+        if _is_spinner(str(text[:1])) {
+            spin_end = text.find(" • ");
+            if spin_end < 0 {
+                spin_end = len(text);
+            }
+            paints.append(
+                LinePaint(
+                    marker=2,
+                    marker_attrs=_attrs(fg=THEME_ACCENT, bold=True),
+                    body_attrs=role_attrs("muted"),
+                ),
+            );
+            continue;
+        }
+        badge_end = text.find(" • ");
         if badge_end > 0 {
             badge = text[:badge_end];
             paints.append(
@@ -166,8 +184,8 @@ impl welcome_paints(lines: list[str]) -> list[LinePaint] {
     paints: list[LinePaint] = [];
     for line in lines {
         text = str(line);
-        if "◆ jackal" in text {
-            idx = text.find("◆ jackal");
+        if "jackal —" in text {
+            idx = text.find(THEME_READY_GLYPH);
             paints.append(
                 LinePaint(
                     marker=idx + display_width(THEME_BRAND),
@@ -190,7 +208,7 @@ impl prompt_paints(popup_rows: list[str], prompt_lines: list[str]) -> list[LineP
     paints: list[LinePaint] = [];
     for row in popup_rows {
         text = str(row);
-        if text.startswith("> ") {
+        if text.startswith("→ ") {
             paints.append(
                 LinePaint(
                     marker=2,
@@ -198,13 +216,13 @@ impl prompt_paints(popup_rows: list[str], prompt_lines: list[str]) -> list[LineP
                     body_attrs=role_attrs("sel"),
                 ),
             );
-        } elif text.startswith("⌃ ") {
+        } elif text.startswith("› ") {
             paints.append(LinePaint(attrs=role_attrs("brand")));
         } elif text.startswith("↑↓") or text.startswith("Enter") or text.startswith("Space") {
             paints.append(LinePaint(attrs=role_attrs("hint")));
         } elif text.startswith("/ ") {
             paints.append(LinePaint(attrs=role_attrs("muted")));
-        } elif text.startswith("(no matches)") {
+        } elif text.startswith("  No matches") {
             paints.append(LinePaint(attrs=role_attrs("muted")));
         } else {
             paints.append(LinePaint());
@@ -216,11 +234,11 @@ impl prompt_paints(popup_rows: list[str], prompt_lines: list[str]) -> list[LineP
             paints.append(LinePaint(attrs=role_attrs("frame")));
             continue;
         }
-        gate = text.find("❯");
+        gate = text.find("›");
         if gate >= 0 and gate <= 12 {
             paints.append(
                 LinePaint(
-                    marker=gate + display_width("❯ "),
+                    marker=gate + display_width("› "),
                     marker_attrs=_attrs(fg=THEME_ACCENT, bold=True),
                     body_attrs=None,
                 ),
@@ -257,8 +275,8 @@ impl window_paints(lines: list[str]) -> list[LinePaint] {
             );
             continue;
         }
-        if text.startswith("│") and "> " in text {
-            idx = text.find("> ") + 1;
+        if text.startswith("│") and "→ " in text {
+            idx = text.find("→ ") + 1;
             paints.append(
                 LinePaint(
                     marker=idx,
@@ -275,4 +293,32 @@ impl window_paints(lines: list[str]) -> list[LinePaint] {
         paints.append(LinePaint());
     }
     return paints;
+}
+
+impl spin_glyph(tick: int) -> str {
+    if len(THEME_SPINNER) == 0 {
+        return THEME_READY_GLYPH;
+    }
+    idx = tick % len(THEME_SPINNER);
+    if idx < 0 {
+        idx += len(THEME_SPINNER);
+    }
+    return str(THEME_SPINNER[idx]);
+}
+
+impl busy_label(phase: str, elapsed_s: float) -> str {
+    if phase == "approval" {
+        return "waiting for approval";
+    }
+    if phase != "streaming" {
+        return "";
+    }
+    secs = int(elapsed_s);
+    if secs <= 0 {
+        return "working";
+    }
+    if secs < 60 {
+        return "working " + str(secs) + "s";
+    }
+    return "working " + str(secs // 60) + "m" + str(secs % 60) + "s";
 }

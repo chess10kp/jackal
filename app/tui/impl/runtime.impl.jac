@@ -22,6 +22,7 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
     payload = model_text or user_text;
     _push_turn(app, "user", user_text);
     app.phase = "streaming";
+    app.turn_started = time.time();
     app.stream_full = "";
     app.stream_shown = 0;
     app.stream_tick = 0;
@@ -83,6 +84,7 @@ impl _finish_stream(app: LiveShell, final_body: str) {
     }
     _finish_turn(app, app.stream_msg_id, "assistant", body.rstrip());
     app.phase = "ready";
+    app.turn_started = 0.0;
     app.worker = None;
     app.evq = None;
     app.dirty = True;
