@@ -46,8 +46,80 @@ export const HOST_CAPS = [
 ];
 export const COMPAT_TIER = "T2-partial";
 
+/** Pi release this shim's surface manifest is pinned to. Bump together with
+ * app/plugin_host/pi_surface.json (scripts/pi-surface.py regenerates it). */
+export const PI_COMPAT_VERSION = "1.6.1";
+
 /** Surfaces that remain stubs today (not in HOST_CAPS). */
 const STUB_CAPS = new Set(["events"]);
+
+/**
+ * Pi names we deliberately do not implement. Every name in the pinned manifest
+ * must appear either on the real object or here with the reason it fails loud;
+ * check_surface.mjs (and agent/pi_compat.test.jac) enforce that.
+ */
+export const UNSUPPORTED_SURFACE = {
+  api: {
+    registerToolRenderer: "tool renderers need a paint-path hook (P-D2)",
+    getSettings: "merged settings are not exposed yet (P-E4)",
+    registerMcpServer: "MCP servers are config-file only (P-E3)",
+    unregisterMcpServer: "MCP servers are config-file only (P-E3)",
+    getMcpServers: "MCP servers are config-file only (P-E3)",
+    registerVirtualModel: "model catalog overlay is not wired (P-E2)",
+    unregisterVirtualModel: "model catalog overlay is not wired (P-E2)",
+  },
+  events: {},
+  ctx: {
+    mode: "handler ctx carries ui only; state_snapshot is P-B1",
+    hasUI: "handler ctx carries ui only; state_snapshot is P-B1",
+    cwd: "handler ctx carries ui only; state_snapshot is P-B1",
+    sessionManager: "session entries model is not exposed yet (P-B2)",
+    modelRegistry: "model registry read-through is not wired (P-B2)",
+    model: "current model is not pushed into ctx yet (P-B2)",
+    scopedModels: "scoped model list is not pushed into ctx yet (P-B2)",
+    thinkingLevel: "thinking level is not pushed into ctx yet (P-B2)",
+    isIdle: "ctx state requests are not implemented (P-B3)",
+    isProjectTrusted: "trust state is not pushed into ctx yet (P-B2)",
+    signal: "abort signals are not passed to handlers (P-B2)",
+    abort: "ctx state requests are not implemented (P-B3)",
+    hasPendingMessages: "ctx state requests are not implemented (P-B3)",
+    shutdown: "ctx state requests are not implemented (P-B3)",
+    getContextUsage: "ctx state requests are not implemented (P-B3)",
+    compact: "ctx compaction requests are not implemented (P-B3)",
+    getSystemPrompt: "ctx state requests are not implemented (P-B3)",
+  },
+  command_ctx: {
+    getSystemPromptOptions: "command ctx methods are P-B3",
+    waitForIdle: "command ctx methods are P-B3",
+    newSession: "command ctx methods need the session manager (P-B3)",
+    fork: "command ctx methods need the session manager (P-B3)",
+    navigateTree: "command ctx methods need the session tree (P-B3)",
+    switchSession: "command ctx methods need the session manager (P-B3)",
+    reload: "hot reload is P-F3",
+  },
+  tool_ctx: {
+    executeTool: "nested tool invocation from an extension is P-E5",
+  },
+  ui: {
+    editor: "ui.editor needs the pi-tui component ABI (P-C4)",
+    custom: "ui.custom needs the pi-tui component ABI (P-C4)",
+    onTerminalInput: "raw-key tap before the normalizer is P-C5",
+    setWorkingVisible: "working row is not extension-controlled yet (P-C1)",
+    setWorkingIndicator: "working indicator frames are not wired (P-C1)",
+    setHiddenThinkingLabel: "hidden thinking label is not wired (P-C1)",
+    setToolsExpanded: "tool expansion state is not exposed (P-C1)",
+    getToolsExpanded: "tool expansion state is not exposed (P-C1)",
+    setTheme: "extension themes need role-colour overrides (P-C3)",
+    getTheme: "extension themes need role-colour overrides (P-C3)",
+    getAllThemes: "extension themes need role-colour overrides (P-C3)",
+    pasteToEditor: "editor text APIs need the editor seam (P-C3)",
+    setEditorText: "editor text APIs need the editor seam (P-C3)",
+    getEditorText: "editor text APIs need the editor seam (P-C3)",
+    setEditorComponent: "custom editor components need the component ABI (P-C3)",
+    getEditorComponent: "custom editor components need the component ABI (P-C3)",
+    addAutocompleteProvider: "autocomplete providers plug into fuzzy.jac (P-C5)",
+  },
+};
 
 export function createHostState() {
   return {
@@ -93,6 +165,38 @@ export function createHostState() {
     pendingThinkingLevel: "",
     /** Inter-extension event bus — local only, never crosses the wire. */
     eventBus: new EventEmitter(),
+  };
+}
+
+/**
+ * Context handed to handlers. Pi's handler ctx is `{ ui, ...session state }`;
+ * today only `ui` is real, and the keys here are what describeSurface reports.
+ */
+export function makeCtx(_state, ui) {
+  return { ui };
+}
+
+/**
+ * The surface this host actually offers, for the pinned-manifest check. Built
+ * from the real objects so a name can never be forgotten silently.
+ */
+export function describeSurface() {
+  const state = createHostState();
+  const api = makePiApi(state, "surface-probe");
+  const ui = makeUi(state, "surface-probe", null);
+  const ctx = makeCtx(state, ui);
+  const internal = new Set(["on", "notifications", "uiEvents"]);
+  const names = (obj) => Object.keys(obj).filter((k) => !internal.has(k)).sort();
+  return {
+    compat: COMPAT_TIER,
+    pi_compat_version: PI_COMPAT_VERSION,
+    caps: HOST_CAPS,
+    api: names(api),
+    ui: names(ui),
+    ctx: Object.keys(ctx).sort(),
+    command_ctx: Object.keys(ctx).sort(),
+    tool_ctx: Object.keys(ctx).sort(),
+    unsupported: UNSUPPORTED_SURFACE,
   };
 }
 
@@ -918,7 +1022,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       makeUiBridge(state, ctx, base.correlation_id, sc.extensionId),
     );
     try {
-      const ret = await handler({ ui });
+      const ret = await handler(makeCtx(state, ui));
       const payload = {
         ok: true,
         result: ret == null ? "" : String(ret),
@@ -960,7 +1064,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       makeUiBridge(state, ctx, base.correlation_id, cmd.extensionId),
     );
     try {
-      const result = await cmd.handler(args, { ui });
+      const result = await cmd.handler(args, makeCtx(state, ui));
       const payload = {
         ok: true,
         result: result == null ? "" : String(result),
@@ -1025,7 +1129,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       );
       let entry = {};
       try {
-        const out = await listener.handler(working, { ui });
+        const out = await listener.handler(working, makeCtx(state, ui));
         // Transform verdicts rewrite the working text so later handlers see
         // the composed input (Pi input-transform chaining).
         if (

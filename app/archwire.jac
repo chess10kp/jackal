@@ -9,6 +9,11 @@ graph import {
         createHostState,
         handleEnvelope,
     }
+    plugin_host.pi_shim --> plugin_host.check_surface {
+        PI_COMPAT_VERSION,
+        UNSUPPORTED_SURFACE,
+        describeSurface,
+    }
 }
 
 graph import {
