@@ -22,6 +22,10 @@ def _create_task_tool(args: dict[str, any]) -> str;
 def _update_task_tool(args: dict[str, any]) -> str;
 
 def _delete_task_tool(args: dict[str, any]) -> str;
+def _skill_tool(args: dict[str, any]) -> str;
+def _skill_body(skill: dict[str, any]) -> str;
+def _skill_dir_listing(base_dir: str, limit: int = 20) -> list[str];
+def _skill_file_read(base_dir: str, rel: str) -> str;
 def subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> list[str];
 def _subagent_tool(args: dict[str, any]) -> str;
 

@@ -242,7 +242,142 @@ impl agent_tool_specs -> list[ToolSpec] {
             },
             handler=_subagent_tool,
         ),
+        make_tool_spec(
+            name="skill",
+            description="Load a skill: its full instructions plus the files that sit next to its SKILL.md. Call this when a task matches one of the skills listed in the system prompt. Pass file= to read one of the skill's reference files instead.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Skill name from the available_skills catalog."},
+                    "file": {
+                        "type": "string",
+                        "description": "Optional path inside the skill directory, e.g. references/api.md.",
+                    },
+                },
+                "required": ["name"],
+            },
+            handler=_skill_tool,
+        ),
     ];
+}
+
+impl _skill_dir_listing(base_dir: str, limit: int = 20) -> list[str] {
+    out: list[str] = [];
+    if not base_dir or not os.path.isdir(base_dir) {
+        return out;
+    }
+    try {
+        names: list[str] = sorted(os.listdir(base_dir));
+    } except Exception {
+        return out;
+    }
+    for name in names {
+        if len(out) >= limit {
+            out.append("…");
+            break;
+        }
+        full: str = os.path.join(base_dir, str(name));
+        if os.path.isdir(full) {
+            out.append(str(name) + "/");
+        } else {
+            out.append(str(name));
+        }
+    }
+    return out;
+}
+
+impl _skill_file_read(base_dir: str, rel: str) -> str {
+    if not base_dir or not rel {
+        return "";
+    }
+    base_abs: str = os.path.abspath(base_dir);
+    target: str = os.path.abspath(os.path.join(base_abs, rel));
+    if not (target == base_abs or target.startswith(base_abs + os.sep)) {
+        return "! skill: " + rel + " is outside the skill directory";
+    }
+    if not os.path.isfile(target) {
+        return "! skill: no file " + rel + " in " + base_abs;
+    }
+    try {
+        with open(target, "r", encoding="utf-8", errors="replace") as fh {
+            text: str = fh.read();
+        }
+    } except Exception as exc {
+        return "! skill: cannot read " + rel + ": " + str(exc);
+    }
+    if len(text) > 200_000 {
+        text = text[:200_000] + "\n…(truncated)";
+    }
+    return text;
+}
+
+impl _skill_body(skill: dict[str, any]) -> str {
+    path: str = str(skill.get("filePath", ""));
+    name: str = str(skill.get("name", ""));
+    base_dir: str = str(skill.get("baseDir", ""));
+    try {
+        with open(path, "r", encoding="utf-8", errors="replace") as fh {
+            raw: str = fh.read();
+        }
+    } except Exception as exc {
+        return "! skill: cannot read " + path + ": " + str(exc);
+    }
+    fm_body: tuple[dict[str, any], str] = parse_frontmatter(raw);
+    body: str = str(fm_body[1]).strip();
+    lines: list[str] = ['<skill name="' + name + '" location="' + path + '">'];
+    lines.append("References are relative to " + base_dir + ".");
+    extra: list[str] = _skill_dir_listing(base_dir);
+    if extra {
+        lines.append("Files here: " + " ".join(extra));
+    }
+    lines.append("");
+    lines.append(body);
+    lines.append("</skill>");
+    return "\n".join(lines);
+}
+
+impl _skill_tool(args: dict[str, any]) -> str {
+    name: str = str(args.get("name", "")).strip();
+    rel: str = str(args.get("file", "")).strip();
+    skills: list[dict[str, any]] = cached_skills();
+    if not skills {
+        return "! skill: no skills are loaded (see /skills)";
+    }
+    if not name {
+        names: list[str] = [];
+        for s in skills {
+            names.append(str(s.get("name", "")));
+        }
+        names.sort();
+        return "! skill: name is required. Available: " + ", ".join(names);
+    }
+    found: dict[str, any] | None = None;
+    for s in skills {
+        if str(s.get("name", "")) == name {
+            found = s;
+            break;
+        }
+    }
+    if found is None {
+        for s2 in skills {
+            if str(s2.get("name", "")).lower() == name.lower() {
+                found = s2;
+                break;
+            }
+        }
+    }
+    if found is None {
+        names2: list[str] = [];
+        for s3 in skills {
+            names2.append(str(s3.get("name", "")));
+        }
+        names2.sort();
+        return "! skill: no skill named " + name + ". Available: " + ", ".join(names2);
+    }
+    if rel {
+        return _skill_file_read(str(found.get("baseDir", "")), rel);
+    }
+    return _skill_body(found);
 }
 
 impl register_agent_tools(reg: ToolRegistry) {

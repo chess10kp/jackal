@@ -349,7 +349,7 @@ test "format_skills_for_prompt escapes xml and honors the disable flag" {
         assert "<name>escaper</name>" in block;
         assert "&lt;b &amp; c&gt;d &quot;quotes&quot; and &apos;apos&apos;" in block;
         assert "hidden-one" not in block;
-        assert "Use the read tool to load a skill's file" in block;
+        assert "Call the skill tool with the skill's name" in block;
         assert "resolve it against the skill directory" in block;
 
         assert format_skills_for_prompt([]) == "";

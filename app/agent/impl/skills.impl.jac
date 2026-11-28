@@ -19,10 +19,12 @@ impl format_skills_for_prompt(skills: list[dict[str, any]]) -> str {
     }
     lines: list[str] = [];
     lines.append("\n\nThe following skills provide specialized instructions for specific tasks.");
-    lines.append("Use the read tool to load a skill's file when the task matches its description.");
     lines.append(
-        "When a skill file references a relative path, resolve it against the skill directory "
-            + "(parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.",
+        "Call the skill tool with the skill's name to load its instructions when a task matches its description."
+    );
+    lines.append(
+        "When a skill references a relative path, resolve it against the skill directory "
+            + "(parent of SKILL.md) and pass file= to the skill tool to read it.",
     );
     lines.append("");
     lines.append("<available_skills>");

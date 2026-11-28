@@ -129,6 +129,31 @@ graph import {
     agent.sessions ++> tui.picker_actions { list_sessions }
     agent.skills ++> main { cached_skills, expand_skill_command, refresh_skills, skill_names }
     agent.skills ++> tui.commands { cached_skills, expand_skill_command, refresh_skills, skill_names }
+    agent.mcp_admin ++> main {
+        mcp_add,
+        mcp_add_usage,
+        mcp_list_text,
+        mcp_remove,
+        mcp_show
+    }
+    agent.mcp_auth ++> main { mcp_auth_clear, mcp_login_blocking, mcp_logout }
+    agent.session_config ++> main { mcp_config, mcp_server_specs }
+    agent.mcp_admin ++> tui.commands {
+        mcp_add,
+        mcp_add_usage,
+        mcp_list_text,
+        mcp_parse_add,
+        mcp_remove,
+        mcp_show
+    }
+    agent.mcp_auth ++> tui.commands {
+        mcp_auth_clear,
+        mcp_auth_state,
+        mcp_login_begin,
+        mcp_login_pending,
+        mcp_login_poll,
+        mcp_logout
+    }
     agent.skills ++> tui.context { _load_ignore_rules, _match_ignore_pattern }
     agent.skills ++> tui.core { cached_skills }
     agent.skills ++> tui.shell { skills_diagnostics }
@@ -245,6 +270,8 @@ graph import {
 
 graph import agent {
     agent_tools ++> session_lifecycle { register_agent_tools }
+    skills ++> agent_tools { cached_skills }
+    skills_support ++> agent_tools { parse_frontmatter }
     auth ++> auth_env {
         load_auth_file,
         save_auth_file,
@@ -702,6 +729,7 @@ graph import agent {
     }
     session_config ++> session_commands { _apply_pending_model_requests }
     session_config ++> session_lifecycle { _attach_mcp_servers, _load_model_prefs }
+    mcp_auth ++> session_config { mcp_auth_header, mcp_probe_auth }
     include session_config ++> session_turn {
         set_model,
         set_thinking_level,
@@ -1046,7 +1074,16 @@ graph import tui {
     format ++> core { format_turn }
     format ++> runtime { format_tool_call, format_tool_result }
     input ++> shell { _tick_app, _handle_host_events }
-    mcp ++> commands { _mcp_window_state }
+    commands ++> input { _tick_mcp_login }
+    mcp ++> commands {
+        _mcp_window_state,
+        mcp_action_ids,
+        mcp_action_labels,
+        mcp_add_field_labels,
+        mcp_add_rows,
+        mcp_window_mode,
+        mcp_set_mode
+    }
     overlay ++> input { _slash_popup_state, _slash_popup_pick }
     overlay ++> shell { _render }
     picker_actions ++> commands {
