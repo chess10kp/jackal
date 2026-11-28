@@ -72,6 +72,32 @@ impl connect_from_pi(provider: str = "") -> dict[str, any] {
         }
     }
     pruned = prune_duplicate_credentials();
+    try {
+        import_pi_accounts("provider");
+    } except Exception {}
+    accounts: list[str] = [];
+    for key in pi_data {
+        name: str = str(key);
+        if name != "openai" {
+            continue;
+        }
+        cred: any = pi_data[key];
+        if not isinstance(cred, dict) {
+            continue;
+        }
+        if str(cred.get("type", "")) != "oauth" {
+            continue;
+        }
+        accounts.append(name);
+    }
+    status: any = {"checked": False};
+    if accounts {
+        try {
+            status = pi_account_status();
+        } except Exception {
+            status = {"checked": False};
+        }
+    }
     hydrated: list[str] = [];
     try {
         hydrated = hydrate_auth_environment();
@@ -88,6 +114,8 @@ impl connect_from_pi(provider: str = "") -> dict[str, any] {
         "adopted": adopted,
         "unsupported": unsupported,
         "pruned": pruned,
+        "accounts": accounts,
+        "account_status": status,
         "hydrated": hydrated,
         "openai_compat_base": base,
         "default_model": suggested,
@@ -102,6 +130,8 @@ impl format_connect_report(result: dict[str, any]) -> str {
     adopted: list[str] = list(result.get("adopted", []));
     unsupported: list[str] = list(result.get("unsupported", []));
     pruned: list[str] = list(result.get("pruned", []));
+    accounts: list[str] = list(result.get("accounts", []));
+    status: any = result.get("account_status", {});
     wanted = str(result.get("wanted", ""));
     lines: list[str] = [];
     if not present {
@@ -125,6 +155,40 @@ impl format_connect_report(result: dict[str, any]) -> str {
     if pruned {
         lines.append("removed duplicate entries from jackal's own auth.json: " + ", ".join(pruned));
     }
+    if accounts {
+        usable: bool = False;
+        detail: str = "not verified";
+        if isinstance(status, dict) {
+            usable = bool(status.get("ok", False));
+            if bool(status.get("checked", False)) {
+                detail = "verified";
+            }
+        }
+        if usable {
+            lines.append(
+                "imported pi's ChatGPT login ("
+                    + ", ".join(accounts)
+                    + "): "
+                    + detail
+                    + " — openai/* models work without /login openai"
+            );
+        } else {
+            err = "";
+            if isinstance(status, dict) {
+                err = str(status.get("error", ""))[:160];
+            }
+            if not err {
+                err = "no refreshable token";
+            }
+            lines.append(
+                "imported pi's ChatGPT login ("
+                    + ", ".join(accounts)
+                    + ") but it is not usable: "
+                    + err
+                    + " — sign in again with `pi` and rerun /connect, or use /login openai"
+            );
+        }
+    }
     base = str(result.get("openai_compat_base", "") or "");
     if base {
         lines.append("pi models.json endpoint: " + base);
@@ -143,4 +207,135 @@ impl format_connect_report(result: dict[str, any]) -> str {
         lines.append("sources: " + ", ".join(seen));
     }
     return "\n".join(lines);
+}
+
+impl _jwt_claim(token: str, claim: str) -> str {
+    parts: list[str] = str(token).split(".");
+    if len(parts) < 2 {
+        return "";
+    }
+    payload: str = parts[1];
+    pad: int = (4 - len(payload) % 4) % 4;
+    payload = payload + ("=" * pad);
+    raw: any = None;
+    try {
+        raw = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8"));
+    } except Exception {
+        raw = None;
+    }
+    if not isinstance(raw, dict) {
+        return "";
+    }
+    got: any = raw.get(claim, "");
+    if isinstance(got, str) {
+        return got;
+    }
+    return "";
+}
+
+impl pi_account_status(provider: str = "") -> any {
+    out: dict[str, any] = {};
+    out["ok"] = False;
+    out["error"] = "";
+    out["checked"] = False;
+    try {
+        if not configured_account() {
+            return out;
+        }
+    } except Exception {
+        return out;
+    }
+    out["checked"] = True;
+    token: str = "";
+    try {
+        token = access_token();
+    } except Exception as e {
+        out["error"] = str(e);
+        return out;
+    }
+    if token {
+        out["ok"] = True;
+    }
+    return out;
+}
+
+impl _pi_scope_list(raw: any) -> list[str] {
+    if isinstance(raw, list) {
+        return [str(x) for x in raw if str(x)];
+    }
+    if isinstance(raw, str) {
+        return raw.split();
+    }
+    return [];
+}
+
+impl import_pi_accounts(format: str = "provider") -> list[str] {
+    if format != "provider" {
+        return [];
+    }
+    pi_data = load_auth_file(pi_agent_auth_path());
+    if not pi_data {
+        return [];
+    }
+    store: dict[str, any] = read_accounts();
+    active: str = str(store.get("active", ""));
+    current: any = None;
+    if active {
+        current = store["accounts"].get(active, None);
+    }
+    already: bool = isinstance(current, dict) and bool(current.get("refresh", ""));
+    if already {
+        return [];
+    }
+    imported: list[str] = [];
+    for key in pi_data {
+        provider: str = str(key);
+        if provider != "openai" {
+            continue;
+        }
+        cred: any = pi_data[key];
+        if not isinstance(cred, dict) {
+            continue;
+        }
+        if str(cred.get("type", "")) != "oauth" {
+            continue;
+        }
+        access: str = str(cred.get("access", ""));
+        refresh: str = str(cred.get("refresh", ""));
+        if not access or not refresh {
+            continue;
+        }
+        scopes: list[str] = _pi_scope_list(cred.get("scopes", []));
+        if "chatgpt.tokens.use.direct" not in scopes {
+            scopes.append("chatgpt.tokens.use.direct");
+        }
+        expires_ms: int = 0;
+        expires: any = cred.get("expires", 0);
+        if isinstance(expires, (int, float)) {
+            expires_ms = int(expires);
+        }
+        client: str = str(cred.get("clientId", ""));
+        if not client {
+            client = "dynamic_agent_client";
+        }
+        subject: str = _jwt_claim(access, "sub");
+        if not subject {
+            subject = "pi-" + provider;
+        }
+        record: dict[str, any] = {};
+        record["type"] = "oauth";
+        record["client_id"] = client;
+        record["host_id"] = host_identity();
+        record["subject"] = subject;
+        record["email"] = _jwt_claim(access, "email");
+        record["id_token"] = "";
+        record["access"] = access;
+        record["refresh"] = refresh;
+        record["expires"] = expires_ms;
+        record["scopes"] = scopes;
+        save_account(record);
+        imported.append(provider);
+        break;
+    }
+    return imported;
 }

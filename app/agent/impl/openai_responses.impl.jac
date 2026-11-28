@@ -1,5 +1,56 @@
+import base64;
+impl _b64url_json(part: str) -> any {
+    pad: int = (4 - len(part) % 4) % 4;
+    padded: str = part + ("=" * pad);
+    try {
+        raw: any = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"));
+    } except Exception {
+        return None;
+    }
+    return raw;
+}
+
+impl jwt_payload(token: str) -> dict[str, any] {
+    parts: list[str] = str(token).split(".");
+    if len(parts) < 2 {
+        return {};
+    }
+    raw: any = _b64url_json(parts[1]);
+    if isinstance(raw, dict) {
+        return raw;
+    }
+    return {};
+}
+
+impl responses_target(token: str) -> dict[str, any] {
+    claims = jwt_payload(token);
+    auth: any = claims.get("https://api.openai.com/auth", None);
+    account_id: str = "";
+    if isinstance(auth, dict) {
+        candidate: any = auth.get("chatgpt_account_id", "");
+        if isinstance(candidate, str) {
+            account_id = candidate;
+        }
+    }
+    scope: any = claims.get("scope", "");
+    scopes: list[str] = [];
+    if isinstance(scope, str) {
+        scopes = scope.split();
+    }
+    plan: bool = account_id != "" or "chatgpt.tokens.use.direct" in scopes;
+    url: str = OPENAI_API_URL;
+    if plan {
+        url = CHATGPT_BACKEND_URL;
+    }
+    return {"url": url, "plan": plan, "account_id": account_id};
+}
+
 impl responses_body(
-    model: str, thinking: str, messages: list[dict[str, any]], tools: list[dict[str, any]]
+    model: str,
+    thinking: str,
+    messages: list[dict[str, any]],
+    tools: list[dict[str, any]],
+    plan: bool = False,
 ) -> dict[str, any] {
     inputs: list[dict[str, any]] = [];
     for message in messages {
@@ -45,6 +96,9 @@ impl responses_body(
         }
     }
     body: dict[str, any] = {"model": model, "input": inputs, "stream": True, "store": False};
+    if plan {
+        body["include"] = ["reasoning.encrypted_content"];
+    }
     definitions: list[dict[str, any]] = [];
     for tool in tools {
         function: dict[str, any] = tool.get("function", {});
@@ -152,15 +206,27 @@ impl responses_stream(
     account_key: str = "",
 ) -> Iterator[dict[str, any]] {
     try {
-        body = responses_body(model, thinking, messages, tools);
+        token: str = access_token(account_key);
+        target = responses_target(token);
+        plan: bool = bool(target.get("plan", False));
+        body = responses_body(model, thinking, messages, tools, plan);
+        headers: dict[str, str] = {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+            "Authorization": "Bearer " + token,
+        };
+        if plan {
+            headers["originator"] = CHATGPT_ORIGINATOR;
+            headers["OpenAI-Beta"] = "responses=experimental";
+            account_id = str(target.get("account_id", ""));
+            if account_id {
+                headers["chatgpt-account-id"] = account_id;
+            }
+        }
         req = urllib.request.Request(
-            "https://api.openai.com/v1/responses",
+            str(target.get("url", OPENAI_API_URL)),
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "text/event-stream",
-                "Authorization": "Bearer " + access_token(account_key),
-            },
+            headers=headers,
         );
         with urllib.request.urlopen(req, timeout=90.0) as response {
             transport._notify_response(int(response.status), dict(response.headers));
@@ -168,10 +234,12 @@ impl responses_stream(
         }
     } except urllib.error.HTTPError as error {
         transport._notify_response(int(error.code), dict(error.headers));
+        hint: str = "check authorization and account usage";
+        if int(error.code) in (401, 403) {
+            hint = "sign in again with `pi` (or /login openai) and rerun /connect";
+        }
         yield {
-            "error": "ChatGPT request failed (HTTP "
-                + str(error.code)
-                + "); check authorization and account usage",
+            "error": "ChatGPT request failed (HTTP " + str(error.code) + "); " + hint,
         };
     } except Exception {
         yield {"error": "ChatGPT request failed; check /login openai and network access"};

@@ -9,6 +9,12 @@ def pi_models_json_path -> str;
 
 def pi_models_openai_base -> str;
 
+def pi_models_store_path -> str;
+
+def pi_models_store -> any;
+
+def pi_provider_models(provider: str) -> list[str];
+
 def pi_default_model -> str;
 
 def pi_suggested_model -> str;

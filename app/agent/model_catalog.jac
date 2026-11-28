@@ -19,6 +19,10 @@ def _merge_catalog_result(
     provider: str, fetched: list[str], fallback: list[str], now_ms: int
 ) -> list[str];
 def _static_models(route: dict[str, any] | None) -> list[str];
+
+def _pi_models_for(provider: str) -> list[str];
+
+def _merge_models(primary: list[str], extra: list[str]) -> list[str];
 def _is_local_route(route: dict[str, any] | None) -> bool;
 def _fetch_route_models(route: dict[str, any]) -> list[str];
 def catalog_models(provider: str) -> list[str];

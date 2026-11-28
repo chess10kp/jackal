@@ -28,10 +28,10 @@ graph import {
     agent.auth_env ++> main { hydrate_auth_environment, logout_provider }
     agent.auth_env ++> tui.commands { logout_provider, stored_providers }
     agent.pi_connect ++> tui.commands { connect_from_pi, format_connect_report }
-    agent.pi_connect ++> tui.shell { prune_duplicate_credentials }
+    agent.pi_connect ++> tui.shell { prune_duplicate_credentials, import_pi_accounts }
     agent.pi_connect ++> tui.picker_actions { pi_connected }
     agent.auth_credentials ++> tui.picker_actions { pi_agent_auth_path }
-    agent.pi_connect ++> main { connect_from_pi, format_connect_report }
+    agent.pi_connect ++> main { connect_from_pi, format_connect_report, import_pi_accounts }
     agent.model_catalog ++> tui.commands { warm_model_catalog }
     agent.auth_env ++> tui.picker_actions { hydrate_auth_environment, note_hydrated }
     agent.checkpoints ++> tui.picker_actions {
@@ -407,6 +407,7 @@ graph import agent {
     auth_credentials ++> session_config { pi_agent_dir }
     auth_credentials ++> pi_settings { pi_agent_dir }
     llm_transport ++> pi_settings { PROVIDER_ROUTES, provider_configured, route_available }
+    pi_settings ++> model_catalog { pi_provider_models }
     pi_settings ++> session_state { pi_suggested_model }
     auth_credentials ++> pi_connect {
         credential_remove,
@@ -425,6 +426,13 @@ graph import agent {
     }
     llm_transport ++> pi_connect { PROVIDER_ROUTES }
     auth_env ++> pi_connect { hydrate_auth_environment }
+    openai_accounts ++> pi_connect {
+        access_token,
+        configured_account,
+        host_identity,
+        read_accounts,
+        save_account,
+    }
     logging ++> checkpoints { log_debug, log_warn, log_exception }
     logging ++> registry { log_exception }
     include mcp ++> session { McpClient, create_mcp_client, mcp_start, mcp_list_tools, mcp_stop }

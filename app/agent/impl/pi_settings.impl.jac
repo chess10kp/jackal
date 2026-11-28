@@ -97,12 +97,12 @@ impl pi_suggested_model -> str {
     if from_pi {
         return from_pi;
     }
-    if route_available("openrouter") {
-        return "openrouter/anthropic/claude-sonnet-5";
-    }
     for prov in PROVIDER_ROUTES {
         pid = str(prov);
-        if pid == "mock" or pid == "openai" or not route_available(pid) {
+        if pid == "mock" or pid == "openai" or pid == "openrouter" {
+            continue;
+        }
+        if not route_available(pid) {
             continue;
         }
         raw: any = PROVIDER_ROUTES[prov];
@@ -116,8 +116,61 @@ impl pi_suggested_model -> str {
         }
         return pid + "/" + str(models[0]);
     }
+    if route_available("openrouter") {
+        return "openrouter/anthropic/claude-sonnet-5";
+    }
     if provider_configured("openai") {
         return "openai/gpt-5";
     }
     return "openai/gpt-5";
+}
+
+impl pi_models_store_path -> str {
+    return os.path.join(pi_agent_dir(), "models-store.json");
+}
+
+impl pi_models_store -> any {
+    path = pi_models_store_path();
+    if not os.path.isfile(path) {
+        return {};
+    }
+    fh: any = None;
+    try {
+        fh = open(path, "r");
+        raw: any = json.load(fh);
+    } except (OSError, ValueError) {
+        return {};
+    } finally {
+        if fh is not None {
+            fh.close();
+        }
+    }
+    if isinstance(raw, dict) {
+        return raw;
+    }
+    return {};
+}
+
+impl pi_provider_models(provider: str) -> list[str] {
+    store: dict[str, any] = pi_models_store();
+    row: any = store.get(provider, None);
+    if not isinstance(row, dict) {
+        return [];
+    }
+    raw: any = row.get("models", []);
+    out: list[str] = [];
+    if isinstance(raw, list) {
+        for m in raw {
+            ident: str = "";
+            if isinstance(m, str) {
+                ident = m;
+            } elif isinstance(m, dict) {
+                ident = str(m.get("id", ""));
+            }
+            if ident {
+                out.append(ident);
+            }
+        }
+    }
+    return out;
 }

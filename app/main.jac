@@ -38,6 +38,9 @@ with entry:__main__ {
         }
     }
     hydrate_auth_environment();
+    try {
+        import_pi_accounts();
+    } except Exception {}
     _session.session_boot();
     opt_err: str = apply_cli_options(opts);
     if opt_err {

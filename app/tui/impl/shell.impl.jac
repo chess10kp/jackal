@@ -44,6 +44,9 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     } except Exception {
         pruned_pi = [];
     }
+    try {
+        import_pi_accounts();
+    } except Exception {}
     app = create_live_shell(term);
     app.cmd_q = queue.Queue();
     if pruned_pi {
