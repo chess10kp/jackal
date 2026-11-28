@@ -167,6 +167,7 @@ in the adjacent `impl/` directory.
 | `JACKAL_ALLOW_PRIVATE_HOSTS` | `agent/web_tools.jac` | Offline-test escape hatch: lets `web_fetch` reach loopback/private hosts that the SSRF guard blocks. Never set in a normal session |
 | `JACKAL_MCP_WAIT_S` | `session_config` | Seconds to wait for MCP servers before a turn (default 10) |
 | `JACKAL_MCP_NO_IMPORT` | `session_config` | Opt out of importing legacy MCP configs |
+| `JACKAL_TRUST_PROJECT` | `project_trust` | One-run project-trust override for extensions under `.pi/extensions` / `.jackal/extensions`: `1` trusts, `0` declines. Saved decisions live in `<JACKAL_AGENT_DIR>/trust.json` (Pi's `<agent-dir>/trust.json` is honoured too) |
 | `JACKAL_CATALOG_TTL_MS` | `model_catalog` | Model catalog cache TTL |
 | `JACKAL_MOCK_SCRIPT` / `JACKAL_MOCK_LOG` | `llm_transport` | Offline mock provider script / call log (see `docs/TESTING.md`) |
 | `JACKAL_TUI_BIN` / `JACKAL_BIN` | `e2e/harness` | Override the binary under test in process-level suites |

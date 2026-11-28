@@ -109,31 +109,57 @@ Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
 
 | Area | State | Where |
 |------|-------|-------|
-| Extension discovery/load | real | `agent/impl/extensions.impl.jac`, `plugin_host/host.mjs` |
+| Extension discovery/load | real | `agent/impl/extensions.impl.jac`, `agent/impl/pi_extensions.impl.jac`, `plugin_host/host.mjs` |
+| Project trust gating (Pi model) | real | `agent/project_trust.jac`; project-local decls carry `ExtensionDecl.project` and load only after `project_trust` |
 | Tools (`registerTool`, execute, cancel, updates) | real | shim `makePiApi.registerTool`, `tool_invoke`/`tool_result`/`tool_update`/`tool_cancel` |
 | Commands (`registerCommand`, `getCommands`) | real | `cmd_invoke`/`cmd_result`, `/commands` |
 | Shortcuts (`registerShortcut`) | real | `shortcut_invoke`/`shortcut_result` |
 | Markdown transformers | real | `md_transform`/`md_transformed` |
 | Providers without `oauth` | real | `registerProvider` + `PROVIDER_ROUTES` overlay |
-| Message renderers | real (plain data) | `render_message`/`rendered` |
+| Message + entry renderers | real (plain data) | `render_message`/`rendered` |
+| `resources_discover` (extension-contributed skills) | real | `agent/ext_resources.jac` → `load_jackal_skills(skill_paths=)` |
 | `ctx.ui.select/confirm/input` | real | `ui_request`/`ui_response`/`ui_cancel`, approval-overlay queueing |
-| `ctx.ui` status/footer/title | real | `ui_events` → `agent/ext_ui_state.jac` → header chips, the rule row above the prompt, and the terminal title (`ctx.ui.setWidget`/`setHeader` still recorded only) |
+| `ctx.ui` status/footer/title | real | `ui_events` → `agent/ext_ui_state.jac` → header chips, the rule row above the prompt, and the terminal title (`setWidget`/`setHeader` still recorded only) |
 | `ctx.ui.editor/custom` | rejected | shim throws |
 | `ctx.ui` theme + editor component + autocomplete | missing | — |
-| Events | ~15 of ~40 wired | `fire_hook` call sites listed in §3 |
+| Events | 23 of 41 wired (Pi 1.6.1) | `fire_hook` call sites listed in §3 |
 | `ctx` fields | `cwd`, `ui` only | shim `run`/`hook` ctx object |
 | `ctx.sessionManager`, `modelRegistry`, `getContextUsage`, `compact`, `abort`, `shutdown` | missing | — |
 | `pi.exec` | real (no streaming) | shim |
 | `pi.sendMessage`/`appendEntry`/`setLabel`/`setSessionName` | partial (queued traffic) | `takeTraffic`, `plugin_bridge_traffic` |
-| `pi.registerEntryRenderer` | missing | — |
 | `pi.registerVirtualModel` | missing | — |
 | `pi.registerMcpServer` | missing (MCP is config-file only) | — |
 | `pi.registerToolRenderer` | missing | — |
 | `pi.getSettings` | partial | — |
-| `pi.events` (extension bus) | missing | — |
+| `pi.events` (extension bus) | local `EventEmitter` exists, cap still declared a stub | shim `state.eventBus` |
 | Command-only `ctx` (`waitForIdle`, `newSession`, `fork`, `navigateTree`, `switchSession`, `reload`) | missing | — |
 | `requires`/capability negotiation | real (fails loud) | shim `requireCap` |
-| Pi package install (`pi install`, npm/git) | missing | — |
+| Pi package install (`pi install`, npm/git, `pi:` manifest) | missing | — |
+| Hot reload (`/reload`) | missing | — |
+
+### 2.1 Baseline measured against Pi 1.6.1
+
+The reference is the installed package (`docs/`, `examples/extensions/` — 70
+files — and `dist/**/types.d.ts`), not an earlier doc snapshot.
+
+- **API surface**: `ExtensionAPI` has 74 members (41 of them `on()` overloads);
+  `ExtensionContext` 18 fields, `ExtensionCommandContext` 7,
+  `ExtensionToolContext` 1, `ExtensionUIContext` 28.
+- **Demand** across the 70 published examples: `registerCommand` 56,
+  `registerTool` 39, `exec` 19, `session_start` 26, `before_agent_start` 8,
+  `sendMessage`+`sendUserMessage`+`appendEntry` 31.
+- **Blockers** stopping those examples from loading, by frequency:
+  `ctx.hasUI` 15, `ctx.sessionManager` 15, `ui.custom` 15, `ctx.mode` 14,
+  `ctx.cwd` 10, `ui.theme/getTheme` 7, `ctx.model`/`ctx.modelRegistry` 6.
+  Roughly 30 of 85 example files load unchanged today.
+- **Phase 0 landed** (2026-11-28): `session_compact` fired under its real name
+  with Pi's payload and verdicts (`{cancel:true}`, `{compaction:{summary}}`);
+  `resources_discover` serves Pi's `{cwd, reason}` and consumes
+  `{skillPaths, promptPaths, themePaths}`; project-local extensions are
+  trust-gated with a pi-compatible `trust.json` and a loud note when skipped.
+- **Still wrong**: 18 events unfired (see §3 P-A); `pi-tui` component ABI absent
+  (C4); prompt templates and themes have no loader, so `promptPaths`/`themePaths`
+  are reported rather than honoured.
 
 ---
 

@@ -225,3 +225,28 @@ test "all_extension_decls merges jackal declarations with pi discovery" {
         _leave_env(env);
     }
 }
+
+test "project-local declarations are marked for trust gating" {
+    env = _enter_env();
+    try {
+        _write(os.path.join(env.pi_dir, "extensions", "global.ts"), "export default () => {};\n");
+        _write(
+            os.path.join(env.project, ".pi", "extensions", "local.ts"),
+            "export default () => {};\n",
+        );
+        _write(
+            os.path.join(env.project, ".jackal", "extensions.json"),
+            json.dumps({"extensions": [{"id": "declared", "path": "./declared.mjs"}]}),
+        );
+        decls = all_extension_decls(env.project);
+        by_id: dict[str, bool] = {};
+        for item in decls {
+            by_id[str(item.id)] = bool(item.project);
+        }
+        assert by_id.get("global") is False, str(by_id);
+        assert by_id.get("local") is True, str(by_id);
+        assert by_id.get("declared") is True, str(by_id);
+    } finally {
+        _leave_env(env);
+    }
+}

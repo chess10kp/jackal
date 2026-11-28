@@ -362,3 +362,74 @@ test "set_model persists per-provider last-model prefs to .jackal" {
     assert model_preferences().get("last") == "mock";
     session_dispose();
 }
+
+import shutil;
+
+test "project extensions are skipped until the project is trusted" {
+    base = tempfile.mkdtemp(prefix="jackal-trust-boot-");
+    old_agent = os.environ.get("JACKAL_AGENT_DIR");
+    old_pi = os.environ.get("PI_CODING_AGENT_DIR");
+    old_env_flag = os.environ.get("JACKAL_TRUST_PROJECT");
+    try {
+        project = os.path.join(base, "project");
+        ext_dir = os.path.join(project, ".pi", "extensions");
+        os.makedirs(ext_dir);
+        stub = resolve_stub_echo();
+        shutil.copyfile(stub, os.path.join(ext_dir, "stub_echo.mjs"));
+        agent_dir = os.path.join(base, "agent");
+        pi_dir = os.path.join(base, "pi-agent");
+        os.makedirs(agent_dir);
+        os.makedirs(pi_dir);
+        os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+        os.environ["PI_CODING_AGENT_DIR"] = pi_dir;
+        os.environ.pop("JACKAL_TRUST_PROJECT", None);
+
+        session_dispose();
+        session_boot("t-trust-off", project, wait_budget_s=20.0);
+        ready = wait_extensions_ready(0.0);
+        assert ready.total == 1, str(ready.total);
+        assert ready.loaded == 0, str(ready.loaded);
+        assert plugins.project_trusted is False;
+        notes: list[str] = [];
+        for note in plugins.resource_notes {
+            notes.append(str(note));
+        }
+        assert any("not trusted" in n for n in notes), str(notes);
+        session_dispose();
+
+        os.environ["JACKAL_TRUST_PROJECT"] = "1";
+        session_boot("t-trust-on", project, wait_budget_s=20.0);
+        ready2 = wait_extensions_ready(0.0);
+        assert ready2.total == 1, str(ready2.total);
+        assert ready2.loaded == 1, str(ready2.loaded);
+        assert plugins.project_trusted is True;
+        session_dispose();
+
+        os.environ.pop("JACKAL_TRUST_PROJECT", None);
+        mem_fh: any = open(os.path.join(agent_dir, "trust.json"), "w", encoding="utf-8");
+        try {
+            mem_fh.write("{" + json.dumps(project) + ": true}");
+        } finally {
+            mem_fh.close();
+        }
+        session_boot("t-trust-memo", project, wait_budget_s=20.0);
+        ready3 = wait_extensions_ready(0.0);
+        assert ready3.loaded == 1, str(ready3.loaded);
+        assert plugins.trust_detail == "trust.json", str(plugins.trust_detail);
+        session_dispose();
+    } finally {
+        for name in ["JACKAL_AGENT_DIR", "PI_CODING_AGENT_DIR", "JACKAL_TRUST_PROJECT"] {
+            os.environ.pop(str(name), None);
+        }
+        if old_agent is not None {
+            os.environ["JACKAL_AGENT_DIR"] = str(old_agent);
+        }
+        if old_pi is not None {
+            os.environ["PI_CODING_AGENT_DIR"] = str(old_pi);
+        }
+        if old_env_flag is not None {
+            os.environ["JACKAL_TRUST_PROJECT"] = str(old_env_flag);
+        }
+        shutil.rmtree(base, ignore_errors=True);
+    }
+}

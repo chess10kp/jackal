@@ -21,13 +21,22 @@ impl decl_from_dict(raw: dict[str, any]) -> ExtensionDecl {
             activation = "sidecar";
         }
     }
+    project: any = raw.get("project", False);
     return ExtensionDecl(
         id=str(raw.get("id", "")),
         path=str(raw.get("path", "")),
         runtime=runtime,
         activation=activation,
         requires=req,
+        project=project is True,
     );
+}
+
+impl _mark_project(decls: list[ExtensionDecl]) -> list[ExtensionDecl] {
+    for d in decls {
+        d.project = True;
+    }
+    return decls;
 }
 
 impl decls_from_json(data: any) -> list[ExtensionDecl] {
@@ -60,7 +69,7 @@ impl load_extension_decls(cwd: str = "") -> list[ExtensionDecl] {
         if os.path.isfile(ext_path) {
             try {
                 with open(ext_path, "r") as fh {
-                    return decls_from_json(json.load(fh));
+                    return _mark_project(decls_from_json(json.load(fh)));
                 }
             } except (OSError, ValueError) {}
         }
@@ -71,7 +80,7 @@ impl load_extension_decls(cwd: str = "") -> list[ExtensionDecl] {
                     data = json.load(fh);
                 }
                 if isinstance(data, dict) and "extensions" in data {
-                    return decls_from_json(data);
+                    return _mark_project(decls_from_json(data));
                 }
             } except (OSError, ValueError) {}
         }

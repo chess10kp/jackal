@@ -922,6 +922,13 @@ graph import agent {
         collect_extension_resources,
         extension_resource_notes,
     }
+    project_trust ++> session_lifecycle {
+        default_project_trust,
+        remember_trust,
+        stored_trust_decision,
+        trust_env_override,
+        trust_note,
+    }
     tools ++> skills { set_skill_read_allowlist }
     skills ++> session_turn { append_skills_to_prompt, cached_skills }
     system ++> session_turn { SYSTEM_PROMPT }

@@ -10,7 +10,8 @@ obj ExtensionDecl {
         path: str = "",
         runtime: str = "node",
         activation: str = "sidecar",
-        requires: list[str] = [];
+        requires: list[str] = [],
+        project: bool = False;
 }
 
 obj ExtensionStatus {
@@ -26,6 +27,7 @@ obj ExtensionStatus {
 }
 
 def decl_from_dict(raw: dict[str, any]) -> ExtensionDecl;
+def _mark_project(decls: list[ExtensionDecl]) -> list[ExtensionDecl];
 def decls_from_json(data: any) -> list[ExtensionDecl];
 def load_extension_decls(cwd: str = "") -> list[ExtensionDecl];
 def node_sidecar_decls(decls: list[ExtensionDecl]) -> list[ExtensionDecl];

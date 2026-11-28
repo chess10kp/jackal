@@ -3,6 +3,10 @@ import time;
 
 def _load_skills_boot;
 def extensions_status -> ExtensionStatus;
+def _resolve_project_trust(bridge: PluginBridge, cwd: str) -> dict[str, any];
+def _load_decls(
+    bridge: PluginBridge, reg: any, decls: list[ExtensionDecl], base_cwd: str
+) -> int;
 def _warm_sidecar(base_cwd: str);
 def session_boot(
     sid: str = "",

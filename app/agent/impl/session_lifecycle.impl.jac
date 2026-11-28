@@ -21,6 +21,74 @@ impl extensions_status -> ExtensionStatus {
     return st;
 }
 
+impl _resolve_project_trust(bridge: PluginBridge, cwd: str) -> dict[str, any] {
+    out: dict[str, any] = {"trusted": False, "source": "undetermined", "remember": False};
+    env_decision: any = trust_env_override();
+    if env_decision is not None {
+        out["trusted"] = bool(env_decision);
+        out["source"] = "env";
+        return out;
+    }
+    results: list[dict[str, any]] = [];
+    try {
+        results = fire_project_trust(bridge, cwd);
+    } except Exception {
+        results = [];
+    }
+    for r in results {
+        if not isinstance(r, dict) or not r.get("ok") {
+            continue;
+        }
+        verdict: any = r.get("verdict");
+        if not isinstance(verdict, dict) {
+            continue;
+        }
+        decision: str = str(verdict.get("trusted", "undecided"));
+        if decision == "yes" or decision == "no" {
+            trusted: bool = decision == "yes";
+            remember: bool = verdict.get("remember") is True;
+            if remember {
+                remember_trust(cwd, trusted);
+            }
+            out["trusted"] = trusted;
+            out["source"] = "extension:" + str(r.get("extension_id", ""));
+            out["remember"] = remember;
+            return out;
+        }
+    }
+    stored: any = stored_trust_decision(cwd);
+    if isinstance(stored, bool) {
+        out["trusted"] = stored;
+        out["source"] = "trust.json";
+        return out;
+    }
+    fallback: str = default_project_trust();
+    if fallback == "always" {
+        out["trusted"] = True;
+        out["source"] = "default:always";
+    } elif fallback == "never" {
+        out["trusted"] = False;
+        out["source"] = "default:never";
+    }
+    return out;
+}
+
+impl _load_decls(
+    bridge: PluginBridge, reg: any, decls: list[ExtensionDecl], base_cwd: str
+) -> int {
+    loaded: int = 0;
+    for d in decls {
+        path = resolve_decl_path(d, base_cwd);
+        load_extension_path(
+            bridge, reg, d.id, path, requires=d.requires, has_ui=plugins.interactive_ui
+        );
+        plugins.loaded += 1;
+        plugins.phase = "loading";
+        loaded += 1;
+    }
+    return loaded;
+}
+
 impl _warm_sidecar(base_cwd: str) {
     bridge = plugins.bridge;
     reg = plugins.reg;
@@ -35,13 +103,27 @@ impl _warm_sidecar(base_cwd: str) {
         plugins.phase = "starting";
         ensure_node_host(bridge);
         decls: list[ExtensionDecl] = node_sidecar_decls(plugins.decls);
+        trusted_decls: list[ExtensionDecl] = [];
+        gated_decls: list[ExtensionDecl] = [];
         for d in decls {
-            path = resolve_decl_path(d, base_cwd);
-            load_extension_path(
-                bridge, reg, d.id, path, requires=d.requires, has_ui=plugins.interactive_ui
-            );
-            plugins.loaded += 1;
-            plugins.phase = "loading";
+            if bool(d.project) {
+                gated_decls.append(d);
+            } else {
+                trusted_decls.append(d);
+            }
+        }
+        plugins.total = len(decls);
+        _load_decls(bridge as PluginBridge, reg, trusted_decls, base_cwd);
+        trust: dict[str, any] = {"trusted": True, "source": "no-project-extensions"};
+        if len(gated_decls) > 0 {
+            trust = _resolve_project_trust(bridge as PluginBridge, base_cwd);
+        }
+        plugins.project_trusted = bool(trust.get("trusted", False));
+        plugins.trust_detail = str(trust.get("source", ""));
+        if plugins.project_trusted {
+            _load_decls(bridge as PluginBridge, reg, gated_decls, base_cwd);
+        } elif len(gated_decls) > 0 {
+            plugins.resource_notes.append(trust_note(base_cwd));
         }
         plugins.phase = "ready";
         plugins.ready = True;
@@ -49,9 +131,6 @@ impl _warm_sidecar(base_cwd: str) {
         plugins.t_ext_ready = time.time();
         plugins.commands.update(bridge.commands);
         fire_hook(bridge as PluginBridge, "session_start", {"session_id": plugins.session_id});
-        try {
-            fire_project_trust(bridge as PluginBridge, base_cwd);
-        } except Exception {}
         discovered: list[any] = fire_hook(
             bridge as PluginBridge, "resources_discover", {"cwd": base_cwd, "reason": "startup"}
         );
@@ -61,7 +140,9 @@ impl _warm_sidecar(base_cwd: str) {
                 refresh_skills();
             } except Exception {}
         }
-        plugins.resource_notes = extension_resource_notes();
+        for note in extension_resource_notes() {
+            plugins.resource_notes.append(note);
+        }
     } except Exception as e {
         plugins.phase = "degraded";
         plugins.detail = str(e);

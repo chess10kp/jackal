@@ -15,6 +15,20 @@ impl pi_extension_roots(cwd: str = "") -> list[str] {
     roots.append(os.path.join(pi_dir, "extensions"));
     home: str = os.path.expanduser("~");
     roots.append(os.path.join(home, ".jackal", "extensions"));
+    for project_root in pi_project_extension_roots(cwd) {
+        roots.append(str(project_root));
+    }
+    deduped: list[str] = [];
+    for base_dir in roots {
+        if base_dir not in deduped {
+            deduped.append(base_dir);
+        }
+    }
+    return deduped;
+}
+
+impl pi_project_extension_roots(cwd: str = "") -> list[str] {
+    roots: list[str] = [];
     hops: list[str] = [];
     cur: str = os.path.abspath(cwd or os.getcwd());
     for _i in range(64) {
@@ -31,13 +45,7 @@ impl pi_extension_roots(cwd: str = "") -> list[str] {
         roots.append(os.path.join(str(hops[idx]), ".jackal", "extensions"));
         idx -= 1;
     }
-    deduped: list[str] = [];
-    for base_dir in roots {
-        if base_dir not in deduped {
-            deduped.append(base_dir);
-        }
-    }
-    return deduped;
+    return roots;
 }
 
 impl pi_extension_entry(path: str) -> str {
@@ -115,10 +123,12 @@ impl _pi_extension_id(path: str, base_dir: str) -> str {
 impl discover_pi_extensions(cwd: str = "") -> list[ExtensionDecl] {
     order: list[str] = [];
     by_id: dict[str, ExtensionDecl] = {};
+    project_roots: list[str] = pi_project_extension_roots(cwd);
     for base_dir in pi_extension_roots(cwd) {
         if not os.path.isdir(base_dir) {
             continue;
         }
+        is_project: bool = str(base_dir) in project_roots;
         try {
             names: list[str] = sorted(os.listdir(base_dir));
         } except Exception {
@@ -142,7 +152,11 @@ impl discover_pi_extensions(cwd: str = "") -> list[ExtensionDecl] {
                 order.append(ext_id);
             }
             by_id[ext_id] = ExtensionDecl(
-                id=ext_id, path=target, runtime="node", activation="sidecar"
+                id=ext_id,
+                path=target,
+                runtime="node",
+                activation="sidecar",
+                project=is_project,
             );
         }
     }

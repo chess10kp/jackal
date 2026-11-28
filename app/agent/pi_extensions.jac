@@ -15,6 +15,7 @@ glob PI_EXTENSION_ENTRIES: list[str] = [
      PI_EXTENSION_SUFFIXES: list[str] = [".ts", ".mts", ".js", ".mjs", ".cjs"];
 
 def pi_extension_roots(cwd: str = "") -> list[str];
+def pi_project_extension_roots(cwd: str = "") -> list[str];
 def pi_extension_entry(path: str) -> str;
 def _pi_extension_id(path: str, base_dir: str) -> str;
 def discover_pi_extensions(cwd: str = "") -> list[ExtensionDecl];
