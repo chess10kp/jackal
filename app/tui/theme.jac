@@ -13,9 +13,22 @@ glob THEME_ACCENT: int = 111,
      THEME_SEL_BG: int = 238,
      THEME_SEL_FG: int = 255;
 
+glob THEME_NAME: str = "jackal",
+     THEME_BASELINE: dict[str, int] = {},
+     THEME_APPLIED: dict[str, str] = {};
+
 glob THEME_READY_GLYPH: str = "●";
 
 glob THEME_SPINNER: list[str] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+def theme_role_map -> dict[str, str];
+def parse_theme_colour(value: any) -> int;
+def nearest_256(r: int, g: int, b: int) -> int;
+def apply_theme(name: str, colors: dict[str, any]) -> dict[str, any];
+def reset_theme_palette -> int;
+def current_theme -> dict[str, any];
+def theme_names -> list[str];
+def theme_setting -> dict[str, any];
 
 def spin_glyph(tick: int) -> str;
 

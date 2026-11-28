@@ -69,6 +69,11 @@ graph import {
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
     agent.plugin_bridge ++> tui.commands { poll_ui_request, respond_ui, cancel_ui }
+    tui.theme ++> agent.ext_ui_state {
+        apply_theme,
+        current_theme,
+        reset_theme_palette,
+    }
     agent.plugin_bridge ++> ui.keybinding_probe { create_bridge, dispose_bridge }
     agent.protocol ++> ui.demo_complex_shell {
         create_adapter,
@@ -951,6 +956,7 @@ graph import agent {
     }
     compaction ++> plugin_bridge_ctx { compute_context_usage }
     sessions_core ++> plugin_bridge_ctx { session_snapshot }
+    ext_ui_state ++> plugin_bridge_ctx { ext_ui_snapshot }
     plugin_bridge_ctx ++> plugin_bridge_extensions {
         bridge_ctx_static,
         bridge_ctx_live,

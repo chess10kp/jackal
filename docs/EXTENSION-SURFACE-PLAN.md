@@ -122,7 +122,8 @@ Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
 | `ctx.ui.select/confirm/input` | real | `ui_request`/`ui_response`/`ui_cancel`, approval-overlay queueing |
 | `ctx.ui` status/footer/title | real | `ui_events` → `agent/ext_ui_state.jac` → header chips, the rule row above the prompt, and the terminal title (`setWidget`/`setHeader` still recorded only) |
 | `ctx.ui.editor/custom` | rejected | shim throws |
-| `ctx.ui` theme + editor component + autocomplete | missing | — |
+| `ctx.ui` themes (`setTheme`/`getTheme`/`getAllThemes`) | real | Pi role names map onto `tui/theme.jac` role colours; hex/palette-index colours are converted to the nearest 256-colour index, OKLCH/OKHSL is rejected as unparsed |
+| `ctx.ui` editor component + autocomplete | missing (declared) | — |
 | Events | 26 of 41 wired from Jac, plus `ui_prompt_start/end` emitted in-process by the host (Pi 1.6.1) | `fire_hook` call sites listed in §3 |
 | `ctx` fields | 13 of 18: `ui`, `cwd`, `hasUI`, `mode`, `model`, `thinkingLevel`, `scopedModels`, `isIdle()`, `isProjectTrusted()`, `hasPendingMessages()`, `getContextUsage()`, `getSystemPrompt()`, `sessionManager` | `agent/plugin_bridge_ctx.jac` pushes a static block on `ext_load`, a live block on every `hook_fire`/`cmd_invoke`/`tool_invoke`, and a session entry snapshot whenever it changes |
 | `ctx.modelRegistry`, `signal`, `compact`, `abort`, `shutdown` | missing (declared) | `UNSUPPORTED_SURFACE.ctx` in the shim |
@@ -364,10 +365,17 @@ documented surface one-for-one.
 
 ---
 
-## 7. Non-goals (now)
+## 7. Non-goals (decided 2026-11-28)
 
-- Running Pi's TUI components in-process (C4 covers the component ABI; we are
-  not embedding `pi-tui`).
+- **The `pi-tui` component ABI.** `ui.custom`, `ui.editor`,
+  `setEditorComponent`/`getEditorComponent` and the component-returning forms of
+  `setFooter`/`setHeader`/`setWidget` are a documented non-goal: they would mean
+  shipping a component protocol (render lines, consume keys, `dispose`) over the
+  sidecar wire and reimplementing `pi-tui`'s layout and focus model. Those names
+  stay in `UNSUPPORTED_SURFACE` with a precise error, so an extension that needs
+  them fails at the call rather than rendering something wrong. Everything
+  data-shaped (`{role: colour}` themes, status/footer/title text, plain-line
+  widgets and renderers) is in scope and implemented.
 - Pi's remote-execution tool transport (`Remote Execution` in the docs) — we
   keep in-process/stdio tools.
 - Extension OAuth flows (`registerProvider({oauth})`): still fails loud; the

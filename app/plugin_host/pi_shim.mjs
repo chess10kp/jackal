@@ -97,9 +97,6 @@ export const UNSUPPORTED_SURFACE = {
     setHiddenThinkingLabel: "hidden thinking label is not wired (P-C1)",
     setToolsExpanded: "tool expansion state is not exposed (P-C1)",
     getToolsExpanded: "tool expansion state is not exposed (P-C1)",
-    setTheme: "extension themes need role-colour overrides (P-C3)",
-    getTheme: "extension themes need role-colour overrides (P-C3)",
-    getAllThemes: "extension themes need role-colour overrides (P-C3)",
     pasteToEditor: "editor text APIs need the editor seam (P-C3)",
     setEditorText: "editor text APIs need the editor seam (P-C3)",
     getEditorText: "editor text APIs need the editor seam (P-C3)",
@@ -392,6 +389,41 @@ function makeUi(state, extensionId, bridge) {
     },
     setTitle(text) {
       record("setTitle", [text]);
+    },
+    setTheme(nameOrTheme) {
+      // The Jac side applies this; the local ctx copy is updated so getTheme()
+      // reflects the request before the next ctx push.
+      const next =
+        nameOrTheme && typeof nameOrTheme === "object"
+          ? {
+              name: String(nameOrTheme.name ?? ""),
+              colors:
+                nameOrTheme.colors && typeof nameOrTheme.colors === "object"
+                  ? nameOrTheme.colors
+                  : undefined,
+            }
+          : typeof nameOrTheme === "string"
+            ? { name: nameOrTheme }
+            : { name: "" };
+      state.ctxStatic = {
+        ...state.ctxStatic,
+        theme: {
+          name: next.name || "jackal",
+          colors: next.colors ?? state.ctxStatic?.theme?.colors ?? {},
+        },
+      };
+      uiEvents.push({ method: "setTheme", args: [next] });
+    },
+    getTheme() {
+      const theme = state.ctxStatic?.theme;
+      return theme && typeof theme === "object"
+        ? { name: String(theme.name ?? "jackal"), colors: { ...(theme.colors ?? {}) } }
+        : { name: "jackal", colors: {} };
+    },
+    getAllThemes() {
+      const names = state.ctxStatic?.theme_names;
+      const list = Array.isArray(names) && names.length ? names : ["jackal"];
+      return list.map((name) => ({ name: String(name), colors: {} }));
     },
     setWorkingMessage(text) {
       record("setWorkingMessage", [text]);

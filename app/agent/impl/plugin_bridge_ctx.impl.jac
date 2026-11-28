@@ -31,6 +31,12 @@ impl _context_usage_block -> dict[str, any] {
     };
 }
 
+impl theme_state -> dict[str, any] {
+    snap: dict[str, any] = ext_ui_snapshot();
+    theme: any = snap.get("theme", {});
+    return theme if isinstance(theme, dict) else {};
+}
+
 impl bridge_ctx_static -> dict[str, any] {
     return {
         "cwd": plugins.cwd or os.getcwd(),
@@ -38,6 +44,7 @@ impl bridge_ctx_static -> dict[str, any] {
         "mode": current_mode(),
         "project_trusted": bool(plugins.project_trusted),
         "system_prompt": _system_prompt_text(),
+        "theme": theme_state(),
     };
 }
 

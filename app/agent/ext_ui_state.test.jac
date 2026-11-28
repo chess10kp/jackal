@@ -3,6 +3,7 @@ import os;
 import shutil;
 import tempfile;
 
+import from tui.theme { parse_theme_colour }
 import from .ext_ui_state {
     absorb_ui_events,
     ext_footer_text,
@@ -94,4 +95,30 @@ test "a node extension's ctx.ui state reaches the shared ui state" {
         reset_ext_ui();
         shutil.rmtree(base, ignore_errors=True);
     }
+}
+
+test "setTheme events restyle roles and snapshot the palette" {
+    reset_ext_ui();
+    body: dict[str, any] = {
+        "method": "setTheme",
+        "args": [{"name": "corp", "colors": {"accent": "#ff0000", "userMessageText": 33}}],
+    };
+    assert absorb_ui_events("themer", [body]) == 1;
+    snap: dict[str, any] = ext_ui_snapshot();
+    theme: dict[str, any] = snap["theme"];
+    assert theme["name"] == "corp", str(theme);
+    roles: dict[str, any] = theme["colors"];
+    assert roles["accent"] == parse_theme_colour("#ff0000"), str(roles);
+    assert roles["userMessageText"] == 33, str(roles);
+    assert snap["theme_note"] == "", str(snap["theme_note"]);
+
+    unknown: dict[str, any] = {"method": "setTheme", "args": ["midnight-blue"]};
+    absorb_ui_events("themer", [unknown]);
+    snap2: dict[str, any] = ext_ui_snapshot();
+    assert "not one of our palettes" in str(snap2["theme_note"]), str(snap2["theme_note"]);
+
+    reset_ext_ui();
+    reset_snap: dict[str, any] = ext_ui_snapshot();
+    assert reset_snap["theme"]["name"] == "jackal", str(reset_snap["theme"]);
+    assert reset_snap["theme_note"] == "", str(reset_snap["theme_note"]);
 }

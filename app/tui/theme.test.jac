@@ -131,3 +131,54 @@ test "the live screen uses colour for roles instead of gutters" {
         h.close();
     }
 }
+
+test "extension theme colours map onto our roles and reset cleanly" {
+    base_accent: int = THEME_ACCENT;
+    base_frame: int = THEME_FRAME;
+    try {
+        result: dict[str, any] = apply_theme(
+            "corp",
+            {
+                "accent": "#ff0000",
+                "border": "#00ff00",
+                "toolTitle": "#0000ff",
+                "notARole": "#123456",
+                "error": "not-a-colour",
+            },
+        );
+        assert result["ok"] is False, str(result);
+        assert result["name"] == "corp", str(result);
+        applied: list[any] = result["applied"];
+        assert "accent" in applied and "border" in applied, str(applied);
+        ignored: list[any] = result["ignored"];
+        assert "notARole" in ignored, str(ignored);
+        invalid: list[any] = result["invalid"];
+        assert "error" in invalid, str(invalid);
+        assert THEME_ACCENT == nearest_256(255, 0, 0), str(THEME_ACCENT);
+        assert THEME_FRAME == nearest_256(0, 255, 0), str(THEME_FRAME);
+        assert THEME_TOOL == nearest_256(0, 0, 255), str(THEME_TOOL);
+        assert THEME_ERROR == 203, str(THEME_ERROR);
+        palette: dict[str, any] = current_theme();
+        assert palette["name"] == "corp", str(palette);
+        roles: dict[str, any] = palette["colors"];
+        assert roles["accent"] == THEME_ACCENT, str(roles);
+    } finally {
+        reset_theme_palette();
+    }
+    assert THEME_ACCENT == base_accent, str(THEME_ACCENT);
+    assert THEME_FRAME == base_frame, str(THEME_FRAME);
+    assert current_theme()["name"] == "jackal", str(current_theme());
+}
+
+test "theme colour parsing accepts palette indices, hex and defaults" {
+    assert parse_theme_colour(196) == 196;
+    assert parse_theme_colour("196") == 196;
+    assert parse_theme_colour("") == -1;
+    assert parse_theme_colour("#FF0000") == nearest_256(255, 0, 0);
+    assert parse_theme_colour("#f00") == nearest_256(255, 0, 0);
+    assert parse_theme_colour("#808080") == nearest_256(128, 128, 128);
+    assert parse_theme_colour("oklch(0.5 0.1 200)") == -2;
+    assert parse_theme_colour(None) == -2;
+    assert parse_theme_colour(300) == -2;
+    assert theme_names() == ["jackal"], str(theme_names());
+}

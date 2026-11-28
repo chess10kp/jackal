@@ -1,3 +1,270 @@
+def _role_value(role: str) -> int;
+def _set_role_value(role: str, colour: int);
+
+impl theme_role_map -> dict[str, str] {
+    return {
+        "accent": "accent",
+        "border": "frame",
+        "borderAccent": "frame",
+        "borderMuted": "hint",
+        "success": "success",
+        "error": "error",
+        "warning": "warn",
+        "muted": "muted",
+        "dim": "hint",
+        "thinkingText": "hint",
+        "userMessageText": "user",
+        "toolTitle": "tool",
+        "toolOutput": "tool_out",
+        "selectedBg": "sel_bg",
+        "selectedText": "sel_fg",
+    };
+}
+
+impl _role_value(role: str) -> int {
+    if role == "accent" {
+        return THEME_ACCENT;
+    } elif role == "accent_soft" {
+        return THEME_ACCENT_SOFT;
+    } elif role == "user" {
+        return THEME_USER;
+    } elif role == "tool" {
+        return THEME_TOOL;
+    } elif role == "tool_out" {
+        return THEME_TOOL_OUT;
+    } elif role == "skill" {
+        return THEME_SKILL;
+    } elif role == "error" {
+        return THEME_ERROR;
+    } elif role == "success" {
+        return THEME_SUCCESS;
+    } elif role == "warn" {
+        return THEME_WARN;
+    } elif role == "muted" {
+        return THEME_MUTED;
+    } elif role == "hint" {
+        return THEME_HINT;
+    } elif role == "frame" {
+        return THEME_FRAME;
+    } elif role == "sel_bg" {
+        return THEME_SEL_BG;
+    } elif role == "sel_fg" {
+        return THEME_SEL_FG;
+    }
+    return -1;
+}
+
+impl _set_role_value(role: str, colour: int) {
+    if role == "accent" {
+        THEME_ACCENT = colour;
+    } elif role == "accent_soft" {
+        THEME_ACCENT_SOFT = colour;
+    } elif role == "user" {
+        THEME_USER = colour;
+    } elif role == "tool" {
+        THEME_TOOL = colour;
+    } elif role == "tool_out" {
+        THEME_TOOL_OUT = colour;
+    } elif role == "skill" {
+        THEME_SKILL = colour;
+    } elif role == "error" {
+        THEME_ERROR = colour;
+    } elif role == "success" {
+        THEME_SUCCESS = colour;
+    } elif role == "warn" {
+        THEME_WARN = colour;
+    } elif role == "muted" {
+        THEME_MUTED = colour;
+    } elif role == "hint" {
+        THEME_HINT = colour;
+    } elif role == "frame" {
+        THEME_FRAME = colour;
+    } elif role == "sel_bg" {
+        THEME_SEL_BG = colour;
+    } elif role == "sel_fg" {
+        THEME_SEL_FG = colour;
+    }
+}
+
+impl nearest_256(r: int, g: int, b: int) -> int {
+    chan: list[int] = [max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b))];
+    grey_avg: int = (chan[0] + chan[1] + chan[2]) // 3;
+    if abs(chan[0] - grey_avg) < 10 and abs(chan[1] - grey_avg) < 10
+        and abs(chan[2] - grey_avg) < 10
+    {
+        if grey_avg < 8 {
+            return 16;
+        }
+        if grey_avg > 248 {
+            return 231;
+        }
+        step: int = (grey_avg - 8) // 10;
+        return 232 + min(23, step);
+    }
+    levels: list[int] = [0, 95, 135, 175, 215, 255];
+    best: int = 0;
+    best_dist: int = 1 << 30;
+    for ri in range(6) {
+        for gi in range(6) {
+            for bi in range(6) {
+                dr: int = levels[ri] - chan[0];
+                dg: int = levels[gi] - chan[1];
+                db: int = levels[bi] - chan[2];
+                dist: int = dr * dr + dg * dg + db * db;
+                if dist < best_dist {
+                    best_dist = dist;
+                    best = 16 + 36 * ri + 6 * gi + bi;
+                }
+            }
+        }
+    }
+    return best;
+}
+
+def _hex_digits(text: str) -> int;
+
+impl _hex_digits(text: str) -> int {
+    try {
+        return int(text, 16);
+    } except Exception {
+        return -1;
+    }
+}
+
+impl parse_theme_colour(value: any) -> int {
+    if isinstance(value, bool) {
+        return -2;
+    }
+    if isinstance(value, int) {
+        idx: int = int(value);
+        if idx >= 0 and idx <= 255 {
+            return idx;
+        }
+        return -2;
+    }
+    if not isinstance(value, str) {
+        return -2;
+    }
+    text: str = value.strip();
+    if not text {
+        return -1;
+    }
+    if text.startswith("#") {
+        body: str = text[1:];
+        if len(body) == 3 {
+            r: int = _hex_digits(body[0] + body[0]);
+            g: int = _hex_digits(body[1] + body[1]);
+            b: int = _hex_digits(body[2] + body[2]);
+            if r < 0 or g < 0 or b < 0 {
+                return -2;
+            }
+            return nearest_256(r, g, b);
+        }
+        if len(body) == 6 {
+            r2: int = _hex_digits(body[0:2]);
+            g2: int = _hex_digits(body[2:4]);
+            b2: int = _hex_digits(body[4:6]);
+            if r2 < 0 or g2 < 0 or b2 < 0 {
+                return -2;
+            }
+            return nearest_256(r2, g2, b2);
+        }
+        return -2;
+    }
+    if text.isdigit() {
+        idx2: int = int(text);
+        if idx2 >= 0 and idx2 <= 255 {
+            return idx2;
+        }
+    }
+    return -2;
+}
+
+impl reset_theme_palette -> int {
+    restored: int = 0;
+    for role in THEME_BASELINE {
+        _set_role_value(str(role), int(THEME_BASELINE[role]));
+        restored += 1;
+    }
+    THEME_APPLIED.clear();
+    THEME_NAME = "jackal";
+    return restored;
+}
+
+impl apply_theme(name: str, colors: dict[str, any]) -> dict[str, any] {
+    applied: list[str] = [];
+    ignored: list[str] = [];
+    invalid: list[str] = [];
+    roles: dict[str, str] = theme_role_map();
+    if not THEME_BASELINE {
+        for our_role in [
+            "accent",
+            "accent_soft",
+            "user",
+            "tool",
+            "tool_out",
+            "skill",
+            "error",
+            "success",
+            "warn",
+            "muted",
+            "hint",
+            "frame",
+            "sel_bg",
+            "sel_fg",
+        ] {
+            THEME_BASELINE[str(our_role)] = _role_value(str(our_role));
+        }
+    }
+    for key in colors {
+        pi_role: str = str(key);
+        our_role: str = str(roles.get(pi_role, ""));
+        if not our_role {
+            ignored.append(pi_role);
+            continue;
+        }
+        colour: int = parse_theme_colour(colors[key]);
+        if colour == -2 {
+            invalid.append(pi_role);
+            continue;
+        }
+        _set_role_value(our_role, colour);
+        THEME_APPLIED[pi_role] = pi_role;
+        applied.append(pi_role);
+    }
+    if name.strip() {
+        THEME_NAME = name.strip();
+    } elif not applied and not ignored {
+        THEME_NAME = "jackal";
+    } else {
+        THEME_NAME = "extension";
+    }
+    return {
+        "ok": len(invalid) == 0,
+        "applied": applied,
+        "ignored": ignored,
+        "invalid": invalid,
+        "name": THEME_NAME,
+    };
+}
+
+impl current_theme -> dict[str, any] {
+    colors: dict[str, any] = {};
+    for pi_role in theme_role_map() {
+        our_role: str = str(theme_role_map()[pi_role]);
+        colors[str(pi_role)] = _role_value(our_role);
+    }
+    return {"name": THEME_NAME, "colors": colors};
+}
+
+impl theme_names -> list[str] {
+    return ["jackal"];
+}
+
+impl theme_setting -> dict[str, any] {
+    return {"name": THEME_NAME, "themes": theme_names()};
+}
+
 glob THEME_BRAND: str = "● jackal",
      THEME_PROMPT: str = "› ";
 
