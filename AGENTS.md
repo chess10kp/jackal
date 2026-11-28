@@ -222,6 +222,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/DEV-VM.md`](docs/DEV-VM.md) | **Current** VM toolchain, binaries, build/test status and box-specific gotchas |
 | [`docs/TESTING.md`](docs/TESTING.md) | Mock provider, E2E/TUI harness, quarantine, seal reading (jac-era runner) |
 | [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
+| [`docs/EXTENSION-UI-STATE.md`](docs/EXTENSION-UI-STATE.md) | `ctx.ui.setStatus`/`setFooter`/`setTitle` from a Pi extension: where each lands in the chrome and how the state travels from the sidecar |
 | [`docs/PI-EXTENSIONS.md`](docs/PI-EXTENSIONS.md) | Pi extension discovery (agent-dir and project roots, entry resolution, id/override rules) and how a `.ts` extension loads through the node sidecar |
 | [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credentials and pi reuse: `PI_CODING_AGENT_DIR` files, `/connect`, duplicate pruning, OpenRouter opt-in, startup model resolution |
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |

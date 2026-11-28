@@ -117,7 +117,7 @@ Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
 | Providers without `oauth` | real | `registerProvider` + `PROVIDER_ROUTES` overlay |
 | Message renderers | real (plain data) | `render_message`/`rendered` |
 | `ctx.ui.select/confirm/input` | real | `ui_request`/`ui_response`/`ui_cancel`, approval-overlay queueing |
-| `ctx.ui` status/footer/widget/header/title | recorded only | shim records into `ui_events`; **no frontend renders them** |
+| `ctx.ui` status/footer/title | real | `ui_events` → `agent/ext_ui_state.jac` → header chips, the rule row above the prompt, and the terminal title (`ctx.ui.setWidget`/`setHeader` still recorded only) |
 | `ctx.ui.editor/custom` | rejected | shim throws |
 | `ctx.ui` theme + editor component + autocomplete | missing | — |
 | Events | ~15 of ~40 wired | `fire_hook` call sites listed in §3 |
