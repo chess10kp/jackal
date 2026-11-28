@@ -111,7 +111,7 @@ app/tui/  LiveShell + host loop
 app/agent/  session host
     session_config (session state, MCP, config), session_turn (run_turn,
     compaction), llm_loop (ReAct loop), llm_transport (providers + mock)
-    tools/tool_spec/registry, approvals/modes
+    tools/tool_spec/registry
     auth + openai_accounts/login/identity/responses (ChatGPT account sign-in)
     sessions/tasks/checkpoints/skills/subagents/chains, plugin bridge + hooks
     │
@@ -138,7 +138,7 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
-| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry; approvals/modes; auth (`auth*`, `openai_*` account login); MCP client; sessions/tasks/checkpoints/skills/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks; bodies in `agent/impl/` |
+| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client; sessions/tasks/checkpoints/skills/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks; bodies in `agent/impl/` |
 | `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion), `paint_style.jac` (per-line styled spans used by the renderer) |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |

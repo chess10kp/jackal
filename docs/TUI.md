@@ -8,15 +8,15 @@ below is what a user sees; `app/tui/` is the driver, `app/ui/` the framework.
 
 ```text
 ● jackal • <model>                                                          ~/proj
-● normal • 3 skills                              / help • @ files • shift+tab mode
+3 skills                                          / help • @ files • ctrl+c interrupts
 ```
 
-- Row 1: the brand dot and the model. While a turn is streaming (or waiting for
-  approval) the dot becomes Pi's braille loader (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, one frame per
-  80 ms) and row 2 grows a loader chip — `⠹ working 12s • ● normal • 3 skills`,
-  or `⠹ waiting for approval • …` — in the accent colour with a muted label.
-- Left of the header row 2: the mode badge and skill count (`● normal`,
-  `○ plan`, `⊞ ask`, `◉ auto-accept`, `⊘ yolo`).
+- Row 1: the brand dot and the model. While a turn is streaming the dot becomes
+  Pi's braille loader (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, one frame per 80 ms) and row 2 grows a loader
+  chip — `⠹ working 12s • 3 skills` — accent glyph, muted label.
+- Left of the header row 2: the skill count. There is no mode badge: jackal has
+  a single mode, full access, so tools run without prompting. Interrupt with
+  `ctrl+c` (or `esc` to cancel the active turn)..
 - Right: the cwd shortened to its last two segments (`/home/u/p` → `u/p`,
   `$HOME` → `~`), then the key hints.
 - While the transcript is scrolled away from the tail, the hints are replaced by
@@ -46,16 +46,15 @@ constant away from changing. The renderer splits a line into styled spans via
 `app/ui/paint_style.jac`, keyed by the transcript line's role; line numbers are
 mapped back through wrapping, so colour survives long wrapped output.
 
-Chrome uses the same palette: the brand and the prompt gate are accent blue, the
-mode badge is tinted by mode (green normal, blue plan, amber auto-accept, red
-yolo, magenta ask), hints are faint grey, window borders are `240`, titles are
-accent bold, and a selected row is white on `238`.
+Chrome uses the same palette: the brand, the prompt gate and the loader frame are
+accent blue, the status row and hints are faint grey, window borders are `240`,
+titles are accent bold, and a selected row is white on `238`.
 
 ### Glyphs and the working spinner
 
 Chrome only uses icons that Pi's own TUI uses, so the two harnesses read the
 same: the braille loader frames `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`, `●` for an idle/current dot, `○`/`◉`
-for mode rounds, `⊘`/`⊞` for the yolo/ask badges, `→` as the selection cursor,
+for off/on states in pickers, `→` as the selection cursor,
 `✓` for a toggled multi-select row, `↳` for tool output and hints, `↑`/`↓` for
 scroll state, `•` as the chunk separator, `…` for truncation, and `─│┌┐└┘` for
 frames.
