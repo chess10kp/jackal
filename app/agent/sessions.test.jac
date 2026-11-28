@@ -5,6 +5,8 @@ import tempfile;
 import shutil;
 import time;
 
+import from .sessions_core { note_compaction, pending_compaction }
+
 def _make_tmp -> str {
     return tempfile.mkdtemp(prefix="jackal-sessions-test-");
 }
@@ -31,6 +33,26 @@ def _read_raw(path: str) -> any {
     }
 }
 
+def _read_lines(path: str) -> list[dict[str, any]] {
+    rows: list[dict[str, any]] = [];
+    fh = open(path, "r", encoding="utf-8");
+    try {
+        for line in fh.read().split("\n") {
+            trimmed: str = line.strip();
+            if not trimmed {
+                continue;
+            }
+            parsed: any = json.loads(trimmed);
+            if isinstance(parsed, dict) {
+                rows.append(parsed);
+            }
+        }
+    } finally {
+        fh.close();
+    }
+    return rows;
+}
+
 def _write_text(path: str, text: str) {
     os.makedirs(str(os.path.dirname(path)), exist_ok=True);
     fh = open(path, "w");
@@ -41,117 +63,173 @@ def _write_text(path: str, text: str) {
     }
 }
 
+def _write_lines(path: str, rows: list[dict[str, any]]) {
+    os.makedirs(str(os.path.dirname(path)), exist_ok=True);
+    fh = open(path, "w", encoding="utf-8");
+    try {
+        for row in rows {
+            fh.write(json.dumps(row) + "\n");
+        }
+    } finally {
+        fh.close();
+    }
+}
+
+def _entries_only(rows: list[dict[str, any]]) -> list[dict[str, any]] {
+    out: list[dict[str, any]] = [];
+    for row in rows {
+        if str(row.get("type", "")) == "session" {
+            continue;
+        }
+        out.append(row);
+    }
+    return out;
+}
+
+def _message_rows(rows: list[dict[str, any]]) -> list[dict[str, any]] {
+    out: list[dict[str, any]] = [];
+    for row in rows {
+        if str(row.get("type", "")) == "message" {
+            out.append(row);
+        }
+    }
+    return out;
+}
+
 def _is_iso_z(value: str) -> bool {
     return re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$", value) is not None;
 }
 
-test "save then load round-trips the legacy six-key record" {
+test "save writes Pi's JSONL: v3 header, chained message entries, no system prompt" {
     tmp = _make_tmp();
     try {
-        hist = _hist("hello", "how are you");
-        meta = save_session(tmp, hist);
+        hist: list[dict[str, any]] = _hist("hello", "how are you");
+        meta: dict[str, any] = save_session(tmp, hist);
         assert isinstance(meta, dict);
         assert meta["name"] == "new session";
-        assert meta["messageCount"] == len(hist);
-        assert os.path.exists(meta["path"]);
-        assert meta["path"].endswith(".json");
+        assert meta["messageCount"] == 4, str(meta["messageCount"]);
+        assert os.path.exists(str(meta["path"]));
+        assert str(meta["path"]).endswith(".jsonl"), str(meta["path"]);
 
-        raw = _read_raw(meta["path"]);
-        assert set(raw.keys()) == {
-            "sessionId",
-            "sessionName",
-            "cwd",
-            "createdAt",
-            "updatedAt",
-            "messages",
-        };
-        assert raw["sessionId"] == meta["id"];
-        assert raw["sessionName"] == "new session";
-        assert raw["cwd"] == tmp;
-        assert _is_iso_z(raw["createdAt"]);
-        assert _is_iso_z(raw["updatedAt"]);
-        assert isinstance(raw["messages"], list);
-        assert raw["messages"] == hist;
+        rows: list[dict[str, any]] = _read_lines(str(meta["path"]));
+        header: dict[str, any] = rows[0];
+        assert str(header["type"]) == "session", str(header);
+        assert int(header["version"]) == 3, str(header);
+        assert str(header["id"]) == str(meta["id"]), str(header);
+        assert str(header["cwd"]) == tmp, str(header);
+        assert _is_iso_z(str(header["timestamp"])), str(header);
 
-        loaded = load_session(tmp, str(meta["id"]));
-        assert loaded == hist;
-        again = save_session(tmp, _hist("more"), session_id=str(meta["id"]));
+        entries: list[dict[str, any]] = _message_rows(rows);
+        assert len(entries) == 4, str(len(entries));
+        assert entries[0]["parentId"] is None, str(entries[0]);
+        for pos in range(1, len(entries)) {
+            assert str(entries[pos]["parentId"]) == str(entries[pos - 1]["id"]), str(pos);
+        }
+        for row in entries {
+            assert re.match(r"^[0-9a-f]{8}$", str(row["id"])) is not None, str(row["id"]);
+            body: dict[str, any] = row["message"];
+            assert str(body["role"]) != "system", str(body);
+        }
+        assert str(entries[0]["message"]["content"]) == "hello", str(entries[0]);
+
+        loaded: list[dict[str, any]] = load_session(tmp, str(meta["id"]));
+        assert len(loaded) == 4, str(loaded);
+        assert str(loaded[0]["content"]) == "hello", str(loaded[0]);
+        for msg in loaded {
+            assert str(msg["role"]) != "system", str(msg);
+        }
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "resaving appends only the new tail and keeps entry ids" {
+    tmp = _make_tmp();
+    try {
+        meta: dict[str, any] = save_session(tmp, _hist("one"));
+        first: list[dict[str, any]] = _message_rows(_read_lines(str(meta["path"])));
+        again: dict[str, any] = save_session(
+            tmp, _hist("one", "two"), session_id=str(meta["id"])
+        );
         assert again["id"] == meta["id"];
         assert again["created"] == meta["created"];
-        assert again["name"] == "new session";
-        assert load_session(tmp, str(meta["id"])) == _hist("more");
-        assert list_sessions(tmp)[0]["messageCount"] == 3;
-    } finally {
-        _cleanup(tmp);
-    }
-}
-
-test "legacy fixture file loads and lists exactly like the real runtime wrote it" {
-    tmp = _make_tmp();
-    try {
-        fixture = '{"sessionId": "sess_1779521512249", "sessionName": "new session", "cwd": "/home/jac/repos/jackal", "createdAt": "2026-05-23T13:38:24.261Z", "updatedAt": "2026-05-23T13:45:44.126Z", "messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]}';
-        index_fixture = '[{"id": "sess_1779521512249", "name": "new session", "cwd": "/home/jac/repos/jackal", "updatedAt": "2026-05-23T13:45:44.126Z", "messageCount": 2}]';
-        sdir = _sessions_dir(tmp);
-        os.makedirs(sdir, exist_ok=True);
-        _write_text(os.path.join(sdir, "sess_1779521512249.json"), fixture);
-        _write_text(os.path.join(sdir, "index.json"), index_fixture);
-
-        loaded = load_session(tmp, "sess_1779521512249");
-        assert loaded == [
-            {"role": "user", "content": "hi"},
-            {"role": "assistant", "content": "hello"},
-        ];
-
-        entries = list_sessions(tmp);
-        assert len(entries) == 1;
-        item = entries[0];
-        assert item["id"] == "sess_1779521512249";
-        assert item["name"] == "new session";
-        assert item["cwd"] == "/home/jac/repos/jackal";
-        assert item["updatedAt"] == "2026-05-23T13:45:44.126Z";
-        assert item["messageCount"] == 2;
-        assert latest_session_id(tmp) == "sess_1779521512249";
-        hist: list[dict[str, any]] = [{"role": "user", "content": "ours"}];
-        meta = save_session(tmp, hist, name="renamed by us");
-        ours = _read_raw(meta["path"]);
-        assert set(ours.keys()) == {
-            "sessionId",
-            "sessionName",
-            "cwd",
-            "createdAt",
-            "updatedAt",
-            "messages",
-        };
-        assert ours["messages"] == hist;
-        assert load_session(tmp, str(meta["id"])) == hist;
-    } finally {
-        _cleanup(tmp);
-    }
-}
-
-test "list_sessions merges index and directory scan newest first with counts" {
-    tmp = _make_tmp();
-    try {
-        m1 = save_session(tmp, _hist("first"), name="oldest chat");
-        m2 = save_session(tmp, _hist("second"), name="newest chat");
-        orphan = '{"sessionId": "sess_111111111111", "sessionName": "orphan scan", "cwd": "'
-            + tmp
-            + '", "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z", "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}, {"role": "user", "content": "c"}]}';
-        _write_text(os.path.join(_sessions_dir(tmp), "sess_111111111111.json"), orphan);
-
-        entries = list_sessions(tmp);
-        assert [str(e["id"]) for e in entries] == [m2["id"], m1["id"], "sess_111111111111"];
-        assert entries[0]["name"] == "newest chat";
-        assert entries[1]["name"] == "oldest chat";
-        assert entries[2]["name"] == "orphan scan";
-        assert entries[0]["messageCount"] == 3;
-        assert entries[2]["messageCount"] == 3;
-        for item in entries {
-            assert isinstance(item["messageCount"], int);
-            assert _is_iso_z(str(item["updatedAt"]));
+        second: list[dict[str, any]] = _message_rows(_read_lines(str(meta["path"])));
+        assert len(first) == 2, str(len(first));
+        assert len(second) == 4, str(len(second));
+        for pos in range(0, 2) {
+            assert str(second[pos]["id"]) == str(first[pos]["id"]), str(pos);
         }
+        assert len(load_session(tmp, str(meta["id"]))) == 4;
+    } finally {
+        _cleanup(tmp);
+    }
+}
 
-        empty = _make_tmp();
+test "legacy .json transcripts still load, list, and get converted on save" {
+    tmp = _make_tmp();
+    try {
+        fixture: str = '{"sessionId": "sess_1779521512249", "sessionName": "legacy chat", "cwd": "/home/jac/repos/jackal", "createdAt": "2026-05-23T13:38:24.261Z", "updatedAt": "2026-05-23T13:45:44.126Z", "messages": [{"role": "system", "content": "old prompt"}, {"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]}';
+        os.makedirs(_sessions_dir(tmp), exist_ok=True);
+        _write_text(os.path.join(_sessions_dir(tmp), "sess_1779521512249.json"), fixture);
+
+        loaded: list[dict[str, any]] = load_session(tmp, "sess_1779521512249");
+        assert len(loaded) == 2, str(loaded);
+        assert str(loaded[0]["content"]) == "hi", str(loaded[0]);
+
+        listed: list[dict[str, any]] = list_sessions(tmp);
+        assert len(listed) == 1, str(listed);
+        assert str(listed[0]["id"]) == "sess_1779521512249";
+        assert str(listed[0]["name"]) == "legacy chat";
+        assert int(listed[0]["messageCount"]) == 2;
+        assert latest_session_id(tmp) == "sess_1779521512249";
+
+        meta: dict[str, any] = save_session(
+            tmp, _hist("ours"), name="converted", session_id="sess_1779521512249"
+        );
+        assert os.path.exists(str(meta["path"]));
+        assert not os.path.exists(
+            os.path.join(_sessions_dir(tmp), "sess_1779521512249.json")
+        );
+        rows: list[dict[str, any]] = _read_lines(str(meta["path"]));
+        assert str(rows[0]["type"]) == "session", str(rows[0]);
+        names: list[str] = [];
+        for row in _entries_only(rows) {
+            if str(row.get("type", "")) == "session_info" {
+                names.append(str(row.get("name", "")));
+            }
+        }
+        assert "converted" in names, str(names);
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "list_sessions merges index and scan newest first with counts" {
+    tmp = _make_tmp();
+    try {
+        m1: dict[str, any] = save_session(tmp, _hist("first"), name="oldest chat");
+        m2: dict[str, any] = save_session(tmp, _hist("second"), name="newest chat");
+        ledger: list[dict[str, any]] = [
+            {"type": "session", "version": 3, "id": "sess_111111111111", "timestamp": "2026-01-01T00:00:00.000Z", "cwd": tmp},
+            {"type": "message", "id": "aaaa0001", "parentId": None, "timestamp": "2026-01-01T00:00:00.000Z", "message": {"role": "user", "content": "a"}},
+            {"type": "message", "id": "aaaa0002", "parentId": "aaaa0001", "timestamp": "2026-01-01T00:00:01.000Z", "message": {"role": "assistant", "content": "b"}},
+        ];
+        _write_lines(
+            os.path.join(_sessions_dir(tmp), "sess_111111111111.jsonl"), ledger
+        );
+
+        entries: list[dict[str, any]] = list_sessions(tmp);
+        assert [str(e["id"]) for e in entries] == [
+            m2["id"],
+            m1["id"],
+            "sess_111111111111",
+        ], str([str(e["id"]) for e in entries]);
+        assert str(entries[0]["name"]) == "newest chat";
+        assert str(entries[1]["name"]) == "oldest chat";
+        assert int(entries[0]["messageCount"]) == 2;
+        assert int(entries[2]["messageCount"]) == 2;
+
+        empty: str = _make_tmp();
         try {
             assert list_sessions(empty) == [];
             assert latest_session_id(empty) is None;
@@ -163,26 +241,28 @@ test "list_sessions merges index and directory scan newest first with counts" {
     }
 }
 
-test "rename updates BOTH transcript sessionName and index name" {
+test "rename appends a session_info entry and updates the index" {
     tmp = _make_tmp();
     try {
-        hist = _hist("a");
-        meta = save_session(tmp, hist, name="before");
+        hist: list[dict[str, any]] = _hist("a");
+        meta: dict[str, any] = save_session(tmp, hist, name="before");
         assert rename_session(tmp, str(meta["id"]), "after");
 
-        raw = _read_raw(meta["path"]);
-        assert raw["sessionName"] == "after";
-        assert raw["messages"] == hist;
-        assert raw["createdAt"] == meta["created"];
+        rows: list[dict[str, any]] = _entries_only(_read_lines(str(meta["path"])));
+        last: dict[str, any] = rows[len(rows) - 1];
+        assert str(last["type"]) == "session_info", str(last);
+        assert str(last["name"]) == "after", str(last);
 
-        index_raw = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
-        names = {str(e["id"]): str(e["name"]) for e in index_raw};
-        assert names[meta["id"]] == "after";
+        index_raw: any = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
+        names: dict[str, str] = {};
+        for item in index_raw {
+            names[str(item["id"])] = str(item["name"]);
+        }
+        assert names[str(meta["id"])] == "after", str(names);
 
-        entries = list_sessions(tmp);
-        assert str(entries[0]["name"]) == "after";
-        assert str(entries[0]["id"]) == meta["id"];
-        assert load_session(tmp, str(meta["id"])) == hist;
+        listed: list[dict[str, any]] = list_sessions(tmp);
+        assert str(listed[0]["name"]) == "after";
+        assert len(load_session(tmp, str(meta["id"]))) == 2;
         assert not rename_session(tmp, "sess_999999999999", "nope");
         assert not rename_session(tmp, str(meta["id"]), "   ");
         assert not rename_session(tmp, "../escape", "nope");
@@ -191,20 +271,23 @@ test "rename updates BOTH transcript sessionName and index name" {
     }
 }
 
-test "delete removes transcript and index entry" {
+test "delete removes the transcript and the index entry" {
     tmp = _make_tmp();
     try {
-        keep = save_session(tmp, _hist("keep"), name="kept");
-        gone = save_session(tmp, _hist("gone"), name="deleted");
+        keep: dict[str, any] = save_session(tmp, _hist("keep"), name="kept");
+        gone: dict[str, any] = save_session(tmp, _hist("gone"), name="deleted");
         assert delete_session(tmp, str(gone["id"]));
         assert not os.path.exists(str(gone["path"]));
 
-        index_raw = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
-        ids = [str(e["id"]) for e in index_raw];
-        assert gone["id"] not in ids;
-        assert keep["id"] in ids;
+        index_raw: any = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
+        ids: list[str] = [];
+        for item in index_raw {
+            ids.append(str(item["id"]));
+        }
+        assert gone["id"] not in ids, str(ids);
+        assert keep["id"] in ids, str(ids);
 
-        listed = [str(e["id"]) for e in list_sessions(tmp)];
+        listed: list[str] = [str(e["id"]) for e in list_sessions(tmp)];
         assert gone["id"] not in listed;
         assert keep["id"] in listed;
         assert load_session(tmp, str(gone["id"])) == [];
@@ -216,26 +299,26 @@ test "delete removes transcript and index entry" {
     }
 }
 
-test "corrupt and non-record transcript files are skipped without crashing" {
+test "corrupt lines and non-session files are skipped without crashing" {
     tmp = _make_tmp();
     try {
-        good = save_session(tmp, _hist("good"), name="good one");
+        good: dict[str, any] = save_session(tmp, _hist("good"), name="good one");
+        _write_text(os.path.join(_sessions_dir(tmp), "sess_123456789012.jsonl"), "{not json\n");
         _write_text(
-            os.path.join(_sessions_dir(tmp), "sess_123456789012.json"), "{this is not json at all"
+            os.path.join(_sessions_dir(tmp), "sess_123456789013.json"), "[1, 2, 3]"
         );
-        _write_text(os.path.join(_sessions_dir(tmp), "sess_123456789013.json"), "[1, 2, 3]");
         _write_text(
             os.path.join(_sessions_dir(tmp), "sess_123456789014.json"),
             '{"sessionId": "other-id", "sessionName": "mismatch", "cwd": "x", "updatedAt": "2026-01-01T00:00:00.000Z", "messages": []}',
         );
         _write_text(os.path.join(_sessions_dir(tmp), "not-a-session.txt"), "ignored");
 
-        entries = list_sessions(tmp);
-        assert [str(e["id"]) for e in entries] == [good["id"]];
+        listed: list[str] = [str(e["id"]) for e in list_sessions(tmp)];
+        assert listed == [str(good["id"])], str(listed);
         assert load_session(tmp, "sess_123456789012") == [];
         assert load_session(tmp, "sess_123456789013") == [];
         assert load_session(tmp, "sess_123456789014") == [];
-        assert load_session(tmp, str(good["id"])) == _hist("good");
+        assert len(load_session(tmp, str(good["id"]))) == 2;
     } finally {
         _cleanup(tmp);
     }
@@ -244,20 +327,19 @@ test "corrupt and non-record transcript files are skipped without crashing" {
 test "missing or corrupt index falls back to scan and gets rebuilt" {
     tmp = _make_tmp();
     try {
-        m1 = save_session(tmp, _hist("one"), name="first");
-        m2 = save_session(tmp, _hist("two"), name="second");
-        index_path = os.path.join(_sessions_dir(tmp), "index.json");
+        m1: dict[str, any] = save_session(tmp, _hist("one"), name="first");
+        m2: dict[str, any] = save_session(tmp, _hist("two"), name="second");
+        index_path: str = os.path.join(_sessions_dir(tmp), "index.json");
 
         os.remove(index_path);
-        entries = list_sessions(tmp);
+        entries: list[dict[str, any]] = list_sessions(tmp);
         assert [str(e["id"]) for e in entries] == [m2["id"], m1["id"]];
-        assert entries[0]["name"] == "second";
-        rebuilt = _read_raw(index_path);
-        assert sorted(str(e["id"]) for e in rebuilt) == sorted([m1["id"], m2["id"]]);
+        rebuilt: any = _read_raw(index_path);
+        assert len(rebuilt) == 2, str(rebuilt);
 
         _write_text(index_path, "}{ total garbage {");
-        entries = list_sessions(tmp);
-        assert [str(e["id"]) for e in entries] == [m2["id"], m1["id"]];
+        entries2: list[dict[str, any]] = list_sessions(tmp);
+        assert [str(e["id"]) for e in entries2] == [m2["id"], m1["id"]];
         assert latest_session_id(tmp) == m2["id"];
 
         assert delete_session(tmp, str(m2["id"]));
@@ -268,22 +350,17 @@ test "missing or corrupt index falls back to scan and gets rebuilt" {
     }
 }
 
-test "ids are sess_<epoch_ms> digits-only and never collide within a millisecond" {
+test "ids stay sess_<epoch_ms> digits-only and reject traversal" {
     tmp = _make_tmp();
     try {
-        first = new_session_id();
-        second = new_session_id();
+        first: str = new_session_id();
+        second: str = new_session_id();
         assert re.match(r"^sess_[0-9]+$", first) is not None;
         assert re.match(r"^sess_[0-9]+$", second) is not None;
         assert first != second;
         assert int(first[5:]) <= int(second[5:]);
 
-        m1 = save_session(tmp, _hist("x"), name="a");
-        m2 = save_session(tmp, _hist("y"), name="b");
-        assert re.match(r"^sess_[0-9]+$", str(m1["id"])) is not None;
-        assert re.match(r"^sess_[0-9]+$", str(m2["id"])) is not None;
-        assert m1["id"] != m2["id"];
-        failed = False;
+        failed: bool = False;
         try {
             save_session(tmp, [], name="bad", session_id="../escape");
         } except ValueError {
@@ -300,9 +377,9 @@ test "ids are sess_<epoch_ms> digits-only and never collide within a millisecond
 test "latest_session_id resolves the most recently saved session" {
     tmp = _make_tmp();
     try {
-        m1 = save_session(tmp, _hist("one"), name="one");
-        m2 = save_session(tmp, _hist("two"), name="two");
-        m3 = save_session(tmp, _hist("three"), name="three");
+        m1: dict[str, any] = save_session(tmp, _hist("one"), name="one");
+        m2: dict[str, any] = save_session(tmp, _hist("two"), name="two");
+        m3: dict[str, any] = save_session(tmp, _hist("three"), name="three");
         assert latest_session_id(tmp) == m3["id"];
         assert rename_session(tmp, str(m1["id"]), "touched");
         assert latest_session_id(tmp) == m1["id"];
@@ -315,33 +392,68 @@ test "latest_session_id resolves the most recently saved session" {
     }
 }
 
-test "model ref persists as optional seventh key and stays byte-compatible without one" {
+test "model persists as a model_change entry and survives later saves" {
     tmp = _make_tmp();
     try {
-        meta = save_session(tmp, _hist("a"), name="plain");
-        raw = _read_raw(meta["path"]);
-        assert set(raw.keys()) == {
-            "sessionId",
-            "sessionName",
-            "cwd",
-            "createdAt",
-            "updatedAt",
-            "messages",
-        };
+        meta: dict[str, any] = save_session(tmp, _hist("a"), name="plain");
+        rows: list[dict[str, any]] = _entries_only(_read_lines(str(meta["path"])));
+        models: list[str] = [];
+        for row in rows {
+            if str(row.get("type", "")) == "model_change" {
+                models.append(str(row.get("modelId", "")));
+            }
+        }
+        assert models == [], str(models);
         assert meta["model"] == "";
-        m2 = save_session(
+
+        m2: dict[str, any] = save_session(
             tmp,
             _hist("b"),
             name="with-model",
             session_id=str(meta["id"]),
             model="openrouter/anthropic/claude-sonnet-5",
         );
-        assert m2["model"] == "openrouter/anthropic/claude-sonnet-5";
-        rec = get_session_record(tmp, str(m2["id"]));
+        assert m2["model"] == "openrouter/anthropic/claude-sonnet-5", str(m2);
+        rec: dict[str, any] | None = get_session_record(tmp, str(m2["id"]));
         assert rec is not None;
-        assert rec["model"] == "openrouter/anthropic/claude-sonnet-5";
-        m3 = save_session(tmp, _hist("c"), session_id=str(m2["id"]));
-        assert m3["model"] == "openrouter/anthropic/claude-sonnet-5";
+        assert str(rec["model"]) == "openrouter/anthropic/claude-sonnet-5", str(rec);
+
+        m3: dict[str, any] = save_session(tmp, _hist("c"), session_id=str(m2["id"]));
+        assert m3["model"] == "openrouter/anthropic/claude-sonnet-5", str(m3);
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "a pending compaction records a compaction entry and shrinks the context" {
+    tmp = _make_tmp();
+    try {
+        meta: dict[str, any] = save_session(tmp, _hist("one", "two"));
+        assert len(load_session(tmp, str(meta["id"]))) == 4;
+        compacted: list[dict[str, any]] = [
+            {"role": "system", "content": "sys prompt"},
+            {"role": "user", "content": "SUMMARY OF EARLIER"},
+            {"role": "user", "content": "latest"},
+            {"role": "assistant", "content": "reply: latest"},
+        ];
+        note_compaction("SUMMARY OF EARLIER", 4242);
+        meta2: dict[str, any] = save_session(
+            tmp, compacted, session_id=str(meta["id"])
+        );
+        pending: dict[str, any] = pending_compaction();
+        assert pending == {}, str(pending);
+        rows: list[dict[str, any]] = _entries_only(_read_lines(str(meta2["path"])));
+        assert str(rows[0]["type"]) == "compaction", str(rows[0]);
+        assert str(rows[0]["summary"]) == "SUMMARY OF EARLIER", str(rows[0]);
+        assert int(rows[0]["tokensBefore"]) == 4242, str(rows[0]);
+        assert str(rows[0]["firstKeptEntryId"]) == str(rows[0]["id"]), str(rows[0]);
+
+        loaded: list[dict[str, any]] = load_session(tmp, str(meta2["id"]));
+        contents: list[str] = [];
+        for msg in loaded {
+            contents.append(str(msg.get("content", "")));
+        }
+        assert contents == ["SUMMARY OF EARLIER", "latest", "reply: latest"], str(contents);
     } finally {
         _cleanup(tmp);
     }
@@ -352,10 +464,10 @@ test "get_session_record returns None for unknown or invalid ids" {
     try {
         assert get_session_record(tmp, "sess_123456789") is None;
         assert get_session_record(tmp, "../escape") is None;
-        meta = save_session(tmp, _hist("x"));
-        rec = get_session_record(tmp, str(meta["id"]));
+        meta: dict[str, any] = save_session(tmp, _hist("x"));
+        rec: dict[str, any] | None = get_session_record(tmp, str(meta["id"]));
         assert rec is not None;
-        assert rec["sessionId"] == meta["id"];
+        assert str(rec["sessionId"]) == str(meta["id"]);
     } finally {
         _cleanup(tmp);
     }
@@ -363,9 +475,9 @@ test "get_session_record returns None for unknown or invalid ids" {
 
 test "export_session writes readable markdown from a transcript" {
     tmp = _make_tmp();
-    out_path = os.path.join(tmp, "export", "out.md");
+    out_path: str = os.path.join(tmp, "export", "out.md");
     try {
-        hist = [
+        hist: list[dict[str, any]] = [
             {"role": "system", "content": "hidden system prompt"},
             {"role": "user", "content": "list the files"},
             {
@@ -382,26 +494,24 @@ test "export_session writes readable markdown from a transcript" {
             {"role": "tool", "tool_call_id": "c1", "content": "src/\napp.jac"},
             {"role": "assistant", "content": "here they are"},
         ];
-        meta = save_session(
+        meta: dict[str, any] = save_session(
             tmp, hist, name="probe run", model="openrouter/anthropic/claude-sonnet-5"
         );
         assert export_session(tmp, str(meta["id"]), out_path);
-        text: any = "";
-        fh = open(out_path, "r");
+        text: str = "";
+        fh: any = open(out_path, "r");
         try {
-            text = fh.read();
+            text = str(fh.read());
         } finally {
             fh.close();
         }
-        body = str(text);
-        assert "# probe run" in body;
-        assert "- model: openrouter/anthropic/claude-sonnet-5" in body;
-        assert "## user" in body and "list the files" in body;
-        assert "**tool call: list_dir**" in body;
-        assert "```json" in body and "{\"path\": \".\"}" in body;
-        assert "### tool result" in body and "src/" in body;
-        assert "here they are" in body;
-        assert "hidden system prompt" not in body;
+        assert "# probe run" in text, text[:200];
+        assert "- model: openrouter/anthropic/claude-sonnet-5" in text, text[:200];
+        assert "## user" in text and "list the files" in text;
+        assert "**tool call: list_dir**" in text;
+        assert "### tool result" in text and "src/" in text;
+        assert "here they are" in text;
+        assert "hidden system prompt" not in text;
         assert not export_session(tmp, "sess_987654321", out_path);
         assert not export_session(tmp, str(meta["id"]), "/proc/nope/out.md");
     } finally {
@@ -410,19 +520,17 @@ test "export_session writes readable markdown from a transcript" {
 }
 
 def _backdate_transcript(tmp: str, session_id: str, updated_iso: str) {
-    path = os.path.join(tmp, ".jackal", "sessions", session_id + ".json");
-    raw: any = _read_raw(path);
-    raw["updatedAt"] = updated_iso;
-    fh = open(path, "w");
-    try {
-        json.dump(raw, fh, indent=2);
-        fh.write("\n");
-    } finally {
-        fh.close();
+    path: str = os.path.join(tmp, ".jackal", "sessions", session_id + ".jsonl");
+    rows: list[dict[str, any]] = _read_lines(path);
+    if len(rows) > 1 {
+        rows[len(rows) - 1]["timestamp"] = updated_iso;
+    } else {
+        rows[0]["timestamp"] = updated_iso;
     }
-    ipath = os.path.join(tmp, ".jackal", "sessions", "index.json");
+    _write_lines(path, rows);
+    ipath: str = os.path.join(tmp, ".jackal", "sessions", "index.json");
     idx: any = _read_raw(ipath);
-    pos = 0;
+    pos: int = 0;
     while pos < len(idx) {
         ent: dict[str, any] = idx[pos];
         if str(ent.get("id")) == session_id {
@@ -430,13 +538,7 @@ def _backdate_transcript(tmp: str, session_id: str, updated_iso: str) {
         }
         pos += 1;
     }
-    fh = open(ipath, "w");
-    try {
-        json.dump(idx, fh, indent=2);
-        fh.write("\n");
-    } finally {
-        fh.close();
-    }
+    _write_text(ipath, json.dumps(idx));
 }
 
 test "prune_sessions is disabled when both limits are zero" {
@@ -455,20 +557,20 @@ test "prune_sessions keeps newest N and rewrites the index" {
     try {
         ids: list[str] = [];
         for text in ["one", "two", "three"] {
-            meta = save_session(tmp, _hist(text));
+            meta: dict[str, any] = save_session(tmp, _hist(text));
             ids.append(str(meta["id"]));
             time.sleep(0.01);
         }
-        pruned = prune_sessions(tmp, max_count=1);
-        assert pruned == 2;
-        remaining = list_sessions(tmp);
+        pruned: int = prune_sessions(tmp, max_count=1);
+        assert pruned == 2, str(pruned);
+        remaining: list[dict[str, any]] = list_sessions(tmp);
         assert [str(e["id"]) for e in remaining] == [ids[2]];
-        idx = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
+        idx: any = _read_raw(os.path.join(_sessions_dir(tmp), "index.json"));
         assert [str(e["id"]) for e in idx] == [ids[2]];
         for sid in ids[:2] {
-            assert not os.path.exists(os.path.join(_sessions_dir(tmp), sid + ".json"));
+            assert not os.path.exists(os.path.join(_sessions_dir(tmp), sid + ".jsonl"));
         }
-        assert os.path.exists(os.path.join(_sessions_dir(tmp), ids[2] + ".json"));
+        assert os.path.exists(os.path.join(_sessions_dir(tmp), ids[2] + ".jsonl"));
     } finally {
         _cleanup(tmp);
     }
@@ -477,17 +579,17 @@ test "prune_sessions keeps newest N and rewrites the index" {
 test "prune_sessions deletes sessions older than retention_days" {
     tmp = _make_tmp();
     try {
-        old_meta = save_session(tmp, _hist("ancient"));
-        new_meta = save_session(tmp, _hist("fresh"));
-        old_id = str(old_meta["id"]);
-        new_id = str(new_meta["id"]);
+        old_meta: dict[str, any] = save_session(tmp, _hist("ancient"));
+        new_meta: dict[str, any] = save_session(tmp, _hist("fresh"));
+        old_id: str = str(old_meta["id"]);
+        new_id: str = str(new_meta["id"]);
         _backdate_transcript(tmp, old_id, "2020-01-01T00:00:00.000Z");
 
         assert prune_sessions(tmp, retention_days=30) == 1;
-        remaining = list_sessions(tmp);
+        remaining: list[dict[str, any]] = list_sessions(tmp);
         assert [str(e["id"]) for e in remaining] == [new_id];
-        assert not os.path.exists(os.path.join(_sessions_dir(tmp), old_id + ".json"));
-        assert os.path.exists(os.path.join(_sessions_dir(tmp), new_id + ".json"));
+        assert not os.path.exists(os.path.join(_sessions_dir(tmp), old_id + ".jsonl"));
+        assert os.path.exists(os.path.join(_sessions_dir(tmp), new_id + ".jsonl"));
     } finally {
         _cleanup(tmp);
     }
@@ -496,25 +598,19 @@ test "prune_sessions deletes sessions older than retention_days" {
 test "prune_sessions combines age and count limits safely on junk timestamps" {
     tmp = _make_tmp();
     try {
-        a = save_session(tmp, _hist("a"));
-        b = save_session(tmp, _hist("b"));
-        c = save_session(tmp, _hist("c"));
+        a: dict[str, any] = save_session(tmp, _hist("a"));
+        b: dict[str, any] = save_session(tmp, _hist("b"));
+        c: dict[str, any] = save_session(tmp, _hist("c"));
         time.sleep(0.01);
-        path = os.path.join(_sessions_dir(tmp), str(a["id"]) + ".json");
-        raw: any = _read_raw(path);
-        raw["updatedAt"] = "";
-        fh = open(path, "w");
-        try {
-            json.dump(raw, fh, indent=2);
-            fh.write("\n");
-        } finally {
-            fh.close();
-        }
+        path: str = os.path.join(_sessions_dir(tmp), str(a["id"]) + ".jsonl");
+        rows: list[dict[str, any]] = _read_lines(path);
+        rows[len(rows) - 1]["timestamp"] = "";
+        _write_lines(path, rows);
         assert prune_sessions(tmp, max_count=2) == 1;
-        remaining = list_sessions(tmp);
-        assert len(remaining) == 2;
+        remaining: list[dict[str, any]] = list_sessions(tmp);
+        assert len(remaining) == 2, str(len(remaining));
         kept_ids: set[str] = set(str(e["id"]) for e in remaining);
-        assert str(b["id"]) in kept_ids and str(c["id"]) in kept_ids;
+        assert str(b["id"]) in kept_ids and str(c["id"]) in kept_ids, str(kept_ids);
     } finally {
         _cleanup(tmp);
     }

@@ -202,6 +202,9 @@ impl compact_history(bridge: PluginBridge | None = None, force: bool = False) ->
     for m in compacted {
         history.append(m);
     }
+    try {
+        note_compaction(summary_text, tokens_before);
+    } except Exception {}
     if bridge is not None {
         fire_hook(
             bridge as PluginBridge,
@@ -257,6 +260,7 @@ impl _ensure_system_prompt {
         history.append({"role": "system", "content": desired});
         return;
     }
+    seeded: bool = False;
     for i in range(len(history)) {
         if str(history[i].get("role", "")) != "system" {
             continue;
@@ -265,7 +269,11 @@ impl _ensure_system_prompt {
         if current == SYSTEM_PROMPT or current.startswith(SYSTEM_PROMPT) {
             history[i]["content"] = desired;
         }
-        return;
+        seeded = True;
+        break;
+    }
+    if not seeded {
+        history.insert(0, {"role": "system", "content": desired});
     }
 }
 

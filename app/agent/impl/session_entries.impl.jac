@@ -5,14 +5,15 @@ import time;
 import datetime;
 
 impl now_iso -> str {
-    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z");
+    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds");
+    return stamp.replace("+00:00", "Z");
 }
 
 impl entry_iso(ms: int) -> str {
     secs: int = ms // 1000;
     try {
         stamp = datetime.datetime.fromtimestamp(secs, datetime.timezone.utc);
-        return stamp.isoformat().replace("+00:00", "Z");
+        return stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z");
     } except Exception {
         return now_iso();
     }

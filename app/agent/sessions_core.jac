@@ -4,12 +4,16 @@ import time;
 import re;
 import datetime;
 
+
 glob _last_id_ms: int = 0,
+     _last_stamp_ms: int = 0,
      _SESSION_ID_PATTERN: str = r"^sess_[0-9]+$",
      _DEFAULT_NAME: str = "new session",
      _INDEX_NAME: str = "index.json",
      _LEGACY_INDEX_NAME: str = "latest.json",
-     _TRANSCRIPT_SUFFIX: str = ".json";
+     _TRANSCRIPT_SUFFIX: str = ".jsonl",
+     _LEGACY_TRANSCRIPT_SUFFIX: str = ".json",
+     _PENDING_COMPACTION: dict[str, any] = {};
 def _path_abspath(p: str) -> str;
 
 def _path_dirname(p: str) -> str;
@@ -17,6 +21,28 @@ def _path_dirname(p: str) -> str;
 def _sessions_dir(cwd: str) -> str;
 
 def _session_path(cwd: str, session_id: str) -> str;
+
+def _legacy_session_path(cwd: str, session_id: str) -> str;
+def _read_transcript(cwd: str, session_id: str) -> dict[str, any];
+def _write_transcript(
+    cwd: str,
+    session_id: str,
+    header: dict[str, any],
+    entries: list[dict[str, any]],
+) -> bool;
+def _stamp_of(entries: list[dict[str, any]]) -> str;
+def _record_from_transcript(
+    cwd: str, session_id: str, transcript: dict[str, any]
+) -> dict[str, any] | None;
+def _legacy_record(cwd: str, session_id: str) -> dict[str, any] | None;
+def store_messages(history: list[dict[str, any]]) -> list[dict[str, any]];
+def _norm_msg(msg: dict[str, any]) -> str;
+def _common_prefix_len(
+    recorded: list[dict[str, any]], incoming: list[dict[str, any]]
+) -> int;
+def note_compaction(summary: str, tokens_before: int);
+def clear_pending_compaction -> bool;
+def pending_compaction -> dict[str, any];
 
 def _index_path(cwd: str) -> str;
 
@@ -36,6 +62,7 @@ def _newest_first(entries: list[dict[str, any]]) -> list[dict[str, any]];
 def _read_index(cwd: str) -> tuple[list[dict[str, any]], bool];
 
 def _write_index(cwd: str, entries: list[dict[str, any]]) -> bool;
+def _iso_ms(stamp: str) -> int;
 def _upsert_index_entry(cwd: str, rec: dict[str, any]) -> bool;
 def _scan_directory(cwd: str) -> list[dict[str, any]];
 def save_session(

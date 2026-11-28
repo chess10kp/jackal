@@ -344,6 +344,7 @@ graph import agent {
         summarize_for_compaction,
     }
     compaction ++> session_config { load_project_config }
+    sessions_core ++> session_turn { note_compaction }
     compaction ++> session_turn {
         load_project_config,
         resolve_auto_compact_config,
@@ -927,6 +928,20 @@ graph import agent {
     ext_resources ++> session_lifecycle {
         collect_extension_resources,
         extension_resource_notes,
+    }
+    session_entries ++> sessions_core {
+        entry_id_of,
+        leaf_id_of,
+        make_compaction_entry,
+        make_header,
+        make_message_entry,
+        make_model_change_entry,
+        make_session_info_entry,
+        messages_of,
+        model_of,
+        read_session_file,
+        session_name_of,
+        write_session_file,
     }
     session_state ++> plugin_bridge_ctx {
         plugins,
