@@ -168,8 +168,6 @@ in the adjacent `impl/` directory.
 | `JACKAL_MCP_WAIT_S` | `session_config` | Seconds to wait for MCP servers before a turn (default 10) |
 | `JACKAL_MCP_NO_IMPORT` | `session_config` | Opt out of importing legacy MCP configs |
 | `JACKAL_CATALOG_TTL_MS` | `model_catalog` | Model catalog cache TTL |
-| `JACKAL_ENABLE_OPENROUTER` | `llm_transport` | `1` turns the off-by-default OpenRouter gateway on (`0` pins it off). A key or stored credential also enables it |
-| `PI_CODING_AGENT_DIR` | `auth_credentials`, `pi_settings`, `pi_connect` | Pi's agent directory (default `~/.pi/agent`). Jackal reads its `auth.json`, `settings.json`, `models.json`, `mcp.json` and skills when present |
 | `JACKAL_MOCK_SCRIPT` / `JACKAL_MOCK_LOG` | `llm_transport` | Offline mock provider script / call log (see `docs/TESTING.md`) |
 | `JACKAL_TUI_BIN` / `JACKAL_BIN` | `e2e/harness` | Override the binary under test in process-level suites |
 | `PI_CODING_AGENT_DIR` | `pi_settings`, `pi_connect`, auth | Pi's agent directory to reuse (default `~/.pi/agent`); see [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
