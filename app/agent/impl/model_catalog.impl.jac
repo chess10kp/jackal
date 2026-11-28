@@ -139,6 +139,9 @@ impl _fetch_route_models(route: dict[str, any]) -> list[str] {
 }
 
 impl catalog_models(provider: str) -> list[str] {
+    if not route_available(provider) {
+        return [];
+    }
     route: dict[str, any] | None = None;
     raw_route: any = PROVIDER_ROUTES.get(provider);
     if isinstance(raw_route, dict) {
@@ -167,6 +170,9 @@ impl catalog_models(provider: str) -> list[str] {
 
 impl warm_model_catalog {
     for prov in PROVIDER_ROUTES {
+        if not route_available(str(prov)) {
+            continue;
+        }
         _schedule_catalog_refresh(str(prov));
     }
 }
@@ -175,6 +181,9 @@ impl refresh_model_catalog -> dict[str, int] {
     counts: dict[str, int] = {};
     for prov in PROVIDER_ROUTES {
         provider = str(prov);
+        if not route_available(provider) {
+            continue;
+        }
         raw_route: any = PROVIDER_ROUTES[prov];
         route: dict[str, any] = raw_route if isinstance(raw_route, dict) else {};
         if _is_local_route(route) {
@@ -189,6 +198,10 @@ impl refresh_model_catalog -> dict[str, int] {
 
 impl _refresh_one(provider: str) {
     try {
+        if not route_available(provider) {
+            _CATALOG_REFRESHING.pop(provider, None);
+            return;
+        }
         revision = account_revision() if provider == "openai" else "";
         raw_route: any = PROVIDER_ROUTES.get(provider);
         route: dict[str, any] = raw_route if isinstance(raw_route, dict) else {};

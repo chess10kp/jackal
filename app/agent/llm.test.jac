@@ -632,6 +632,9 @@ import from .plugin_bridge { PluginBridge }
 import from .registry { create_registry, ToolRegistry }
 import from .fake_host { register_fake_listener }
 import os;
+import shutil;
+import tempfile;
+import from .auth_credentials { resolve_auth_path, save_auth_file }
 
 test "after_provider_response refires per retry attempt through react_loop" {
     statuses: list[int] = [];
@@ -789,6 +792,98 @@ test "make_transport keeps historical wiring via the table" {
             os.environ.pop("OPENAI_COMPAT_BASE", None);
         } else {
             os.environ["OPENAI_COMPAT_BASE"] = saved;
+        }
+    }
+}
+
+test "openrouter is off by default and opt-in via env or a stored credential" {
+    saved_flag = os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
+    saved_key = os.environ.pop("OPENROUTER_API_KEY", None);
+    saved_dir = os.environ.get("JACKAL_AGENT_DIR", "");
+    saved_pi = os.environ.get("PI_CODING_AGENT_DIR", "");
+    tmp = tempfile.mkdtemp(prefix="jackal-route-");
+    try {
+        os.environ["JACKAL_AGENT_DIR"] = tmp;
+        os.environ["PI_CODING_AGENT_DIR"] = tmp + "/pi-agent";
+        assert not route_available("openrouter"), "openrouter should ship disabled";
+        assert route_available("deepseek"), "only gateway routes are gated";
+        assert route_available("mock");
+        assert route_opt_in_hint("openrouter").startswith("openrouter is off by default");
+        assert route_opt_in_hint("deepseek") == "";
+        os.environ["JACKAL_ENABLE_OPENROUTER"] = "1";
+        assert route_available("openrouter"), "enabling the flag turns the route on";
+        os.environ["JACKAL_ENABLE_OPENROUTER"] = "0";
+        assert not route_available("openrouter"), "an explicit 0 keeps it off";
+        os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
+        os.environ["OPENROUTER_API_KEY"] = "sk-or-test";
+        assert route_available("openrouter"), "a present key counts as opting in";
+        os.environ.pop("OPENROUTER_API_KEY", None);
+        save_auth_file(
+            resolve_auth_path(),
+            {"openrouter": {"type": "api_key", "key": "sk-or-stored"}},
+        );
+        assert route_available("openrouter"), "a stored credential counts as opting in";
+        remove_path = resolve_auth_path();
+        if os.path.isfile(remove_path) {
+            os.remove(remove_path);
+        }
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+        if saved_flag is None {
+            os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
+        } else {
+            os.environ["JACKAL_ENABLE_OPENROUTER"] = saved_flag;
+        }
+        if saved_key is None {
+            os.environ.pop("OPENROUTER_API_KEY", None);
+        } else {
+            os.environ["OPENROUTER_API_KEY"] = saved_key;
+        }
+        if saved_dir {
+            os.environ["JACKAL_AGENT_DIR"] = saved_dir;
+        } else {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        }
+        if saved_pi {
+            os.environ["PI_CODING_AGENT_DIR"] = saved_pi;
+        } else {
+            os.environ.pop("PI_CODING_AGENT_DIR", None);
+        }
+    }
+}
+
+test "the model catalog stays empty for a disabled route" {
+    saved_flag = os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
+    saved_key = os.environ.pop("OPENROUTER_API_KEY", None);
+    saved_dir = os.environ.get("JACKAL_AGENT_DIR", "");
+    saved_pi = os.environ.get("PI_CODING_AGENT_DIR", "");
+    tmp = tempfile.mkdtemp(prefix="jackal-catalog-");
+    try {
+        os.environ["JACKAL_AGENT_DIR"] = tmp;
+        os.environ["PI_CODING_AGENT_DIR"] = tmp + "/pi-agent";
+        assert catalog_models("openrouter") == [], "no catalog rows while disabled";
+        assert len(catalog_models("mock")) == 1, "local routes keep their static models";
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+        if saved_flag is None {
+            os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
+        } else {
+            os.environ["JACKAL_ENABLE_OPENROUTER"] = saved_flag;
+        }
+        if saved_key is None {
+            os.environ.pop("OPENROUTER_API_KEY", None);
+        } else {
+            os.environ["OPENROUTER_API_KEY"] = saved_key;
+        }
+        if saved_dir {
+            os.environ["JACKAL_AGENT_DIR"] = saved_dir;
+        } else {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        }
+        if saved_pi {
+            os.environ["PI_CODING_AGENT_DIR"] = saved_pi;
+        } else {
+            os.environ.pop("PI_CODING_AGENT_DIR", None);
         }
     }
 }

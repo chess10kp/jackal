@@ -1,4 +1,5 @@
 import os;
+import json;
 
 obj SessionPlugins {
     has session_id: str = "session",
@@ -30,14 +31,16 @@ obj SessionPlugins {
 
 glob history: list[dict[str, any]] = [],
      show_stats: bool = True,
-     model: str = os.environ.get("JACKAL_MODEL", "openrouter/anthropic/claude-sonnet-5"),
+     model: str = os.environ.get("JACKAL_MODEL", ""),
      thinking_level: str = "",
      mode: str = "normal",
      plugins: SessionPlugins = SessionPlugins(),
      _t0: float = 0.0,
      _n_tools: int = 0,
      _model_prefs: dict[str, any] = {},
-     _model_prefs_loaded: bool = False;
+     _model_prefs_loaded: bool = False,
+     _default_model: str = "",
+     _default_model_loaded: bool = False;
 
 def set_mode_state(next_mode: str);
 

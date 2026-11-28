@@ -14,6 +14,7 @@ graph import {
 graph import {
     include agent.auth ++> tui.picker_actions {
         load_auth_file,
+        load_auth_merged,
         save_auth_file,
         resolve_auth_path,
         credential_set,
@@ -26,6 +27,12 @@ graph import {
     }
     agent.auth_env ++> main { hydrate_auth_environment, logout_provider }
     agent.auth_env ++> tui.commands { logout_provider, stored_providers }
+    agent.pi_connect ++> tui.commands { connect_from_pi, format_connect_report }
+    agent.pi_connect ++> tui.shell { prune_duplicate_credentials }
+    agent.pi_connect ++> tui.picker_actions { pi_connected }
+    agent.auth_credentials ++> tui.picker_actions { pi_agent_auth_path }
+    agent.pi_connect ++> main { connect_from_pi, format_connect_report }
+    agent.model_catalog ++> tui.commands { warm_model_catalog }
     agent.auth_env ++> tui.picker_actions { hydrate_auth_environment, note_hydrated }
     agent.checkpoints ++> tui.picker_actions {
         create_checkpoint,
@@ -44,8 +51,14 @@ graph import {
         _load_file_slice,
     }
     agent.fake_host ++> ui.keybinding_probe { register_fake_shortcut }
-    agent.llm ++> tui.overlay { PROVIDER_ROUTES, catalog_models, routed_model_id, provider_for }
-    agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for }
+    agent.llm ++> tui.overlay {
+        PROVIDER_ROUTES,
+        catalog_models,
+        routed_model_id,
+        provider_for,
+        route_available,
+    }
+    agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
     agent.modes ++> main { requires_approval, is_read_only_mode, read_only_mode_block_reason }
     agent.modes ++> tui.commands { DEV_MODES }
@@ -184,6 +197,7 @@ graph import {
     ui.layout ++> tui.core { LayoutSpec, fill_axis, fixed_axis }
     ui.layout ++> tui.overlay { LayoutSpec, OverlayAnchor, fill_axis, fixed_axis }
     ui.model ++> tui.overlay { UiNode, node_id }
+    tui.theme ++> tui.core { THEME_READY_GLYPH, busy_label, spin_glyph }
     tui.theme ++> tui.overlay {
         header_paints,
         prompt_paints,
@@ -393,11 +407,35 @@ graph import agent {
         provider_for,
         credential_error,
         routed_model_id,
+        route_available,
+        route_opt_in_hint,
         make_transport,
         make_ext_transport,
     }
     llm_transport ++> llm_loop { Transport }
-    llm_transport ++> model_catalog { PROVIDER_ROUTES }
+    llm_transport ++> model_catalog { PROVIDER_ROUTES, route_available }
+    auth_credentials ++> llm_transport { has_credential, load_auth_merged, resolve_auth_path }
+    auth_credentials ++> session_config { pi_agent_dir }
+    auth_credentials ++> pi_settings { pi_agent_dir }
+    llm_transport ++> pi_settings { PROVIDER_ROUTES, provider_configured, route_available }
+    pi_settings ++> session_state { pi_suggested_model }
+    auth_credentials ++> pi_connect {
+        credential_remove,
+        has_credential,
+        load_auth_file,
+        pi_agent_auth_path,
+        pi_agent_dir,
+        resolve_auth_path,
+        save_auth_file,
+    }
+    pi_settings ++> pi_connect {
+        pi_default_model,
+        pi_models_json_path,
+        pi_models_openai_base,
+        pi_settings_path,
+    }
+    llm_transport ++> pi_connect { PROVIDER_ROUTES }
+    auth_env ++> pi_connect { hydrate_auth_environment }
     logging ++> checkpoints { log_debug, log_warn, log_exception }
     logging ++> registry { log_exception }
     include mcp ++> session { McpClient, create_mcp_client, mcp_start, mcp_list_tools, mcp_stop }

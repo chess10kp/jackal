@@ -1,0 +1,14 @@
+import os;
+import json;
+
+def pi_settings_path -> str;
+
+def pi_settings -> dict[str, any];
+
+def pi_models_json_path -> str;
+
+def pi_models_openai_base -> str;
+
+def pi_default_model -> str;
+
+def pi_suggested_model -> str;

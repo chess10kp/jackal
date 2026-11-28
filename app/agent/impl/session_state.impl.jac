@@ -11,7 +11,14 @@ impl set_model_state(name: str) {
 }
 
 impl get_model_state -> str {
-    return model;
+    if model {
+        return model;
+    }
+    if not _default_model_loaded {
+        _default_model = pi_suggested_model();
+        _default_model_loaded = True;
+    }
+    return _default_model;
 }
 
 impl set_thinking_level_state(level: str) {

@@ -26,6 +26,10 @@ impl resolve_auth_path(agent_dir: str = "") -> str {
 }
 
 impl pi_agent_dir -> str {
+    custom = os.environ.get("PI_CODING_AGENT_DIR", "").strip();
+    if custom {
+        return _path_expanduser(custom);
+    }
     return os.path.join(_path_expanduser("~"), ".pi", "agent");
 }
 

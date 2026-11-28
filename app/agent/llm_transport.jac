@@ -83,6 +83,12 @@ glob PROVIDER_ROUTES: dict[str, dict[str, any]] = {
         "models": ["mock"],
     },
 };
+def route_available(provider: str) -> bool;
+
+def provider_configured(provider: str) -> bool;
+
+def route_opt_in_hint(provider: str) -> str;
+
 def provider_for(model: str) -> str;
 def routed_model_id(provider: str, name: str) -> str;
 def credential_error(model: str) -> str;

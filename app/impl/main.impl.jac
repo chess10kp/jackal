@@ -171,6 +171,10 @@ impl handle_command(line: str) -> str | None {
         }
         return logout_provider(prov);
     }
+    if line == "/connect" or line.startswith("/connect ") {
+        arg = line[len("/connect"):].strip();
+        return format_connect_report(connect_from_pi(arg));
+    }
     if line == "/mode" {
         return "mode: " + _session.get_mode();
     }
@@ -182,12 +186,12 @@ impl handle_command(line: str) -> str | None {
             return str(e);
         }
     }
-    if line.startswith("/model ") {
-        name = line[len("/model "):].strip();
+    if line == "/model" or line.startswith("/model ") {
+        name = line[len("/model"):].strip();
         if name {
             return "model -> " + _session.set_model(name);
         }
-        return "usage: /model NAME";
+        return "current model: " + _session.get_model();
     }
     if line.startswith("/") {
         parts = line[1:].split(None, 1);
