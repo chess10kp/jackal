@@ -138,7 +138,7 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
-| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks; bodies in `agent/impl/` |
+| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
 | `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion), `paint_style.jac` (per-line styled spans used by the renderer) |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
@@ -222,6 +222,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/DEV-VM.md`](docs/DEV-VM.md) | **Current** VM toolchain, binaries, build/test status and box-specific gotchas |
 | [`docs/TESTING.md`](docs/TESTING.md) | Mock provider, E2E/TUI harness, quarantine, seal reading (jac-era runner) |
 | [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
+| [`docs/PI-EXTENSIONS.md`](docs/PI-EXTENSIONS.md) | Pi extension discovery (agent-dir and project roots, entry resolution, id/override rules) and how a `.ts` extension loads through the node sidecar |
 | [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credentials and pi reuse: `PI_CODING_AGENT_DIR` files, `/connect`, duplicate pruning, OpenRouter opt-in, startup model resolution |
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
