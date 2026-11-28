@@ -345,6 +345,7 @@ graph import agent {
         should_auto_compact,
         build_mechanical_summary,
         summarize_for_compaction,
+        estimate_messages_tokens,
     }
     compaction ++> subagents { load_project_config }
     include extensions ++> session {

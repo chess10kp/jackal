@@ -101,6 +101,7 @@ impl compact_history(bridge: PluginBridge | None = None, force: bool = False) ->
             return {"ok": False, "reason": "below threshold"};
         }
     }
+    reason: str = "manual" if force else "threshold";
     kt: int = int(cfg.get("keepTail", 12));
     if force {
         kt = min(kt, 4);
@@ -110,24 +111,65 @@ impl compact_history(bridge: PluginBridge | None = None, force: bool = False) ->
     if cut <= floor {
         return {"ok": False, "reason": "nothing to compact"};
     }
+    tokens_before: int = estimate_messages_tokens(history);
+    dropped: list[dict[str, any]] = history[floor:cut];
+    from_extension: bool = False;
+    custom_summary: str = "";
     if bridge is not None {
         results = fire_hook(
             bridge as PluginBridge,
             "session_before_compact",
-            {"messages_count": len(history), "manual": force},
+            {
+                "reason": reason,
+                "willRetry": False,
+                "customInstructions": "",
+                "branchEntries": list(history),
+                "preparation": {
+                    "messagesToSummarize": list(dropped),
+                    "turnPrefixMessages": [],
+                    "previousSummary": "",
+                    "fileOps": [],
+                    "tokensBefore": tokens_before,
+                    "firstKeptEntryId": "",
+                    "settings": dict(cfg),
+                },
+                "messages_count": len(history),
+                "manual": force,
+            },
         );
         for r in results {
             v: any = r.get("verdict") if isinstance(r, dict) else None;
-            if isinstance(v, dict) and v.get("block") {
+            if not isinstance(v, dict) {
+                continue;
+            }
+            if v.get("block") or v.get("cancel") {
+                fire_hook(
+                    bridge as PluginBridge,
+                    "session_compact_failed",
+                    {
+                        "reason": reason,
+                        "aborted": True,
+                        "willRetry": False,
+                        "fromExtension": False,
+                        "cancelledBy": str(r.get("extension_id", "")),
+                    },
+                );
                 return {"ok": False, "reason": "blocked by extension"};
+            }
+            compaction: any = v.get("compaction");
+            if isinstance(compaction, dict) {
+                supplied: str = str(compaction.get("summary", "")).strip();
+                if supplied {
+                    custom_summary = supplied;
+                    from_extension = True;
+                }
             }
         }
     }
     count_before = len(history);
-    dropped = history[floor:cut];
-    summary_text = build_mechanical_summary(dropped);
-    strategy = "mechanical";
-    if str(cfg.get("strategy", "mechanical")) == "llm" {
+    summary_text = custom_summary if from_extension else build_mechanical_summary(dropped);
+    strategy = "extension" if from_extension else "mechanical";
+    if not from_extension and str(cfg.get("strategy", "mechanical")) == "llm" {
         llm_text = summarize_for_compaction(dropped, get_model_state(), get_thinking_level_state());
         if llm_text is not None {
             summary_text = llm_text;
@@ -149,8 +191,21 @@ impl compact_history(bridge: PluginBridge | None = None, force: bool = False) ->
     if bridge is not None {
         fire_hook(
             bridge as PluginBridge,
-            "session_after_compact",
-            {"before": count_before, "after": len(history), "strategy": strategy},
+            "session_compact",
+            {
+                "compactionEntry": {
+                    "type": "compaction",
+                    "summary": summary_text,
+                    "firstKeptEntryId": "",
+                    "tokensBefore": tokens_before,
+                },
+                "fromExtension": from_extension,
+                "reason": reason,
+                "willRetry": False,
+                "before": count_before,
+                "after": len(history),
+                "strategy": strategy,
+            },
         );
     }
     return {"ok": True, "before": count_before, "after": len(history), "strategy": strategy};
