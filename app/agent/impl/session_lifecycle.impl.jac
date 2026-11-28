@@ -104,7 +104,7 @@ impl session_boot(
             }
         }
     } else {
-        parsed = load_extension_decls(plugins.cwd);
+        parsed = all_extension_decls(plugins.cwd);
     }
     plugins.decls = parsed;
     plugins.reg = default_registry();

@@ -272,6 +272,8 @@ graph import agent {
     agent_tools ++> session_lifecycle { register_agent_tools }
     skills ++> agent_tools { cached_skills }
     skills_support ++> agent_tools { parse_frontmatter }
+    extensions ++> pi_extensions { ExtensionDecl, load_extension_decls }
+    pi_extensions ++> session_lifecycle { all_extension_decls }
     auth ++> auth_env {
         load_auth_file,
         save_auth_file,
@@ -354,7 +356,6 @@ graph import agent {
     extensions ++> session_lifecycle {
         ExtensionDecl,
         ExtensionStatus,
-        load_extension_decls,
         node_sidecar_decls,
         extensions_label,
         resolve_decl_path,
