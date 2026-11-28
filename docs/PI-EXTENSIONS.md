@@ -95,3 +95,35 @@ neojac test agent/pi_extensions.jac   # roots, entry resolution, override order,
                                       # node host with its tool invoked
 neojac test agent/plugin_bridge.jac   # the sidecar protocol itself
 ```
+
+## Measuring the surface against real Pi extensions
+
+```bash
+node app/plugin_host/probe_examples.mjs            # the installed Pi package's examples
+node app/plugin_host/probe_examples.mjs ./my-exts  # any directory of extensions
+```
+
+It spawns the real host, sends one `ext_load` per candidate, and prints how many
+loaded (plus registered tool/command counts) and the failure reasons. It exits 0
+— it is a report, not a gate; `agent/pi_compat.test.jac` is the gate.
+
+Last run against Pi 1.6.1's `examples/extensions` (78 candidates): **73 load**,
+with 29 tools and 54 commands registered. The five that do not load are two
+`oauth` providers (declared unsupported, fail loud), `gondolin` (needs a package
+we do not install), `hello` (re-exports a type as a value — see below), and
+`jev-router` (`pi.registerVirtualModel`, declared unsupported).
+
+Loading is not the same as working: a fixture that loads can still hit an
+unsupported call at run time, which fails loud with a capability error rather
+than returning a fake value.
+
+### Two loading caveats
+
+- **Types are stripped, not compiled.** Node 22 imports `.ts` directly, but only
+  for erasable syntax: `enum`, `namespace`, parameter properties, and
+  value-space re-exports of types (`export { Type } from "…"`) fail. Extensions
+  written for Pi's compiler should use `import type` / `export type`.
+- **Extensions must live outside `node_modules`.** Node refuses to strip types
+  for files under `node_modules`, so an installed package's TypeScript entry has
+  to be staged to a cache directory before import (Pi does this too, under
+  `~/.pi/agent/tmp/extensions/`). Our package support (P-F1) has to do the same.

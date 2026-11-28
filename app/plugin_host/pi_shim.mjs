@@ -660,7 +660,12 @@ function makePiApi(state, extensionId) {
     /** P10: real storage. Models declared here ride the ext_loaded payload
      * so the Jac side can route ext/<extension>/<model> ids. Request
      * mutation happens via the before_provider_request hook. */
-    registerProvider(cfg) {
+    registerProvider(nameOrCfg, maybeCfg) {
+      // Pi has two arities: registerProvider(cfg) and registerProvider(name, cfg).
+      const cfg =
+        nameOrCfg && typeof nameOrCfg === "object"
+          ? { ...nameOrCfg }
+          : { ...(maybeCfg && typeof maybeCfg === "object" ? maybeCfg : {}), name: nameOrCfg };
       if (!cfg || typeof cfg !== "object" || typeof cfg.name !== "string" || !cfg.name) {
         throw new Error("registerProvider requires a config object with a name");
       }
