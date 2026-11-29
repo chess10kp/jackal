@@ -312,6 +312,19 @@ import npm, a native package or a `.js`/`.mjs` file. Two guards:
   (`MEMORY_MAX`) so an over-large build dies fast instead of swapping the box.
   `neojac-test-each.sh`/`-k.sh` already cap tests at 4 GiB.
 
+**Native Jac extensions fail fast on JS.** An extension that imports `js`
+(the JS value model), `node:*`, an npm package or Pi's own runtime packages is
+refused whole — never half-supported:
+
+```bash
+scripts/port-extension.sh <ext.ts|dir>          # port then gate; keeps nothing on refusal
+python3 scripts/jac-extension-gate.py <scope>   # the gate alone
+```
+
+A pure-Jac extension builds on its own in 1.5 s / 369 MB to a 1.35 MB binary;
+the same program with one JS import is 95 s / 1850 MB / 141 MB. Golden rule: if
+it needs JavaScript it is a `.ts` extension and belongs in `app/plugin_host/`.
+
 Also: `neojac port --check` on a whole directory OOMs (one TS program holds
 every file — watch ~2 GB heap); port per file. And `~/.cache/neojac/<version>`
 grows unbounded — it was 7 GB here; it is a cache, safe to delete.

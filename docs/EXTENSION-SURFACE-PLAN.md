@@ -418,6 +418,49 @@ documented surface one-for-one.
 
 ---
 
+## 7a. Native Jac extensions fail fast on JavaScript
+
+An extension written (or ported) in Jac is meant to compile in with no Node at
+all. Anything that reaches the JS value model or a Node/npm runtime breaks that,
+so the native path **refuses the whole extension** rather than degrading:
+
+- `import from js { js_array, js_truthy, js_method, js_item, js_promise, ... }`
+  — the JS value model; needs Node linked in.
+- `node:*` (or a bare Node builtin) — links Node into the binary.
+- an npm package — links that runtime in.
+- `@earendil-works/pi-tui` and Pi's own runtime packages — a non-goal (§7); the
+  harness supplies `pi`/`ctx`, an extension imports nothing from Pi.
+
+Two scripts enforce it:
+
+```bash
+scripts/port-extension.sh <file.ts|dir> [outdir]  # port, then gate; keeps nothing on refusal
+python3 scripts/jac-extension-gate.py <file.jac|dir>   # the gate on its own
+```
+
+`port-extension.sh` ports into a scratch directory, runs the gate on the output,
+and only moves the result into place if it passes — so a refused extension leaves
+no half-working artifact behind. Measured against Pi 1.6.1's examples, its
+answer is currently "no" almost everywhere, because `neojac port` still emits
+`import from js { ... }` for closures, methods and truthiness: of the 70
+published examples, 39 port to Jac after naming the anonymous default export,
+and the ones that port still import the JS value model. That is the upstream
+porter gap (§8), not a reason to weaken the rule.
+
+The costs behind the rule, measured here:
+
+| build | wall | peak RSS | binary |
+|---|---|---|---|
+| pure-Jac native extension | 1.5 s | 369 MB | 1.35 MB |
+| the same program with one JS import | 95 s | 1850 MB | 141 MB |
+
+So a native extension is cheap by construction, and the moment it needs
+JavaScript it is not a native extension any more — it is a `.ts` extension and
+belongs in `app/plugin_host/`, a separate process that links nothing into the
+harness.
+
+---
+
 ## 8. Landed so far, and what is next
 
 Landed, each with tests (see §2.1 for what it changed):
