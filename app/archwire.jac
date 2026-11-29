@@ -73,6 +73,7 @@ graph import {
         apply_theme,
         current_theme,
         reset_theme_palette,
+        theme_names,
     }
     agent.plugin_bridge ++> ui.keybinding_probe { create_bridge, dispose_bridge }
     agent.protocol ++> ui.demo_complex_shell {

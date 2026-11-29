@@ -421,7 +421,7 @@ function makeUi(state, extensionId, bridge) {
         : { name: "jackal", colors: {} };
     },
     getAllThemes() {
-      const names = state.ctxStatic?.theme_names;
+      const names = state.ctxStatic?.theme?.names;
       const list = Array.isArray(names) && names.length ? names : ["jackal"];
       return list.map((name) => ({ name: String(name), colors: {} }));
     },

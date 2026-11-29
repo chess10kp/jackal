@@ -186,7 +186,6 @@ impl reset_theme_palette -> int {
         _set_role_value(str(role), int(THEME_BASELINE[role]));
         restored += 1;
     }
-    THEME_APPLIED.clear();
     THEME_NAME = "jackal";
     return restored;
 }
@@ -229,15 +228,15 @@ impl apply_theme(name: str, colors: dict[str, any]) -> dict[str, any] {
             continue;
         }
         _set_role_value(our_role, colour);
-        THEME_APPLIED[pi_role] = pi_role;
         applied.append(pi_role);
     }
-    if name.strip() {
-        THEME_NAME = name.strip();
-    } elif not applied and not ignored {
-        THEME_NAME = "jackal";
-    } else {
+    chosen: str = name.strip();
+    if chosen {
+        THEME_NAME = chosen;
+    } elif applied {
         THEME_NAME = "extension";
+    } else {
+        THEME_NAME = "jackal";
     }
     return {
         "ok": len(invalid) == 0,
@@ -249,20 +248,16 @@ impl apply_theme(name: str, colors: dict[str, any]) -> dict[str, any] {
 }
 
 impl current_theme -> dict[str, any] {
+    roles: dict[str, str] = theme_role_map();
     colors: dict[str, any] = {};
-    for pi_role in theme_role_map() {
-        our_role: str = str(theme_role_map()[pi_role]);
-        colors[str(pi_role)] = _role_value(our_role);
+    for pi_role in roles {
+        colors[str(pi_role)] = _role_value(str(roles[pi_role]));
     }
-    return {"name": THEME_NAME, "colors": colors};
+    return {"name": THEME_NAME, "colors": colors, "names": theme_names()};
 }
 
 impl theme_names -> list[str] {
     return ["jackal"];
-}
-
-impl theme_setting -> dict[str, any] {
-    return {"name": THEME_NAME, "themes": theme_names()};
 }
 
 glob THEME_BRAND: str = "● jackal",

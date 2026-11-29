@@ -107,6 +107,25 @@ Command-only `ctx`: `getSystemPromptOptions()`, `waitForIdle()`,
 
 ## 2. Where Jackal is today
 
+Status 2026-11-28, all of it verified by `app/plugin_host/check_surface.mjs`,
+`app/plugin_host/probe_examples.mjs` and `neojac test agent ui tui` (780 tests,
+83 modules):
+
+- **api 32 (25 real, 7 declared), ctx 13/18, command_ctx 0/7, tool_ctx 1/1,
+  ui 13/27** against the pinned Pi 1.6.1 manifest. Every name that is not
+  implemented is listed in `UNSUPPORTED_SURFACE` with a reason and throws at the
+  call: api `registerToolRenderer`, `getSettings`, `registerMcpServer`,
+  `unregisterMcpServer`, `getMcpServers`, `registerVirtualModel`,
+  `unregisterVirtualModel`; ctx `modelRegistry`, `signal`, `abort`, `shutdown`,
+  `compact`.
+- **73 of 78** published example files load (29 tools, 54 commands registered);
+  the 5 failures are the two `oauth` providers, an example whose package is not
+  installed, one that re-exports a type as a value (strip-only TS), and one that
+  needs `registerVirtualModel`.
+- **26 of 41 events** fire from the Jac side with Pi payloads and verdicts, plus
+  `ui_prompt_start`/`ui_prompt_end`, which are emitted in-process because a
+  round trip from inside the waiting handler would deadlock.
+
 | Area | State | Where |
 |------|-------|-------|
 | Extension discovery/load | real | `agent/impl/extensions.impl.jac`, `agent/impl/pi_extensions.impl.jac`, `plugin_host/host.mjs` |
@@ -150,10 +169,12 @@ files — and `dist/**/types.d.ts`), not an earlier doc snapshot.
 - **Demand** across the 70 published examples: `registerCommand` 56,
   `registerTool` 39, `exec` 19, `session_start` 26, `before_agent_start` 8,
   `sendMessage`+`sendUserMessage`+`appendEntry` 31.
-- **Blockers** stopping those examples from loading, by frequency:
-  `ctx.hasUI` 15, `ctx.sessionManager` 15, `ui.custom` 15, `ctx.mode` 14,
-  `ctx.cwd` 10, `ui.theme/getTheme` 7, `ctx.model`/`ctx.modelRegistry` 6.
-  Roughly 30 of 85 example files load unchanged today.
+- **Blockers** when the measurement was taken: `ctx.hasUI` 15,
+  `ctx.sessionManager` 15, `ui.custom` 15, `ctx.mode` 14, `ctx.cwd` 10,
+  `ui.theme/getTheme` 7, `ctx.model`/`ctx.modelRegistry` 6. The first five are
+  now served (or, for `ui.custom`, decided unsupported), which is where the
+  73/78 load figure comes from; `ctx.modelRegistry` is the largest blocker that
+  is still open.
 - **Phase 0 landed** (2026-11-28): `session_compact` fired under its real name
   with Pi's payload and verdicts (`{cancel:true}`, `{compaction:{summary}}`);
   `resources_discover` serves Pi's `{cwd, reason}` and consumes
@@ -174,12 +195,24 @@ files — and `dist/**/types.d.ts`), not an earlier doc snapshot.
   `.json` records are read and converted on the next save, and system prompts
   are not persisted (they are regenerated per boot from SYSTEM_PROMPT plus the
   skill catalog).
+- **Extension themes landed** (2026-11-28): `setTheme`/`getTheme`/`getAllThemes`
+  are real. A Pi theme object's `colors` map is projected onto the roles
+  `tui/theme.jac` paints with (`accent`, `border*`, `success`, `error`,
+  `warning`, `muted`, `dim`, `thinkingText`, `userMessageText`, `toolTitle`,
+  `toolOutput`, `selectedBg/Text`); colours may be a 0-255 index, `#rgb`,
+  `#rrggbb` (converted to the nearest 256-colour index) or `""` for the terminal
+  default. OKLCH/OKHSL, unmappable roles and unknown palette names come back in
+  the result and land in a transcript note — never a silent partial apply.
+  Applying snapshots the baseline, so `setTheme()` with no argument restores the
+  shipped palette.
 - **Still wrong**: 15 events unfired. Two of them (`message_update`,
   `provider_stream_event`) are per-stream-chunk events, and one round trip per
   chunk is a trap — they need the in-process path, not the wire. Twelve need
-  session/tree/MCP state we do not model yet. `pi-tui` component ABI absent
-  (C4); prompt templates and themes have no loader, so `promptPaths`/`themePaths`
-  are reported rather than honoured.
+  session/tree/MCP state we do not model yet. The `pi-tui` component ABI is a
+  decided non-goal (§7). Prompt templates and theme *files* still have no
+  loader, so `promptPaths`/`themePaths` from `resources_discover` are reported
+  rather than honoured — an extension can restyle the UI through `setTheme`,
+  just not ship a `.json` theme file yet.
 
 ---
 
@@ -333,15 +366,15 @@ misses its deadline falls back to the default renderer (frames never wait);
 
 ## 5. Milestones
 
-| Milestone | Streams | Exit criteria |
-|-----------|---------|---------------|
-| M1 "events complete" | P-A | All Pi events fire with matching payloads; verdict tests per event; `compat: T3-events`. |
-| M2 "ctx complete" | P-B | A fixture extension that reads every `ctx` field and calls every ctx method runs clean; command ctx round-trips (`fork`/`switch`/`reload`). |
-| M3 "chrome from JS" | P-C1/C2 | `setStatus`/`setFooter`/`setWidget`/`setTitle` visible in the TUI and tested in `tui/*.test.jac`; status composes with the busy chip. |
-| M4 "renderers" | P-D | Tool/entry/message renderers replace default output; paint never blocks; fallback on timeout. |
-| M5 "themes + editor" | P-C3 | Extension theme overrides role colours; editor text APIs work; custom components rejected with a precise error. |
-| M6 "registries" | P-E | `pi.events`, virtual models (in `/model`), runtime MCP servers, settings, labels. |
-| M7 "packages + trust" | P-F | A real `pi install`ed package loads unmodified; trust prompt gates project extensions; reload works. |
+| Milestone | Streams | Exit criteria | Status |
+|-----------|---------|---------------|--------|
+| M1 "events complete" | P-A | All Pi events fire with matching payloads; verdict tests per event; `compat: T3-events`. | **26 of 41**, plus the two in-process UI-prompt events. Missing list in §2.1. |
+| M2 "ctx complete" | P-B | A fixture extension that reads every `ctx` field and calls every ctx method runs clean; command ctx round-trips (`fork`/`switch`/`reload`). | **13 of 18**; command ctx not started. `signal`/`abort`/`shutdown`/`compact` need the ctx-request round trip (`ctx_request`/`ctx_reply`). |
+| M3 "chrome from JS" | P-C1/C2 | `setStatus`/`setFooter`/`setWidget`/`setTitle` visible in the TUI and tested in `tui/*.test.jac`; status composes with the busy chip. | **Done** for status/footer/title (header chips, rule row, terminal title). `setWidget`/`setHeader` are recorded only. |
+| M4 "renderers" | P-D | Tool/entry/message renderers replace default output; paint never blocks; fallback on timeout. | **Partial**: message and entry renderers are real and plain-data; `registerToolRenderer` and the `render` hook are not wired. |
+| M5 "themes + editor" | P-C3 | Extension theme overrides role colours; editor text APIs work; custom components rejected with a precise error. | **Themes done.** Editor text APIs and `set/getEditorComponent` are not; custom components are rejected (non-goal). |
+| M6 "registries" | P-E | `pi.events`, virtual models (in `/model`), runtime MCP servers, settings, labels. | **Partial**: the labels plumb through the session entries; the bus, virtual models, runtime MCP and `getSettings` are declared unsupported. |
+| M7 "packages + trust" | P-F | A real `pi install`ed package loads unmodified; trust prompt gates project extensions; reload works. | **Trust done**; packaging, `pi install` and `/reload` are not started. |
 
 After M7 the host advertises `compat: "T5-full"` and `HOST_CAPS` matches Pi's
 documented surface one-for-one.
@@ -385,13 +418,29 @@ documented surface one-for-one.
 
 ---
 
-## 8. Immediate first PRs
+## 8. Landed so far, and what is next
 
-1. `P-A1` payload contracts for the ten cheapest events
-   (`session_before_compact`, `session_compact`, `message_start`,
-   `message_end`, `tool_execution_start/end`, `ui_prompt_start/end`,
-   `agent_before_settle`, `render`), plus `render_request` wiring for `render`.
-2. `P-B1` `makeCtx` with the read-only fields fed by `state_snapshot`.
-3. `P-C1` `ui_state` → TUI status row + footer, with the busy chip keeping
-   precedence.
-4. Surface manifest test (it will immediately tell us what else is missing).
+Landed, each with tests (see §2.1 for what it changed):
+
+1. Surface manifest + `check_surface.mjs` (P-0): every documented name is either
+   real or declared unsupported, and the manifest pins Pi 1.6.1.
+2. Project trust, `resources_discover` skill paths, `session_compact` verdicts.
+3. Handler `ctx` (P-B1): static block on load, live block per call, 13 of 18
+   fields.
+4. Session storage in Pi's format (P-E labels, entry ids/parentIds) and
+   `ctx.sessionManager` (P-B2).
+5. `ctx.ui` themes (P-C3).
+
+Next, in order:
+
+1. `registerToolRenderer` + the `render` hook (P-D) — the last large data-shaped
+   surface. Needs a paint-path deadline with a documented fallback so a slow
+   extension cannot stall a frame.
+2. `pi install` / package decls / `pi:` manifest (P-F1). Without it the API is
+   compatible but distribution is not; the probe already proved extension entry
+   files must be staged outside `node_modules` for Node 22's strip-only loader.
+3. `registerVirtualModel` (P-E2) and runtime MCP registration (P-E3) — two small
+   registries that unblock one example each.
+4. `ctx.modelRegistry` (P-B2) — the largest remaining *read* blocker, followed by
+   the `ctx_request`/`ctx_reply` pair that `signal`/`abort`/`shutdown`/`compact`
+   and the command ctx all need.

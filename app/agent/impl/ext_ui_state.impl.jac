@@ -101,19 +101,29 @@ impl apply_theme_event(owner: str, event: dict[str, any]) -> dict[str, any] {
         colors: dict[str, any] = {};
         chosen: str = "";
         if isinstance(target, str) {
-            chosen = target;
-            if target != "jackal" and target != "system" and target != "dark"
-                and target != "light"
-            {
+            name_in: str = target.strip();
+            if not name_in {
+                reset_theme_palette();
+                EXT_THEME_NOTE = "";
+                out["ok"] = True;
+                out["name"] = "jackal";
+                return out;
+            }
+            known: list[str] = theme_names();
+            if name_in == "default" or name_in == "dark" or name_in == "system" {
+                name_in = known[0];
+            }
+            if name_in not in known {
                 EXT_THEME_NOTE = (
-                    "extension theme '" + target + "' is not one of our palettes; "
-                    + "pass {colors: {...}} to restyle roles"
+                    "extension requested theme '" + target + "' but the only palettes are "
+                    + ", ".join(known) + "; pass {colors: {...}} to restyle roles"
                 );
                 out["ok"] = False;
                 out["name"] = target;
                 out["ignored"] = [target];
                 return out;
             }
+            chosen = name_in;
             palette: dict[str, any] = current_theme();
             palette_colors: any = palette.get("colors", {});
             if isinstance(palette_colors, dict) {

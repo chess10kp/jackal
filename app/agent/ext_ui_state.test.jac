@@ -115,10 +115,22 @@ test "setTheme events restyle roles and snapshot the palette" {
     unknown: dict[str, any] = {"method": "setTheme", "args": ["midnight-blue"]};
     absorb_ui_events("themer", [unknown]);
     snap2: dict[str, any] = ext_ui_snapshot();
-    assert "not one of our palettes" in str(snap2["theme_note"]), str(snap2["theme_note"]);
+    assert "the only palettes are jackal" in str(snap2["theme_note"]), str(snap2["theme_note"]);
 
     reset_ext_ui();
     reset_snap: dict[str, any] = ext_ui_snapshot();
     assert reset_snap["theme"]["name"] == "jackal", str(reset_snap["theme"]);
     assert reset_snap["theme_note"] == "", str(reset_snap["theme_note"]);
+}
+
+test "theme names other than ours are refused with what we do have" {
+    reset_ext_ui();
+    absorb_ui_events("themer", [{"method": "setTheme", "args": ["dark"]}]);
+    assert ext_ui_snapshot()["theme"]["name"] == "jackal", str(ext_ui_snapshot()["theme"]);
+    absorb_ui_events("themer", [{"method": "setTheme", "args": ["light"]}]);
+    snap: dict[str, any] = ext_ui_snapshot();
+    assert "the only palettes are jackal" in str(snap["theme_note"]), str(snap["theme_note"]);
+    absorb_ui_events("themer", [{"method": "setTheme", "args": [""]}]);
+    assert ext_ui_snapshot()["theme_note"] == "", str(ext_ui_snapshot()["theme_note"]);
+    reset_ext_ui();
 }

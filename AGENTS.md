@@ -147,7 +147,7 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 | `app/e2e/` | Process-level suites: print mode, JSONL protocol, REPL, PTY TUI, integrations |
 | `app/archwire.jac` | neojac 0.5 cross-module imports/wires |
 
-Tests live next to code as `<module>.test.jac` (80 files). Module bodies live
+Tests live next to code as `<module>.test.jac` (84 files). Module bodies live
 in the adjacent `impl/` directory.
 
 ---
@@ -186,7 +186,8 @@ account sign-in stores tokens in `openai-accounts.json` (see
 - **Local (authority):** `cd app && neojac test <module.jac>`, or
   `neojac test agent ui tui`. Use `-k <text>` for a single test. On this box,
   cap processes with the wrappers above and run `app/e2e/` serially.
-- **Status (2026-11-27, later):** all 80 test modules green, including
+- **Status (2026-11-28):** `neojac test agent ui tui` → 781 passed, 83 of 83
+  modules green (plus every `e2e/` suite run serially), including
   `tui/harness` (unquarantined after the pi-style chrome landed) and `e2e/*`
   run serially.
 - **CI is stale after the 0.5 migration.** `.github/workflows/app-tests.yml`
@@ -268,6 +269,28 @@ account sign-in stores tokens in `openai-accounts.json` (see
   Legacy `<sid>.json` records still load and convert on the next save.
 - System prompts are not persisted; they are rebuilt per boot. `resume` relies
   on `_ensure_system_prompt` seeding one when the restored history lacks it.
+
+### Extension compatibility surface
+
+- `app/plugin_host/pi_surface.json` pins Pi **1.6.1**'s documented surface
+  (api/ctx/command-ctx/tool-ctx/ui names). `node app/plugin_host/check_surface.mjs`
+  diffs it against the live shim; anything unimplemented must be named in
+  `UNSUPPORTED_SURFACE` (with a reason) or the check fails. Regenerate with
+  `python3 scripts/pi-surface.py <pi-pkg> > app/plugin_host/pi_surface.json` and
+  bump `PI_COMPAT_VERSION` in the same commit.
+- `node app/plugin_host/probe_examples.mjs` loads every example in the installed
+  Pi package through the real host and reports load counts plus failure reasons
+  (report, not a gate — `agent/pi_compat.test.jac` is the gate).
+- **`pi-tui`'s component ABI is a decided non-goal**: `ui.custom`, `ui.editor`,
+  `set(get)EditorComponent` and component-returning `setFooter`/`setHeader`/
+  `setWidget` stay declared unsupported and throw with a reason. Data-shaped UI
+  (`setStatus`/`setFooter`/`setTitle` text, `{role: colour}` themes, plain-line
+  renderers) is in scope.
+- Themes: `ctx.ui.setTheme` maps Pi role names onto `tui/theme.jac` role globals
+  and converts `#rgb`/`#rrggbb` to the nearest 256-colour index (OKLCH/OKHSL is
+  rejected, not guessed). Applying snapshots the baseline; a bare `setTheme()`
+  restores the shipped palette. Extensions can restyle roles but cannot yet ship
+  a `.json` theme file.
 
 ### Plugin host (D21)
 
