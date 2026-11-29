@@ -292,6 +292,30 @@ account sign-in stores tokens in `openai-accounts.json` (see
   restores the shipped palette. Extensions can restyle roles but cannot yet ship
   a `.json` theme file.
 
+### Build budget (why Node never enters the harness build)
+
+Measured on this VM, same tiny program, `neojac build --release`:
+
+| build | wall | peak RSS | binary |
+|---|---|---|---|
+| pure Jac | 8.9 s | 395 MB | 1.35 MB |
+| + one `import from "x.mjs"` | 95 s | 1850 MB | 141 MB |
+| `tui/shell.jac` (the harness) | 8.6 s | 1.28 GB | 26 MB |
+
+So JavaScript is reached **only at runtime, in a separate process**, from
+`app/plugin_host/`; no module wired into `tui/shell.jac` or `main.jac` may
+import npm, a native package or a `.js`/`.mjs` file. Two guards:
+
+- `python3 scripts/no-node-in-harness.py` — fails if any `app/**/*.jac` imports
+  JavaScript or a package, and prints the measured cost above.
+- `scripts/neojac-build-capped.sh <src> <out>` — builds under a 3 GiB cap
+  (`MEMORY_MAX`) so an over-large build dies fast instead of swapping the box.
+  `neojac-test-each.sh`/`-k.sh` already cap tests at 4 GiB.
+
+Also: `neojac port --check` on a whole directory OOMs (one TS program holds
+every file — watch ~2 GB heap); port per file. And `~/.cache/neojac/<version>`
+grows unbounded — it was 7 GB here; it is a cache, safe to delete.
+
 ### Plugin host (D21)
 
 - Invariant: **JS does not block the first frame** — not "JS never starts at boot."
