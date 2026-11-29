@@ -461,6 +461,52 @@ harness.
 
 ---
 
+## 7b. A native extension host (no Node, same wire)
+
+`native/ext_host.jac` is a Jac extension host: the `pi` facade an extension
+calls (`registerTool`, `registerCommand`, `on`, providers, shortcuts, flags,
+session name, messages/entries, `exec`, `setModel`, `setThinkingLevel`), a
+`ctx`/`ui` value for handlers, and the JSON-lines protocol the Node sidecar
+already speaks — `host_hello`, `ext_load` → `ext_loaded`, `cmd_invoke` →
+`cmd_result`, `hook_fire` → `hook_done`, `tool_invoke` → `tool_result`,
+`host_goodbye`. Verified end to end against `native/examples/hello.jac`:
+
+```
+$ printf '<ext_load>\n<cmd_invoke>\n<hook_fire>\n<tool_invoke>\n<host_goodbye>\n' | ./hello_ext
+ext_loaded  tools: [say]  commands: [hi]
+cmd_result  "hi  bob"
+hook_done   verdict {"systemPrompt": "be brief"}
+tool_result "hello jackal"
+```
+
+`scripts/build-native-ext.sh <ext.jac>` builds one, after the JavaScript gate
+(§7a): gate → require a top-level `activate(pi)` → **concatenate host +
+extension into one file** → `neojac build` under the memory cap. Measured:
+**5.4 s, 4.9 MB**.
+
+Why one file matters — the same host compiled three ways:
+
+| shape | binary |
+|---|---|
+| single file (host + extension concatenated) | **4.9 MB** |
+| host importing the extension as a local `.jac` module | **125 MB** |
+| anything with a Node/npm link | 141 MB |
+
+The 125 MB is not Node: `import from "./x.jac"` takes neojac's multi-module
+path, which falls back to the interpreted runtime. Inside a proper project
+(`jac.toml` + `archwire.jac`) modules compile natively, but an extension binary
+is not a project, so the build script concatenates instead. Keep a native
+extension to a single file with no imports beyond the stdlib.
+
+What is not there yet: the harness still spawns the sidecar only
+(`ensure_node_host`). Spawning a native binary is a `host_kind = "native"`
+branch beside it — `_node_alive`, `dispose_bridge`, `host_status` and
+`maybe_reap_idle` all key off `host_kind`, and the protocol needs no change at
+all. That is the next commit; until then the native host is exercised by the
+binary-level protocol test above.
+
+---
+
 ## 8. Landed so far, and what is next
 
 Landed, each with tests (see §2.1 for what it changed):

@@ -321,6 +321,12 @@ scripts/port-extension.sh <ext.ts|dir>          # port then gate; keeps nothing 
 python3 scripts/jac-extension-gate.py <scope>   # the gate alone
 ```
 
+`native/ext_host.jac` is the Jac-side extension host (the `pi` facade + the same
+JSON-lines wire the Node sidecar speaks); `scripts/build-native-ext.sh <ext.jac>`
+builds one in ~5 s to ~4.9 MB. **Keep a native extension to a single file**: a
+local `.jac` import (`import from "./x.jac"`) takes neojac's multi-module path
+and produces a 125 MB binary instead of 5 MB.
+
 A pure-Jac extension builds on its own in 1.5 s / 369 MB to a 1.35 MB binary;
 the same program with one JS import is 95 s / 1850 MB / 141 MB. Golden rule: if
 it needs JavaScript it is a `.ts` extension and belongs in `app/plugin_host/`.
