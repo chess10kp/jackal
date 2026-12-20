@@ -162,7 +162,7 @@ in the adjacent `impl/` directory.
 |----------|---------|---------|
 | `JACKAL_MODEL` | `agent/session_state.jac` | Default model override (`mock` for offline) |
 | `JACKAL_CONTEXT_MAX` | `session_turn`, `tui/commands` | Context window cap |
-| `JACKAL_AGENT_DIR` | auth, skills, chains, openai accounts | Bundle dir: `auth.json`, `openai-accounts.json`, skills, catalogs. Run scripts default it to `<repo>/pi` |
+| `JACKAL_AGENT_DIR` | auth, skills, chains, openai accounts | Bundle dir: `auth.json`, `openai-accounts.json`, skills, catalogs. Unset, it defaults to `~/.jackal` |
 | `JACKAL_ROOT` | `skills.jac`, `chains.jac` | Repo-root fallback for catalogs |
 | `JACKAL_NODE_BIN` | `plugin_bridge_support` | Node binary for the plugin sidecar |
 | `JACKAL_LOG` | `agent/logging.jac` | Structured JSONL debug log. `1` → `<cwd>/.jackal/logs/<date>-<pid>.jsonl`; any other value is a sink path. Unset/`0` = off |

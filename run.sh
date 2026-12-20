@@ -21,7 +21,6 @@ REPO_ROOT="$PWD"
 
 # Auth/skills/chains catalogs live in the repo, not in app/.
 export JACKAL_ROOT="$REPO_ROOT"
-export JACKAL_AGENT_DIR="${JACKAL_AGENT_DIR:-$REPO_ROOT/pi}"
 unset JAC_HANDOFF
 
 case "${JACKAL_ENTRY:-tui}" in

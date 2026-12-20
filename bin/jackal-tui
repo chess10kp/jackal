@@ -3,7 +3,6 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export JACKAL_ROOT="$REPO_ROOT"
-export JACKAL_AGENT_DIR="${JACKAL_AGENT_DIR:-$REPO_ROOT/pi}"
 BIN="$REPO_ROOT/app/.jac/bin/jackal-tui"
 if [[ ! -x "$BIN" ]]; then
   echo "missing $BIN — build once: cd $REPO_ROOT/app && neojac build jackal_tui -o .jac/bin/jackal-tui --release" >&2
