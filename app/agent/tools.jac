@@ -1,3 +1,6 @@
+"""Agent file, shell, and Jac toolchain tools with sandbox-root path checks and a skill read allowlist."""
+
+import from osprey.core.edit { apply_edit }
 import os;
 import subprocess;
 import tempfile;

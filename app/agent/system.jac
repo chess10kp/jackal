@@ -1,3 +1,5 @@
+"""Defines the system prompt giving Jackal its identity, current working directory, and file-editing rules."""
+
 import os;
 
 glob SYSTEM_PROMPT: str = (

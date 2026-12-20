@@ -1,3 +1,5 @@
+"""Stores and locks OpenAI OAuth account records, refreshing access tokens and managing the active account selection."""
+
 import os;
 import json;
 import time;

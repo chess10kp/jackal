@@ -1,3 +1,5 @@
+"""Launches the Jackal TUI shell via the jac runtime, setting repo environment variables and forwarding CLI arguments."""
+
 import os;
 import shutil;
 import subprocess;

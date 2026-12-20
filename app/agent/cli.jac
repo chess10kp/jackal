@@ -1,3 +1,5 @@
+"""Command-line argument parsing for Jackal: usage text, option flags, validation, and prompt assembly from stdin."""
+
 glob CLI_VERSION: str = "0.1.0";
 
 glob OUTPUT_FORMATS: list[str] = ["text", "json", "stream-json"];

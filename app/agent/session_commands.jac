@@ -1,3 +1,5 @@
+"""Session-facing API for chat history, turn cancellation, plugin commands and shortcuts, and JSON event output."""
+
 import sys;
 import json;
 

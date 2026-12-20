@@ -1,3 +1,5 @@
+"""Extension declarations and status: parses project .jackal extension configs and resolves sidecar decl paths."""
+
 import json;
 import os;
 import time;

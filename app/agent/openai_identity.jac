@@ -1,3 +1,5 @@
+"""Validates OpenAI RS256 ID tokens against a JWKS, checking signature, client ID, nonce, subject, and expiry."""
+
 import base64;
 import json;
 import time;

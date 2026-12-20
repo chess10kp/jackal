@@ -1,10 +1,12 @@
+"""Process-wide session state: conversation history, model and thinking settings, turn stats, and plugin/MCP status."""
+
 import os;
 import json;
 
 obj SessionPlugins {
     has session_id: str = "session",
         cwd: str = "",
-        bridge: PluginBridge | None = None,
+        bridge: any = None,
         reg: any = None,
         decls: list[any] = [],
         loaded: int = 0,

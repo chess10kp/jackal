@@ -4,7 +4,7 @@ Jac-native terminal coding agent.
 
 > **Native-first (current truth):** the all-Jac harness under `app/` **is**
 > Jackal — a native agent loop, a custom differential TUI (`app/tui/` LiveShell
-> + `app/ui/` OSP framework), and a Pi-compatible Node sidecar for JavaScript
+> + the Osprey OSP framework, a NeoJac package), and a Pi-compatible Node sidecar for JavaScript
 > extensions (`app/plugin_host/`). It is compiled with **neojac 0.5.3** in the
 > neojac 0.5 project format: declarations in `*.jac`, bodies in
 > `impl/*.impl.jac`, cross-module imports in `app/archwire.jac`. The old
@@ -33,15 +33,19 @@ Jac-native terminal coding agent.
 
 1. **Commit** after each feature or bugfix (unless the user says otherwise).
    Add explicit paths; this tree has carried unrelated working-tree changes.
-2. **Use neojac 0.5.3.** `neojac build`, `neojac test`, `neojac check`,
+2. **Use neojac 0.6.16** (Osprey, the UI framework, needs 0.6's layer rules). `neojac build`, `neojac test`, `neojac check`,
    `neojac fmt` — from `app/` (the neojac project root). Do not run
    `scripts/setup-vendor-jac.sh`, `scripts/setup-macos.sh`, `scripts/test.sh`,
    or `jac build`: they target the retired `jac` toolchain and cannot run here.
    Do **not** build with `neojac-0.3.2`; it rewrites sources into a different
    layout and the next build fails with E1141/E2097.
-3. **Respect the 0.5 project layout.** Put function bodies in
-   `impl/X.impl.jac`, not back into `X.jac`; put cross-module imports/wires in
-   `app/archwire.jac`. Run `neojac fmt` when in doubt — it owns the split.
+3. **Respect the 0.6 project layout.** Put function bodies in
+   `impl/X.impl.jac`, not back into `X.jac`; put cross-module wires in
+   `app/archwire.jac`, and place each new module in a layer there. Every module
+   opens with a docstring. Run `neojac fmt` when in doubt — it owns the split.
+   The UI framework is the Osprey package (`[packages] osprey` in `app/jac.toml`):
+   import it in the module that uses it (`import from osprey.ui.renderer { ... }`);
+   a package can't be a wire's provider. Framework changes go to chess10kp/osprey.
 4. **Placement discipline.** `app/jac.toml` sets `[placement] default =
    "native"` with explicit `[placement.pins]`. Change a pin only in a
    deliberate commit with a stated reason, and keep `neojac build` green.
@@ -69,10 +73,10 @@ JACKAL_ENTRY=main ./run.sh --json         # CLI/REPL frontend
 ./bin/jackal -p "hello"                   # pre-built CLI/REPL
 
 cd app
-neojac build tui/shell.jac -o .jac/bin/jackal-tui --release
-neojac build main.jac      -o .jac/bin/jackal     --release
+neojac build jackal_tui -o .jac/bin/jackal-tui --release
+neojac build jackal     -o .jac/bin/jackal     --release
 neojac test agent/auth.jac                # one module
-neojac test agent ui tui                  # several trees (run in parallel by the runner)
+neojac test agent tui                  # several trees (run in parallel by the runner)
 ```
 
 - Builds are content-hash cached: an unchanged tree rebuilds in under 0.1 s and
@@ -116,9 +120,9 @@ app/agent/  session host
     sessions/tasks/checkpoints/skills/subagents/chains, plugin bridge + hooks
     │
     ▼
-app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
-         screen/transcript/editor, layout engine via constraints/, markup,
-         markdown, focus, gates, keybinding probe, widgets)
+osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
+         vt_screen, renderer, screen/transcript/editor, constraint layout engine,
+         markup, markdown, focus, gates)
 ```
 
 - **Placement:** `[placement.pins]` in `app/jac.toml` is the single source of
@@ -139,7 +143,7 @@ app/ui/  OSP differential-TUI framework (terminal + vt_screen, renderer,
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
 | `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
-| `app/ui/` | OSP framework: model/mutation/bindings/events, terminal + `vt_screen` (pyte replacement), renderer/screen/transcript/editor, layout (+measure/quantize/compile), markup/markdown_proj, focus, gates, keybinding_probe, widgets, `fuzzy.jac` (reusable ranked subsequence finder behind every picker and slash completion), `paint_style.jac` (per-line styled spans used by the renderer) |
+| `app/ui/` | Jackal's own demo shells and probes on top of Osprey (`demo_live_shell*`, `demo_complex_shell*`, `keybinding_probe`, `n1_acceptance`). The framework itself (model, terminal, `vt_screen`, renderer, layout, `fuzzy`, `paint_style`, ...) is the Osprey package: chess10kp/osprey |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
 | `app/cordis/core.jac` | Cordis-style composition core (revertible effects + reactive coeffects) |

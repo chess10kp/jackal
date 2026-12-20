@@ -1,3 +1,5 @@
+"""Agent-facing tools for managing the task list, loading skills, and spawning subagents with filtered tool access."""
+
 import os;
 import json;
 

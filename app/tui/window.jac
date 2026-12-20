@@ -1,3 +1,7 @@
+"""Box-drawn popup window state and rendering, with padded framing and a scrolling selection view for list rows."""
+
+import from osprey.ui.width { display_width, truncate_text }
+
 obj WindowSpec {
     has title: str = "",
         width: int = 46,

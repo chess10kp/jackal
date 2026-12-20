@@ -1,3 +1,5 @@
+"""Local threaded SSE test server that streams a canned chat completion or simulates flaky and failing upstreams."""
+
 import http.server;
 import from http.server { ThreadingHTTPServer }
 import threading;

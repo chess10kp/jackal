@@ -1,3 +1,5 @@
+"""Auto-compaction config loading and threshold checks, plus mechanical and LLM-based conversation summarization."""
+
 import json;
 import os;
 
@@ -5,9 +7,7 @@ def _path_abspath(p: str) -> str;
 
 def _path_dirname(p: str) -> str;
 
-glob CHARS_PER_TOKEN: int = 4,
-     DEFAULT_CONTEXT_MAX: int = 128000,
-     SUMMARY_RESERVE_TOKENS: int = 8192;
+glob SUMMARY_RESERVE_TOKENS: int = 8192;
 
 glob DEFAULT_AUTO_COMPACT: dict[str, any] = {
     "enabled": True,
@@ -17,15 +17,6 @@ glob DEFAULT_AUTO_COMPACT: dict[str, any] = {
     "strategy": "llm",
 };
 
-def estimate_tokens(text: str) -> int;
-
-def _message_to_text(message: dict[str, any]) -> str;
-
-def estimate_messages_tokens(messages: list[dict[str, any]]) -> int;
-
-def compute_context_usage(
-    messages: list[dict[str, any]], context_max_override: any = None
-) -> dict[str, int];
 def load_project_config(cwd: str) -> dict[str, any];
 
 def resolve_auto_compact_config(

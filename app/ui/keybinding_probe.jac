@@ -1,3 +1,5 @@
+"""Test harness that simulates the shell key handler and registers fake extension shortcuts to probe keybindings."""
+
 obj KeyProbeShell {
     has running: bool = True,
         dirty: bool = False,

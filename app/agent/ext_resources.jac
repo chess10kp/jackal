@@ -1,3 +1,5 @@
+"""Collects and resolves skill, prompt, and theme paths declared by extensions, tracking warnings for unsupported ones."""
+
 import os;
 
 glob EXT_SKILL_PATHS: list[str] = [],

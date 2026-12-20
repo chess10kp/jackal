@@ -1,3 +1,5 @@
+"""Web search and fetch tools with SSRF-safe URL validation, redirect checks, and HTML-to-text extraction."""
+
 import re;
 import json;
 import html;

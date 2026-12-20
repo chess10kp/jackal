@@ -1,3 +1,5 @@
+"""Persistent per-project task list stored in .jackal/tasks.json, with load, save, add, remove, update and formatting."""
+
 import os;
 import json;
 import uuid;

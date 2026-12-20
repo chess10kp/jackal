@@ -1,3 +1,5 @@
+"""Core plugin bridge state and tool invocation routing to a Node.js or fake JS plugin host for a session."""
+
 import json;
 
 obj PluginBridge {

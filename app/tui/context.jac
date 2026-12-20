@@ -1,3 +1,7 @@
+"""Indexes and fuzzy-searches workspace files with frecency ranking to power @-mention completion and context pickers."""
+
+import from osprey.ui.fuzzy { fuzzy_match }
+import from osprey.ui.width { truncate_text }
 import os;
 import re;
 import json;

@@ -1,3 +1,5 @@
+"""Thread-safe queue of extension UI prompts (select, confirm, input) with correlation IDs, timeouts, and cancellation."""
+
 import threading;
 
 obj UiInteraction {

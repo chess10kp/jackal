@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch the Jackal TUI as a native executable built by neojac.
 #
-# `neojac build` compiles app/tui/shell.jac (and everything it imports) into
+# `neojac build jackal_tui` compiles the TUI app (app/tui/launch.jac and what it imports) into
 # one self-contained binary. Reuse it until a build is explicitly requested.
 #
 #   ./run.sh               run the TUI (build only if binary missing)
@@ -25,8 +25,8 @@ export JACKAL_AGENT_DIR="${JACKAL_AGENT_DIR:-$REPO_ROOT/pi}"
 unset JAC_HANDOFF
 
 case "${JACKAL_ENTRY:-tui}" in
-  tui)  src="tui/shell.jac"; out="jackal-tui" ;;
-  main) src="main.jac";      out="jackal" ;;
+  tui)  app="jackal_tui"; out="jackal-tui" ;;
+  main) app="jackal";      out="jackal" ;;
   *) echo "JACKAL_ENTRY must be tui or main" >&2; exit 2 ;;
 esac
 
@@ -48,6 +48,6 @@ if [[ "${JACKAL_FORCE_BUILD:-0}" == "1" ]] || [[ ! -x "$bin" ]]; then
   if [[ "${JACKAL_RELEASE:-1}" != "0" ]]; then
     build_flags+=(--release)
   fi
-  "$NEOJAC" build "$src" -o "$bin" "${build_flags[@]}"
+  "$NEOJAC" build "$app" -o "$bin" "${build_flags[@]}"
 fi
 exec "$bin" "$@"

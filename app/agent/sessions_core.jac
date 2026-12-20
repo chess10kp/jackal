@@ -1,3 +1,5 @@
+"""Persists chat sessions under .jackal/sessions as JSONL transcripts with an index, compaction, and legacy support."""
+
 import os;
 import json;
 import time;

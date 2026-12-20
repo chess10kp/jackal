@@ -1,3 +1,5 @@
+"""Parses @file mentions with line ranges and inline commands, expanding them into context for agent prompts."""
+
 import os;
 import re;
 import subprocess;

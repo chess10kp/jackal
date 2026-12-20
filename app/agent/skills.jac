@@ -1,3 +1,5 @@
+"""Loads and caches agent skills, formats them into the system prompt catalog, and expands /skill: commands."""
+
 import os;
 import tempfile;
 import shutil;

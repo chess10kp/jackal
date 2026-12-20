@@ -1,3 +1,5 @@
+"""Fires plugin bridge hook events and gates tool calls, tool results, input, context, and agent start on verdicts."""
+
 import json;
 
 def _absorb_hook_results(bridge: PluginBridge, results: list[any]);

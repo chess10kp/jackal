@@ -3,6 +3,10 @@ name = "jackal"
 version = "0.1.0"
 description = "Jackal - all-Jac na-codespace coding agent harness"
 entry-point = "main"
+exclude = ["plugin_host", "plugin_host/*", "e2e/fixtures", "e2e/fixtures/*"]
+
+[packages]
+osprey = { git = "https://github.com/chess10kp/osprey.git", rev = "66c958250e6b8b747351921c092af3173885f76c" }
 
 # Model config for the ambient `llm` builtin. api_key here is a fallback;
 # provider env vars (e.g. OPENROUTER_API_KEY) take precedence.

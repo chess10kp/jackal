@@ -1,3 +1,6 @@
+"""End-to-end test harness that builds Jackal, runs it in sandboxed projects, and drives its TUI over a PTY."""
+
+import from osprey.ui.emulated_terminal { EmulatedTerminal }
 import os;
 import sys;
 import json;

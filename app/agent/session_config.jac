@@ -1,3 +1,5 @@
+"""Session configuration for MCP server loading, health, and tool registration plus model and thinking-level preferences."""
+
 import os;
 import json;
 import time;

@@ -1,3 +1,5 @@
+"""Scans impl sources for fired Pi hook events and reports any not declared in the Pi compatibility surface."""
+
 import json;
 import os;
 import re;

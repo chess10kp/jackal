@@ -1,3 +1,5 @@
+"""OpenAI Responses API client that routes by JWT claims, builds request bodies, and normalizes streamed events."""
+
 import json;
 import urllib.request;
 import urllib.error;

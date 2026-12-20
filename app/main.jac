@@ -1,3 +1,5 @@
+"""CLI entry point that parses options, boots the session, and runs the interactive, JSON, or print-mode loop."""
+
 import sys;
 import os;
 import json;

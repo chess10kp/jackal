@@ -1,3 +1,5 @@
+"""MCP client that runs JSON-RPC sessions with tool servers over stdio or HTTP to list and call tools and prompts."""
+
 import json;
 import os;
 import shutil;

@@ -1,3 +1,5 @@
+"""Manages the plugin bridge's Node sidecar host lifecycle: spawning, health status, idle reaping, restart, and disposal."""
+
 import os;
 import subprocess;
 import time;

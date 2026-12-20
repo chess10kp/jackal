@@ -1,3 +1,5 @@
+"""Discovers, parses, and catalogs .chain.md agent chain definitions from project and user chain directories."""
+
 import os;
 import re;
 def list_chain_files(dir_path: str) -> list[str];

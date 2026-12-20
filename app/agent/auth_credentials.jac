@@ -1,3 +1,5 @@
+"""Loads, merges, validates, and saves provider credentials in auth.json, including expiry checks and auth status."""
+
 import os;
 import json;
 import stat;

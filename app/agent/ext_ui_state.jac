@@ -1,3 +1,5 @@
+"""Holds extension-driven UI state for status, footer, title, and theme, absorbing UI events and exposing snapshots."""
+
 glob EXT_STATUS: dict[str, str] = {},
      EXT_FOOTER: str = "",
      EXT_TITLE: str = "",

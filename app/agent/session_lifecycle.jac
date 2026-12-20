@@ -1,3 +1,5 @@
+"""Boots and disposes agent sessions, loading extensions and skills, resolving project trust, and queuing prompts."""
+
 import os;
 import time;
 

@@ -1,3 +1,5 @@
+"""Stdio JSON-line I/O for the Node plugin host: writing envelopes, reader thread, correlation waits, and UI requests."""
+
 import json;
 import queue;
 import threading;

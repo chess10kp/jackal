@@ -1,3 +1,5 @@
+"""Reads pi agent settings and models.json to resolve the default model, OpenAI base URL, and provider model lists."""
+
 import os;
 import json;
 

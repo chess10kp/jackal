@@ -1,3 +1,5 @@
+"""Plugin bridge feature calls for markdown transforms, extension traffic, session naming, models, and rendering."""
+
 import json;
 
 def transform_markdown(

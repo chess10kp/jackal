@@ -1,3 +1,14 @@
+"""N1 acceptance scenarios for the TUI shell covering first paint, resize, cancel, escape timeout and terminal restore."""
+
+import from osprey.ui.host { create_host_loop, host_events_to_effects, note_interrupt, run_host_tick }
+import from osprey.ui.input { InputNormalizer, KeyEvent }
+import from osprey.ui.layout_types { LayoutSpec, fill_axis, fixed_axis, grow_axis }
+import from osprey.ui.renderer { Renderer, create_renderer, mark_semantic_dirty, render_frame, set_node_content, set_node_contract }
+import from osprey.ui.runtime { create_session, dispose_session }
+import from osprey.ui.screen { ShellScreen, build_main_shell, shell_cancel, shell_ids, shell_insert_text, shell_resize }
+import from osprey.ui.terminal { ProcessTerminal }
+import from osprey.ui.virtual_terminal { VirtualTerminal }
+
 obj N1Result {
     has name: str = "",
         ok: bool = False,

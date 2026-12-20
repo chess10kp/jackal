@@ -1,3 +1,5 @@
+"""In-memory fake plugin host recording handlers, listeners, renderers, and providers for tests, with fixed caps."""
+
 glob FAKE_HOST_CAPS: list[str] = [
          "tools",
          "cancel",

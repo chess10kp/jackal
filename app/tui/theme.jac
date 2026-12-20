@@ -1,3 +1,9 @@
+"""Terminal colour theme palette, role styling, spinner glyphs, and line paints for transcript, header, and prompt."""
+
+import from osprey.ui.cells { StyleAttrs }
+import from osprey.ui.paint_style { LinePaint }
+import from osprey.ui.width { display_width }
+
 glob THEME_ACCENT: int = 111,
      THEME_ACCENT_SOFT: int = 147,
      THEME_USER: int = 109,

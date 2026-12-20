@@ -1,3 +1,7 @@
+"""Opens and closes picker windows in the live shell and filters their options by fuzzy-ranked search text."""
+
+import from osprey.ui.fuzzy { fuzzy_rank }
+
 def _open_picker(
     app: LiveShell,
     title: str,

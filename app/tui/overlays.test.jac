@@ -4,7 +4,7 @@ import tempfile;
 import shutil;
 import json;
 
-import from ui.width { display_width, truncate_text }
+import from osprey.ui.width { display_width, truncate_text }
 import from agent.tasks { load_tasks, format_tasks_list, task_counts, add_task }
 import from agent.checkpoints { create_checkpoint, list_checkpoints, format_checkpoint_overlay_row }
 import from agent.skills { load_skills_from_dir, _load_ignore_rules, _match_ignore_pattern }

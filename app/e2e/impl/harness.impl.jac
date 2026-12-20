@@ -38,15 +38,16 @@ impl native_bin(entry_mod: str) -> str {
     if out in _built_bins {
         return out;
     }
+    app_name: str = "jackal_tui" if entry_mod.startswith("tui") else "jackal";
     r = subprocess.run(
-        [jac_bin(), "build", entry_mod, "-o", out],
+        [jac_bin(), "build", app_name, "-o", out],
         cwd=app_dir(),
         capture_output=True,
         text=True,
         timeout=1800,
     );
     if r.returncode != 0 {
-        raise RuntimeError("e2e: neojac build " + entry_mod + " failed:\n" + r.stdout + r.stderr);
+        raise RuntimeError("e2e: neojac build " + app_name + " failed:\n" + r.stdout + r.stderr);
     }
     _built_bins.append(out);
     os.environ[env_key] = out;

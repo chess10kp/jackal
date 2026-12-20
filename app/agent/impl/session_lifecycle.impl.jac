@@ -129,7 +129,7 @@ impl _warm_sidecar(base_cwd: str) {
         plugins.ready = True;
         plugins.detail = "";
         plugins.t_ext_ready = time.time();
-        plugins.commands.update(bridge.commands);
+        plugins.commands.update((bridge as PluginBridge).commands);
         fire_hook(bridge as PluginBridge, "session_start", {"session_id": plugins.session_id});
         discovered: list[any] = fire_hook(
             bridge as PluginBridge, "resources_discover", {"cwd": base_cwd, "reason": "startup"}

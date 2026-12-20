@@ -1,3 +1,5 @@
+"""Runs the ChatGPT OAuth browser sign-in and logout flow with PKCE, a local callback server, and pollable status events."""
+
 import secrets;
 import base64;
 import hashlib;

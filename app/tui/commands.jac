@@ -1,3 +1,6 @@
+"""Slash command dispatch, session resume, extension UI modals, and the interactive MCP server manager window."""
+
+import from osprey.ui.transcript { apply_transcript_revision }
 import os;
 import threading;
 import queue;

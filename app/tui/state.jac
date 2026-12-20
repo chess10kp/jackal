@@ -1,3 +1,12 @@
+"""Live shell state for the TUI, holding transcript, streaming, window, slash-command and file-explorer settings."""
+
+import from osprey.ui.input { InputNormalizer }
+import from osprey.ui.renderer { Renderer }
+import from osprey.ui.runtime { UiSession }
+import from osprey.ui.screen { ShellScreen }
+import from osprey.ui.terminal { Terminal }
+import from osprey.ui.transcript { TranscriptMessage, TranscriptProjection }
+
 glob _EXPLORER_SKIP_DIRS: list[str] = [
          "node_modules",
          "__pycache__",

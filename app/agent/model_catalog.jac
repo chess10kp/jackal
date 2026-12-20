@@ -1,3 +1,5 @@
+"""Fetches, caches, and merges per-provider model catalogs with TTL-based background refresh and static fallbacks."""
+
 import os;
 import time;
 import json;

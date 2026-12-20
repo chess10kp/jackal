@@ -1,3 +1,5 @@
+"""Tool registry that registers native and JS extension tools, looks them up, exports specs, and invokes them."""
+
 obj RegisteredTool {
     has name: str = "",
         description: str = "",

@@ -1,3 +1,5 @@
+"""Helpers for loading agent skill files: path utilities, YAML frontmatter parsing, ignore rules, and validation."""
+
 import os;
 import re;
 import fnmatch;

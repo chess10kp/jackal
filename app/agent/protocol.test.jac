@@ -1,6 +1,6 @@
-import from ui.runtime { create_session, dispose_session }
+import from osprey.ui.runtime { create_session, dispose_session }
 
-import from ui.screen { build_main_shell }
+import from osprey.ui.screen { build_main_shell }
 
 test "make_envelope carries versioned identity fields" {
     env = make_envelope(

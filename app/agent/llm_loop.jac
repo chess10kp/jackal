@@ -1,3 +1,5 @@
+"""Runs the ReAct tool-calling loop over an LLM transport with retries, cancellation, result capping, and plugin hooks."""
+
 import json;
 import time;
 

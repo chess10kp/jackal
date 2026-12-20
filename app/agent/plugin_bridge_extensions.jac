@@ -1,3 +1,5 @@
+"""Plugin bridge extension lifecycle: loading, capability checks, unloading, and command, shortcut, and tool dispatch."""
+
 import os;
 
 def load_extension(

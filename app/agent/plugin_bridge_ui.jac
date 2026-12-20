@@ -1,3 +1,5 @@
+"""Polls, answers, and cancels pending plugin UI interaction requests on the bridge, expiring timed-out ones."""
+
 import time;
 
 def poll_ui_request(bridge: PluginBridge) -> dict[str, any] | None;

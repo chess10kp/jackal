@@ -1,3 +1,5 @@
+"""Session-level model and thinking-level state, with setters that update globals only when changes are accepted."""
+
 glob model: str = get_model_state(),
      thinking_level: str = get_thinking_level_state();
 def set_model(name: str) -> str;

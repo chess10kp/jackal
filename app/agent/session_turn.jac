@@ -1,3 +1,5 @@
+"""Runs a single agent turn with event rendering, plugin tool hooks, extension traffic, and history compaction."""
+
 import sys;
 import os;
 import time;

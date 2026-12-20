@@ -1,3 +1,5 @@
+"""Env-configured structured JSONL logging with level filtering, safe payload truncation, and log file parsing."""
+
 import os;
 import json;
 import datetime;

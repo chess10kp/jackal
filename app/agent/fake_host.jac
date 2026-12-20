@@ -1,3 +1,5 @@
+"""In-process fake plugin host for tests that registers commands, shortcuts, listeners, and providers on a bridge."""
+
 import time;
 
 def touch_bridge(bridge: any);

@@ -1,3 +1,5 @@
+"""Creates, lists, loads, restores, and deletes conversation checkpoints with file snapshots under .jackal/checkpoints."""
+
 import os;
 import json;
 import shutil;

@@ -1,3 +1,5 @@
+"""Imports Pi agent credentials and config into Jackal, pruning duplicate auth entries and reporting account status."""
+
 import os;
 import json;
 import base64;

@@ -1,3 +1,5 @@
+"""Builds the static, session, and live context payloads sent to plugins, including mode, theme, and session state."""
+
 import os;
 
 def current_mode -> str;

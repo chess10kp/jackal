@@ -1,3 +1,16 @@
+"""Runs an end-to-end demo of the main shell UI, exercising transcript, streaming, and rendering, and reports results."""
+
+import from osprey.ui.bindings { is_empty }
+import from osprey.ui.inspect { dump_bindings, dump_graph, dump_lifetimes, validate_invariants }
+import from osprey.ui.layout_types { LayoutSpec, fill_axis, fixed_axis, grow_axis }
+import from osprey.ui.model { node_id }
+import from osprey.ui.progress_bar { ProgressBar, SetProgress, render_progress }
+import from osprey.ui.renderer { create_renderer, frame_used_full_clear, mark_layout_dirty, mark_semantic_dirty, render_frame, request_cursor, set_node_content, set_node_contract }
+import from osprey.ui.runtime { create_session, dispose_session }
+import from osprey.ui.runtime_jids { ui_jids_reachable_from_persistent_root }
+import from osprey.ui.screen { build_main_shell, install_shell_contracts, shell_close_approval, shell_ids, shell_insert_text, shell_open_approval, shell_resize, shell_submit }
+import from osprey.ui.transcript { TranscriptMessage, apply_transcript_revision, bind_transcript, materialize_visible, set_follow_tail }
+import from osprey.ui.virtual_terminal { VirtualTerminal }
 import from time { perf_counter }
 
 obj DemoStep {

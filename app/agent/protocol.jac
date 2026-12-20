@@ -1,3 +1,7 @@
+"""Event envelope protocol with a bounded coalescing queue, cancellation tokens, and an adapter that drives the UI."""
+
+import from osprey.ui.screen { ShellScreen }
+
 obj Envelope {
     has version: int = 1,
         session_id: str = "",
