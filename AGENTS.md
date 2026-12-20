@@ -33,7 +33,7 @@ Jac-native terminal coding agent.
 
 1. **Commit** after each feature or bugfix (unless the user says otherwise).
    Add explicit paths; this tree has carried unrelated working-tree changes.
-2. **Use neojac 0.6.16** (Osprey, the UI framework, needs 0.6's layer rules). `neojac build`, `neojac test`, `neojac check`,
+2. **Use neojac 0.7.1** (verified; Osprey, the UI framework, needs 0.6+ layer rules). `neojac build`, `neojac test`, `neojac check`,
    `neojac fmt` — from `app/` (the neojac project root). Do not run
    `scripts/setup-vendor-jac.sh`, `scripts/setup-macos.sh`, `scripts/test.sh`,
    or `jac build`: they target the retired `jac` toolchain and cannot run here.
