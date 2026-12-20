@@ -65,8 +65,8 @@ installs it as `./jac`, then runs `jac install` in `app/` for the `[dependencies
 entries. The binary is self-contained (bundled runtime, no Python/pip) and
 `macos-x86_64` is not shipped by upstream (#8805), so the script refuses Intel Macs.
 
-Startup: `./run.sh` builds with **neojac** and execs the native binary under
-`app/.jac/bin/`. The workspace `./jac` from setup is for `jac build` / per-module
+Startup: `./bin/jackal-tui` execs the native binary under `app/.jac/bin/`
+(build it with `neojac build jackal_tui -o .jac/bin/jackal-tui --release`). The workspace `./jac` from setup is for `jac build` / per-module
 tests, not for launching the agent UI.
 
 ## Editing rules

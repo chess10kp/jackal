@@ -67,8 +67,7 @@ Jac-native terminal coding agent.
 ## Build and run
 
 ```bash
-./run.sh                                  # TUI: neojac build if missing, then exec
-JACKAL_ENTRY=main ./run.sh --json         # CLI/REPL frontend
+(cd app && neojac build jackal_tui -o .jac/bin/jackal-tui --release)   # build once
 ./bin/jackal-tui                          # pre-built TUI (no neojac)
 ./bin/jackal -p "hello"                   # pre-built CLI/REPL
 
@@ -87,7 +86,7 @@ neojac test agent tui                  # several trees (run in parallel by the r
   Run `app/e2e/*` **serially** — those suites shell out to `neojac build`, and
   concurrent memory pressure makes clang die
   (`clang integrated assembler command failed with exit code 135`).
-- `run.sh`/`bin/*` export `JACKAL_ROOT=<repo>`. Auth state lives in
+- `bin/*` export `JACKAL_ROOT=<repo>`. Auth state lives in
   `JACKAL_AGENT_DIR`, which defaults to `~/.jackal`; skill discovery falls back
   to `JACKAL_ROOT`.
 

@@ -4,7 +4,7 @@ Jackal supports ChatGPT account sign-in through OpenAI's documented open-source 
 
 ## Use it
 
-1. Start the TUI with `./run.sh` and enter `/login openai`, or select **Continue with ChatGPT** from `/login`.
+1. Start the TUI with `./bin/jackal-tui` and enter `/login openai`, or select **Continue with ChatGPT** from `/login`.
 2. Complete authorization in the browser. If the browser does not open, use the URL shown in the terminal. Sign-in expires after five minutes; `/login cancel` cancels it.
 3. Use `/model` to choose an `openai/<slug>` model from your account's catalog. Display names appear beside the model commands.
 4. `/login openai` also opens the saved-account picker. Choose an existing registration, add another account, or authorize the selected account again. `/login openai new` starts a new registration directly.

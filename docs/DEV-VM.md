@@ -6,7 +6,7 @@ Checkout: `/data/home/repos/jackal` (`~/repos/jackal`).
 ```bash
 instabox ssh jackal-extra-1
 cd ~/repos/jackal
-./run.sh
+./bin/jackal-tui
 # Headless:
 JACKAL_MODEL=mock ./bin/jackal -p "hello"
 ```
@@ -29,7 +29,7 @@ and verified 2026-11-27):
 - `/data/home/repos/jackal/app/.jac/bin/jackal-tui`
 - `/data/home/repos/jackal/app/.jac/bin/jackal`
 
-Use them through `./run.sh` or `./bin/jackal[-tui]`. Do **not** build this tree
+Use them through `./bin/jackal[-tui]`. Do **not** build this tree
 with the separately installed 0.3.2: it rewrites project sources and generates
 `implementation`/`archwire` files, and a second build then fails with
 E1141/E2097 on the generated `plugin_host` wires.
