@@ -242,7 +242,12 @@ test "tool defs are openai function shape" {
 
 test "request body omits reasoning when thinking unset" {
     t = Transport(model="test-model");
-    assert t._build_body([], []) == {"model": "test-model", "messages": [], "stream": True};
+    assert t._build_body([], []) == {
+        "model": "test-model",
+        "messages": [],
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    };
 }
 
 test "request body carries reasoning effort when thinking set" {
@@ -251,6 +256,7 @@ test "request body carries reasoning effort when thinking set" {
         "model": "test-model",
         "messages": [{"role": "user", "content": "hi"}],
         "stream": True,
+        "stream_options": {"include_usage": True},
         "tools": [{"type": "function"}],
         "reasoning": {"effort": "high"},
     };
@@ -554,6 +560,48 @@ test "_open_stream fires hook before the first delta from a live SSE server" {
     }
 }
 
+test "_open_stream yields usage and appends it to JACKAL_USAGE_LOG" {
+    log_path: str = "/tmp/jackal_usage_test.jsonl";
+    if os.path.exists(log_path) {
+        os.remove(log_path);
+    }
+    os.environ["JACKAL_USAGE_LOG"] = log_path;
+    server: any = make_sse_server("usage");
+    try {
+        t = Transport(
+            base_url=f"http://127.0.0.1:{server.server_port}",
+            model="test-model",
+            role="subagent",
+        );
+        texts: list[str] = [];
+        usages: list[dict[str, any]] = [];
+        for chunk in t.stream([{"role": "user", "content": "hi"}], []) {
+            if "content" in chunk {
+                texts.append(chunk["content"]);
+            }
+            if "usage" in chunk {
+                usages.append(dict(chunk["usage"]));
+            }
+        }
+        assert texts == ["hello"];
+        assert len(usages) == 1;
+        assert usages[0]["prompt_tokens"] == 12;
+        fh: any = open(log_path, "r", encoding="utf-8");
+        lines: list[str] = fh.read().strip().split("\n");
+        fh.close();
+        assert len(lines) == 1;
+        row: any = json.loads(lines[0]);
+        assert row["role"] == "subagent";
+        assert row["model"] == "test-model";
+        assert row["prompt_tokens"] == 12;
+        assert row["completion_tokens"] == 3;
+        assert row["cached_tokens"] == 5;
+    } finally {
+        os.environ.pop("JACKAL_USAGE_LOG", None);
+        server.shutdown();
+    }
+}
+
 test "_open_stream fires the hook even when the provider answers non-200" {
     statuses: list[int] = [];
     def _cap(data: dict[str, any], ctx: any) -> str {
@@ -593,6 +641,7 @@ import from .plugin_bridge { PluginBridge }
 import from .registry { create_registry, ToolRegistry }
 import from .fake_host { register_fake_listener }
 import os;
+import json;
 import shutil;
 import tempfile;
 import from .auth_credentials { resolve_auth_path, save_auth_file }

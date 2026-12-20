@@ -17,6 +17,10 @@ impl _SSEHandler.do_POST {
     self.end_headers();
     self.wfile.write(b'data: {"choices":[{"delta":{"content":"hello"}}]}\n\n');
     self.wfile.flush();
+    if mode == "usage" {
+        self.wfile.write(b'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":5}}}\n\n');
+        self.wfile.flush();
+    }
     self.wfile.write(b"data: [DONE]\n\n");
     self.wfile.flush();
 }

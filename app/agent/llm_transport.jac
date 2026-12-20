@@ -10,7 +10,8 @@ obj Transport {
     has base_url: str = "https://api.openai.com/v1",
         api_key: str = "",
         model: str = "",
-        thinking: str = "";
+        thinking: str = "",
+        role: str = "main";
 
     has hook_bridge: any = None,
         hook_timeout: float = 2.0;
@@ -23,6 +24,7 @@ obj Transport {
         messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
     ) -> Iterator[dict[str, any]];
     def _notify_response(status: int, headers: dict[str, str]);
+    def _record_usage(usage: dict[str, any], secs: float);
     def _open_stream(
         url: str, headers: dict[str, str], body: dict[str, any]
     ) -> Iterator[dict[str, any]];

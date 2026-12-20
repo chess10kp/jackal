@@ -1,7 +1,12 @@
 impl Transport._build_body(
     messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
 ) -> dict[str, any] {
-    body: dict[str, any] = {"model": self.model, "messages": messages, "stream": True};
+    body: dict[str, any] = {
+        "model": self.model,
+        "messages": messages,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    };
     if tool_defs {
         body["tools"] = tool_defs;
     }
@@ -37,10 +42,34 @@ impl Transport._notify_response(status: int, headers: dict[str, str]) {
     } except Exception {}
 }
 
+impl Transport._record_usage(usage: dict[str, any], secs: float) {
+    path: str = os.environ.get("JACKAL_USAGE_LOG", "");
+    if not path {
+        return;
+    }
+    details: any = usage.get("prompt_tokens_details") or {};
+    row: dict[str, any] = {
+        "ts": time.time(),
+        "role": self.role,
+        "model": self.model,
+        "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
+        "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
+        "cached_tokens": int(details.get("cached_tokens", 0) or 0) if isinstance(details, dict) else 0,
+        "secs": round(secs, 3),
+    };
+    try {
+        lf: any = open(path, "a", encoding="utf-8");
+        lf.write(json.dumps(row) + "\n");
+        lf.close();
+    } except Exception {}
+}
+
 impl Transport._open_stream(
     url: str, headers: dict[str, str], body: dict[str, any]
 ) -> Iterator[dict[str, any]] {
     calls: dict[int, dict[str, any]] = {};
+    usage_seen: dict[str, any] = {};
+    started: float = time.time();
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -80,7 +109,14 @@ impl Transport._open_stream(
                 break;
             }
             chunk: any = json.loads(payload);
-            delta: any = chunk["choices"][0].get("delta", {});
+            if chunk.get("usage") {
+                usage_seen = dict(chunk["usage"]);
+            }
+            choices: any = chunk.get("choices") or [];
+            if not choices {
+                continue;
+            }
+            delta: any = choices[0].get("delta", {});
             piece: any = delta.get("content");
             if piece {
                 yield {"content": str(piece)};
@@ -114,6 +150,10 @@ impl Transport._open_stream(
         if r is not None {
             r.close();
         }
+    }
+    if usage_seen {
+        self._record_usage(usage_seen, time.time() - started);
+        yield {"usage": usage_seen};
     }
     if calls {
         ordered: list[dict[str, any]] = [];

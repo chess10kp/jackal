@@ -119,6 +119,9 @@ impl react_loop(
                         text = text + str(piece);
                         on_event("chunk", {"content": str(piece)});
                     }
+                    if "usage" in c {
+                        on_event("usage", {"usage": c["usage"]});
+                    }
                     if "tool_calls" in c {
                         tool_calls = c["tool_calls"];
                     }

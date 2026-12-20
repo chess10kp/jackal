@@ -155,6 +155,7 @@ impl _subagent_tool(args: dict[str, any]) -> str {
     }
     try {
         transport = make_transport(model, get_thinking_level_state());
+        transport.role = "subagent";
         answer: str = react_loop(
             messages,
             [],
