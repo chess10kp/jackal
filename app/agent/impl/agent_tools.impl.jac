@@ -178,50 +178,6 @@ impl _subagent_tool(args: dict[str, any]) -> str {
 impl agent_tool_specs -> list[ToolSpec] {
     return [
         make_tool_spec(
-            name="list_tasks",
-            description="Show the project task board (.jackal/tasks.json) with ids and statuses.",
-            parameters={"type": "object", "properties": {}, "required": []},
-            handler=_list_tasks_tool,
-        ),
-        make_tool_spec(
-            name="create_task",
-            description="Add a pending task to the task board. Use this to plan multi-step work and track progress; keep titles short and actionable.",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "description": "Short task title."},
-                    "description": {"type": "string", "description": "Optional detail."},
-                },
-                "required": ["title"],
-            },
-            handler=_create_task_tool,
-        ),
-        make_tool_spec(
-            name="update_task",
-            description="Update a task's status (pending, in_progress, completed), title, or description. Mark one task in_progress while working on it and completed as soon as it is done.",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "id": {"type": "string", "description": "Task id from list_tasks/create_task."},
-                    "status": {"type": "string", "enum": TASK_STATUSES},
-                    "title": {"type": "string"},
-                    "description": {"type": "string"},
-                },
-                "required": ["id"],
-            },
-            handler=_update_task_tool,
-        ),
-        make_tool_spec(
-            name="delete_task",
-            description="Remove a task from the board by id.",
-            parameters={
-                "type": "object",
-                "properties": {"id": {"type": "string", "description": "Task id."}},
-                "required": ["id"],
-            },
-            handler=_delete_task_tool,
-        ),
-        make_tool_spec(
             name="subagent",
             description=("Delegate a self-contained task (research, codebase search, focused edits) to a subagent "
                 "with a fresh context. It runs its own tool loop and returns only a final report, keeping "

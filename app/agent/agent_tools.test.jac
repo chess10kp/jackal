@@ -49,8 +49,9 @@ test "subagent tool validates its arguments" {
 test "agent tool specs register on a registry" {
     reg = create_registry();
     register_agent_tools(reg);
-    for n in ["list_tasks", "create_task", "update_task", "delete_task", "subagent"] {
-        assert n in reg.tools;
+    assert "subagent" in reg.tools;
+    for n in ["list_tasks", "create_task", "update_task", "delete_task"] {
+        assert n not in reg.tools;
     }
 }
 

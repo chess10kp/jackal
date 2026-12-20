@@ -356,21 +356,6 @@ test "subagent runs a nested loop and returns its report" {
     }
 }
 
-test "task tools persist the board across processes" {
-    sb = make_sandbox();
-    try {
-        sb.script([
-            {"text": "", "tool_calls": [{"name": "create_task", "args": {"title": "ship it"}}]},
-            {"text": "planned"},
-        ]);
-        r = run_jackal(sb, ["-p", "plan work"]);
-        assert r.code == 0, str(sb.explain(r));
-        assert "ship it" in sb.read(".jackal/tasks.json"), str(sb.explain(r));
-    } finally {
-        sb.cleanup();
-    }
-}
-
 def _fixture_python -> str {
     found: str | None = shutil.which("python3");
     return found if found is not None else "python3";
