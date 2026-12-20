@@ -46,6 +46,37 @@ impl _cap_tool_result(result: any) -> str {
     return text;
 }
 
+impl _fixes_enabled -> bool {
+    return os.environ.get("JACKAL_WEAK_FIXES", "") in ["1", "true", "on"];
+}
+
+impl _mask_old_tool_results(messages: list[dict[str, any]], keep: int = 4) -> list[dict[str, any]] {
+    idxs: list[int] = [];
+    for k in range(len(messages)) {
+        if messages[k].get("role") == "tool" {
+            idxs.append(k);
+        }
+    }
+    if len(idxs) <= keep {
+        return messages;
+    }
+    old = set(idxs[:len(idxs) - keep]);
+    out: list[dict[str, any]] = [];
+    for k in range(len(messages)) {
+        m = messages[k];
+        if k in old and len(str(m.get("content", ""))) > 200 {
+            out.append({
+                "role": "tool",
+                "tool_call_id": m.get("tool_call_id", ""),
+                "content": "[old tool output omitted: " + str(len(str(m.get("content", "")))) + " chars]",
+            });
+        } else {
+            out.append(m);
+        }
+    }
+    return out;
+}
+
 impl _notify_message_end(bridge: any, message: dict[str, any]) {
     if bridge is None {
         return;
@@ -85,6 +116,8 @@ impl react_loop(
     }
     active_specs = as_tool_specs(reg) if reg is not None else specs;
     defs = _tool_defs(active_specs);
+    fixes = _fixes_enabled();
+    seen_calls: dict[str, int] = {};
     for turn in range(max_iters) {
         text = "";
         tool_calls: list[dict[str, any]] = [];
@@ -100,6 +133,9 @@ impl react_loop(
                 } except Exception {
                     call_messages = messages;
                 }
+            }
+            if fixes {
+                call_messages = _mask_old_tool_results(call_messages);
             }
             gen: any = transport.stream(call_messages, defs);
             aborted = False;
@@ -208,6 +244,12 @@ impl react_loop(
                     "content": "ERROR: cancelled by user",
                 });
                 continue;
+            }
+            call_key = name + ":" + json.dumps(args, sort_keys=True);
+            seen_calls[call_key] = seen_calls.get(call_key, 0) + 1;
+            if fixes and not gate["blocked"] and seen_calls[call_key] > 2 {
+                gate["blocked"] = True;
+                gate["reason"] = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
             }
             if gate["blocked"] {
                 reason = gate["reason"];

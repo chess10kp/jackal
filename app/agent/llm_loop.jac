@@ -1,6 +1,7 @@
 """Runs the ReAct tool-calling loop over an LLM transport with retries, cancellation, result capping, and plugin hooks."""
 
 import json;
+import os;
 import time;
 
 obj TurnCancel {
@@ -16,6 +17,8 @@ def _find_spec(specs: list[ToolSpec], name: str) -> ToolSpec | None;
 def _is_transient_error(message: str) -> bool;
 
 def _cap_tool_result(result: any) -> str;
+def _fixes_enabled -> bool;
+def _mask_old_tool_results(messages: list[dict[str, any]], keep: int = 4) -> list[dict[str, any]];
 def _notify_message_end(bridge: any, message: dict[str, any]);
 def _notify_message_start(bridge: any, message: dict[str, any]);
 def _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any);
