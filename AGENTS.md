@@ -87,10 +87,9 @@ neojac test agent tui                  # several trees (run in parallel by the r
   Run `app/e2e/*` **serially** — those suites shell out to `neojac build`, and
   concurrent memory pressure makes clang die
   (`clang integrated assembler command failed with exit code 135`).
-- `run.sh`/`bin/*` export `JACKAL_ROOT=<repo>` and
-  `JACKAL_AGENT_DIR=<repo>/pi` by default. `pi/` is gitignored/local-only and
-  may be absent in a fresh checkout; auth state is then created under
-  `<repo>/pi`, and skill discovery falls back to `JACKAL_ROOT`.
+- `run.sh`/`bin/*` export `JACKAL_ROOT=<repo>`. Auth state lives in
+  `JACKAL_AGENT_DIR`, which defaults to `~/.jackal`; skill discovery falls back
+  to `JACKAL_ROOT`.
 
 Native gotchas: `int` is 64-bit (clamp float sentinels before `int()`);
 containers are invariant (annotate `list[dict[str, any]]` literals);
