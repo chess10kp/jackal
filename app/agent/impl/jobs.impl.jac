@@ -278,10 +278,11 @@ impl _kill_group(proc: any) {
     } except subprocess.TimeoutExpired {}
 }
 
-impl _run_command(cmd: str, timeout_secs: int, cancel: any) -> str {
+impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = None) -> str {
     proc = subprocess.Popen(
         cmd,
         shell=True,
+        cwd=cwd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -297,7 +298,7 @@ impl _run_command(cmd: str, timeout_secs: int, cancel: any) -> str {
     deadline = time.monotonic() + timeout_secs if timeout_secs > 0 else None;
     outcome = "";
     while proc.poll() is None {
-        if cancel.cancelled {
+        if cancel is not None and cancel.cancelled {
             outcome = "cancelled";
             _kill_group(proc);
             break;

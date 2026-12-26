@@ -70,5 +70,5 @@ def jobs_chip -> str;
 def steer_with_jobs(base: any) -> any;
 def _kill_group(proc: any);
 def _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]);
-def _run_command(cmd: str, timeout_secs: int, cancel: any) -> str;
+def _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = None) -> str;
 def submit_command(cmd: str, timeout_secs: int = 120) -> str;

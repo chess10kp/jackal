@@ -43,8 +43,13 @@ impl session_action(line: str) -> dict[str, any] | None {
     if cmd == "/permissions" {
         return {"message": permissions_summary(plugins.reg.policy)};
     }
-    if cmd in ("/package", "/worktree", "/commit") {
-        handlers: dict[str, any] = {"/package": package_command, "/worktree": worktree_command, "/commit": commit_command};
+    if cmd in ("/fuse", "/package", "/worktree", "/commit") {
+        handlers: dict[str, any] = {
+            "/fuse": fusion_command,
+            "/package": package_command,
+            "/worktree": worktree_command,
+            "/commit": commit_command,
+        };
         return {"message": handlers[cmd](plugins.cwd or os.getcwd(), line)};
     }
     if cmd not in ("/tree", "/fork", "/branch", "/clone", "/label") {

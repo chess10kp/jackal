@@ -87,6 +87,31 @@ boolean `additionalProperties`, `items`, `title` and `description`.
 An isolated structured answer includes `worktree` and `result`. A background
 agent's answer is available through `job` with action `wait`.
 
+### Compare independent fixes
+
+From a Git checkout, give `/fuse` a candidate count (2–4), a quoted shell
+check and a task. For example:
+
+```text
+/fuse 3 "make test" Fix the parser's handling of trailing commas
+```
+
+Each agent works in a separate checkout of the same snapshot, including
+local edits and nonignored new files. The check runs against each candidate,
+not your working tree. Only use trusted commands and repositories: Git
+worktrees separate files, not processes or credentials.
+
+Use `/fuse` to list groups, `/fuse status ID` to see the verdicts and
+`/fuse diff ID` to inspect the recommended patch. Only nonempty patches
+that pass the check qualify. Identical solutions get preference, then
+smaller patches, then the earlier candidate. A passing check is not proof
+of correctness.
+
+`/fuse apply ID` applies the verified patch without staging or committing.
+Append a candidate number to `diff` or `apply` to choose a different
+candidate. `/fuse cancel ID` stops unfinished work. Nothing is applied
+automatically.
+
 ### Selective commits
 
 `/commit preview src/file` shows numbered hunks. Use

@@ -45,6 +45,7 @@ glob SLASH_BUILTINS: dict[str, str] = {
     "label": "label a session entry",
     "jobs": "list jobs or inspect one (/jobs ID)",
     "agents": "list saved agents or inspect one (/agents ID)",
+    "fuse": "race isolated agents and verify patches (/fuse 2 \"make test\" TASK)",
     "send": "message an agent (/send ID TEXT)",
     "cancel": "cancel a background job (/cancel ID)",
     "settings": "view or change persistent defaults",

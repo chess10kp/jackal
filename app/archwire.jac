@@ -42,7 +42,7 @@ graph layers {
         }
         """Execution controls shared by foreground turns and background workers."""
         layer execution {
-            agent.turn_control | agent.jobs | agent.agent_sessions | agent.language_server | agent.worktrees | agent.selective_commit;
+            agent.turn_control | agent.jobs | agent.agent_sessions | agent.language_server | agent.worktrees | agent.selective_commit | agent.fusion_gate;
         }
     }
     """LLM access, agent sessions and the interactive terminal shell built on them."""
@@ -53,7 +53,7 @@ graph layers {
         }
         """Agent session lifecycle and turns, live shell runtime, windows and pickers."""
         layer session_shell {
-            agent.session_commands | agent.session_lifecycle | agent.session_turn | agent.session | tui.core | ui.keybinding_probe | tui.runtime | tui.windows | tui.picker_base;
+            agent.fusion | agent.session_commands | agent.session_lifecycle | agent.session_turn | agent.session | tui.core | ui.keybinding_probe | tui.runtime | tui.windows | tui.picker_base;
         }
         """Live terminal shell: input routing, overlays, pickers, slash commands, file context, and its test harness."""
         layer interactive_shell {
@@ -101,6 +101,12 @@ graph import {
     agent.agent_sessions ++> agent.jobs { agent_job_view }
     agent.agent_sessions ++> agent.session_commands { agent_sessions_command }
     agent.worktrees ++> agent.session_commands { worktree_command }
+    agent.jobs ++> agent.fusion_gate { _run_command }
+    agent.agent_tools ++> agent.fusion { _prepare_subagent, _run_subagent }
+    agent.jobs ++> agent.fusion { submit_job, cancel_job }
+    agent.worktrees ++> agent.fusion { fusion_base, create_candidate, candidate_patch, apply_candidate }
+    agent.fusion_gate ++> agent.fusion { verify_candidate, select_candidate }
+    agent.fusion ++> agent.session_commands { fusion_command }
     agent.selective_commit ++> agent.session_commands { commit_command }
     agent.selective_commit ++> agent.session_lifecycle { commit_tool, commit_parameters }
     agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, load_auth_merged, pi_agent_dir, stored_api_key, credential_remove, has_credential }
