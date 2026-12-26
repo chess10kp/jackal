@@ -211,3 +211,27 @@ impl _start_next_queued(app: LiveShell) -> bool {
     _begin_assistant_reply(app, text);
     return True;
 }
+
+impl _tick_jobs(app: LiveShell) {
+    for (kind, job_id, text) in take_job_events() {
+        if kind == "reply" {
+            _push_turn(app, "tool", "job " + job_id + " → you  " + text[:300]);
+        } elif kind == "message" {
+            _push_turn(app, "tool", "message  " + text[:200]);
+        } elif kind == "finished" {
+            _push_turn(app, "tool", "job " + job_id + " " + text);
+        }
+        app.dirty = True;
+    }
+    chip = jobs_chip();
+    if chip != app.jobs_chip {
+        app.jobs_chip = chip;
+        app.dirty = True;
+    }
+    if app.phase == "ready" and has_parent_messages() {
+        text = take_parent_messages();
+        if text {
+            _begin_assistant_reply(app, text);
+        }
+    }
+}

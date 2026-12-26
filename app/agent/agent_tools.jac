@@ -5,7 +5,8 @@ import json;
 
 glob TASK_STATUSES: list[str] = ["pending", "in_progress", "completed"],
      SUBAGENT_MAX_ITERS: int = 20,
-     SUBAGENT_RESULT_CAP: int = 20_000;
+     SUBAGENT_RESULT_CAP: int = 20_000,
+     CHILD_MESSAGING_PROMPT: str = "\n\nYou run as background job {job}. Use send_message (to=\"parent\" or a peer job id) to ask questions or share findings, and report_progress for short status updates. New messages for you arrive as user turns.";
 
 glob NATIVE_TOOL_NAMES: dict[str, str] = {
     "read": "read_file",
@@ -30,7 +31,8 @@ def _skill_dir_listing(base_dir: str, limit: int = 20) -> list[str];
 def _skill_file_read(base_dir: str, rel: str) -> str;
 def subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> list[str];
 def _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str;
-def _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None) -> str;
+def _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None, job_id: str = "") -> str;
+def _child_message_tools(reg: ToolRegistry, job_id: str);
 def _subagent_tool(args: dict[str, any]) -> str;
 
 def agent_tool_specs -> list[ToolSpec];

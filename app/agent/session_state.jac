@@ -51,6 +51,8 @@ glob history: list[dict[str, any]] = [],
      show_stats: bool = True,
      model: str = os.environ.get("JACKAL_MODEL", ""),
      thinking_level: str = "",
+     max_turns: int = 30,
+     cli_overrides: dict[str, any] = {},
      plugins: SessionPlugins = SessionPlugins(),
      _t0: float = 0.0,
      _n_tools: int = 0,
@@ -66,6 +68,10 @@ def get_model_state -> str;
 def set_thinking_level_state(level: str);
 
 def get_thinking_level_state -> str;
+
+def set_max_turns_state(n: int);
+
+def get_max_turns_state -> int;
 
 def reset_turn_stats(t0: float);
 

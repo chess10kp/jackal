@@ -14,6 +14,15 @@ impl print_help {
             "  /abort         cancel the active turn (streaming or tool)\n"
             "  /sessions      list saved sessions\n"
             "  /resume [ID]   load a session transcript (default: latest)\n"
+            "  /tree [ENTRY]  show the session tree or continue from an entry\n"
+            "  /branch [ID]   branch from an entry\n"
+            "  /fork [ENTRY]  copy a branch to a new session\n"
+            "  /clone         duplicate the session\n"
+            "  /label         label a session entry\n"
+            "  /jobs [ID]     show background jobs or one job's progress\n"
+            "  /send ID TEXT  message a running agent\n"
+            "  /cancel ID     cancel a background job\n"
+            "  /settings      show or change persistent defaults\n"
             "  /export [PATH] write the current transcript as markdown\n"
             "  /logout PROV   remove a stored provider credential\n"
             "  /compact       summarize older history to free context\n"
@@ -32,6 +41,13 @@ impl handle_command(line: str) -> str | None {
     if line == "/help" {
         print_help();
         return "";
+    }
+    action = _session.session_action(line);
+    if action is not None {
+        if "editor" in action {
+            return str(action["message"]) + "\nPrevious prompt: " + str(action["editor"]);
+        }
+        return str(action.get("message", ""));
     }
     if line in ("/clear", "/new") {
         _session.clear_history();
@@ -307,17 +323,11 @@ impl apply_cli_options(opts: dict[str, any]) -> str {
             return got;
         }
     }
-    model_name: str = str(opts["model"]);
-    if model_name {
-        result = _session.set_model(model_name);
-        if result != model_name {
-            return result;
-        }
-    }
-    if opts["thinking"] {
-        _session.set_thinking_level(str(opts["thinking"]));
-    }
-    return "";
+    return apply_settings({
+        "model": opts["model"],
+        "thinking": opts["thinking"],
+        "max-turns": opts["max_turns"],
+    });
 }
 
 impl run_print(prompt: str, opts: dict[str, any]) -> int {
@@ -343,10 +353,9 @@ impl run_print(prompt: str, opts: dict[str, any]) -> int {
             sys.stderr.flush();
         }
     }
-    max_turns: int = int(opts["max_turns"]) if opts["max_turns"] else 30;
     answer: str = "";
     try {
-        answer = _session.run_turn(prompt, on_event, max_iters=max_turns);
+        answer = _session.run_turn(prompt, on_event, max_iters=int(opts["max_turns"]));
     } except KeyboardInterrupt {
         errors.append("interrupted");
     } except Exception as e {

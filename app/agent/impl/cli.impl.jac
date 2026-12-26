@@ -92,14 +92,16 @@ impl _validate(opts: dict[str, any]) -> dict[str, any] {
         opts["error"] = "invalid --output-format: " + fmt + " (text|json|stream-json)";
         return opts;
     }
-    raw_turns: any = opts["max_turns"];
-    if isinstance(raw_turns, str) {
-        turns_str: str = raw_turns;
-        if not turns_str.isdigit() or int(turns_str) < 1 {
-            opts["error"] = "invalid --max-turns: " + turns_str;
-            return opts;
+    for (key, name) in [("model", "model"), ("thinking", "thinking"), ("max_turns", "max-turns")] {
+        raw: any = opts[key];
+        if isinstance(raw, str) and raw != "" {
+            got: dict[str, any] = parse_setting(name, raw);
+            if "error" in got {
+                opts["error"] = "invalid --" + name + ": " + str(got["error"]);
+                return opts;
+            }
+            opts[key] = got["value"];
         }
-        opts["max_turns"] = int(turns_str);
     }
     if opts["continue"] and opts["resume"] {
         opts["error"] = "--continue and --resume are mutually exclusive";

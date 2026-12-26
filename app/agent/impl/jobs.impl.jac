@@ -12,6 +12,12 @@ impl _job_view(job: Job, full: bool = False) -> dict[str, any] {
     if job.started {
         view["elapsed_secs"] = round(end - job.started, 2);
     }
+    if job.progress {
+        view["progress"] = job.progress;
+    }
+    if job.inbox {
+        view["pending_messages"] = len(job.inbox);
+    }
     if job.status in _TERMINAL {
         text = job.result;
         if not full and len(text) > _JOB_RESULT_PREVIEW {
@@ -35,6 +41,15 @@ impl _finish(job: Job, status: str, result: str = "", error: str = "") {
         job.error = error;
         job.finished = time.time();
         _prune_finished();
+        if job.accepts_messages and job.id in _JOBS {
+            preview = (error or result)[:_JOB_RESULT_PREVIEW];
+            _PARENT_INBOX.append(
+                {"job": job.id, "done": True, "text": f"[{job.id} {status}] {job.label}\n{preview}"}
+            );
+        }
+        if job.id in _JOBS {
+            _feed("finished", job.id, status);
+        }
     }
     job.done.set();
 }
@@ -96,7 +111,7 @@ impl _run_job(job: Job) {
     }
 }
 
-impl submit_job(label: str, work: any) -> str {
+impl submit_job(label: str, work: any, accepts_messages: bool = False) -> str {
     if not callable(work) {
         raise TypeError("submit_job: work must be callable");
     }
@@ -106,9 +121,14 @@ impl submit_job(label: str, work: any) -> str {
             id=job_id,
             label=label,
             work=work,
-            cancel=TurnCancel(turn_id=job_id),
+            cancel=TurnCancel(
+                turn_id=job_id,
+                steer=functools.partial(take_job_messages, job_id) if accepts_messages else None
+            ),
             created=time.time(),
-            done=threading.Event()
+            done=threading.Event(),
+            accepts_messages=accepts_messages,
+            inbox=[]
         );
         _JOBS[job_id] = job;
         _ensure_workers();
@@ -136,6 +156,7 @@ impl wait_job(job_id: str, timeout_secs: float = 0.0) -> str {
     }
     job.done.wait(timeout_secs if timeout_secs > 0 else None);
     with _LOCK {
+        job.collected = job.status in _TERMINAL;
         return json.dumps(_job_view(job, full=True));
     }
 }
@@ -176,6 +197,8 @@ impl shutdown_jobs {
         _STATE["queue"] = queue.Queue();
         _WORKERS.clear();
         _JOBS.clear();
+        _PARENT_INBOX.clear();
+        _FEED.clear();
         for job in pending {
             job.cancel.reason = "shutdown";
             job.cancel.cancelled = True;
@@ -287,4 +310,163 @@ impl _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]) {
         }
         state["dropped"] += max(0, len(data) - room);
     }
+}
+
+impl _feed(kind: str, job_id: str, text: str) {
+    _FEED.append((kind, job_id, text));
+    while len(_FEED) > _FEED_CAP {
+        _FEED.pop(0);
+    }
+}
+
+impl send_job_message(job_id: str, text: str, sender: str = "user") -> str {
+    body = text.strip();
+    if not body {
+        return "ERROR: message text is required";
+    }
+    with _LOCK {
+        job = _JOBS.get(job_id);
+        if job is None {
+            return f"ERROR: unknown job {job_id}";
+        }
+        if not job.accepts_messages {
+            return f"ERROR: {job_id} does not accept messages";
+        }
+        if job.status in _TERMINAL {
+            return f"ERROR: {job_id} already {job.status}";
+        }
+        job.inbox.append(body if sender == "user" else f"[message from {sender}] {body}");
+        pending = len(job.inbox);
+        _feed("message", job_id, f"{sender} → {job_id}: {body}");
+    }
+    return f"queued message for {job_id} ({pending} pending)";
+}
+
+impl take_job_messages(job_id: str) -> str {
+    with _LOCK {
+        job = _JOBS.get(job_id);
+        if job is None or not job.inbox {
+            return "";
+        }
+        texts = list(job.inbox);
+        job.inbox.clear();
+    }
+    return "\n\n".join(texts);
+}
+
+impl post_to_parent(job_id: str, text: str) -> str {
+    body = text.strip();
+    if not body {
+        return "ERROR: message text is required";
+    }
+    with _LOCK {
+        job = _JOBS.get(job_id);
+        if job is None {
+            return f"ERROR: unknown job {job_id}";
+        }
+        label = job.label;
+        _PARENT_INBOX.append({"job": job_id, "done": False, "text": f"[{job_id} {label}] {body}"});
+        _feed("reply", job_id, body);
+    }
+    return "sent to parent";
+}
+
+impl take_parent_messages -> str {
+    with _LOCK {
+        texts: list[str] = [];
+        for item in _PARENT_INBOX {
+            job = _JOBS.get(item["job"]);
+            if item["done"] and (job is None or job.collected) {
+                continue;
+            }
+            texts.append(item["text"]);
+        }
+        _PARENT_INBOX.clear();
+    }
+    return "\n\n".join(texts);
+}
+
+impl has_parent_messages -> bool {
+    with _LOCK {
+        for item in _PARENT_INBOX {
+            job = _JOBS.get(item["job"]);
+            if not item["done"] or (job is not None and not job.collected) {
+                return True;
+            }
+        }
+    }
+    return False;
+}
+
+impl job_progress(job_id: str, text: str) -> str {
+    line = " ".join(text.split())[:_PROGRESS_CAP];
+    if not line {
+        return "ERROR: progress text is required";
+    }
+    with _LOCK {
+        job = _JOBS.get(job_id);
+        if job is None or job.status in _TERMINAL {
+            return f"ERROR: {job_id} is not active";
+        }
+        job.progress = line;
+        _feed("progress", job_id, line);
+    }
+    return "progress recorded";
+}
+
+impl take_job_events -> list[tuple[str, str, str]] {
+    with _LOCK {
+        events = list(_FEED);
+        _FEED.clear();
+    }
+    return events;
+}
+
+impl jobs_summary -> str {
+    with _LOCK {
+        jobs = sorted(_JOBS.values(), key=operator.attrgetter("created"));
+        if not jobs {
+            return "no background jobs";
+        }
+        now = time.time();
+        lines: list[str] = [];
+        for j in jobs {
+            secs = int((j.finished or now) - j.started) if j.started else 0;
+            line = f"{j.id}  {j.status.ljust(9)} {str(secs).rjust(4)}s  {j.label}";
+            if j.progress and j.status not in _TERMINAL {
+                line += f"\n    ↳ {j.progress}";
+            }
+            if j.inbox {
+                line += f"\n    ✉ {len(j.inbox)} pending";
+            }
+            if j.error {
+                line += f"\n    ! {j.error.splitlines()[0][:120]}";
+            }
+            lines.append(line);
+        }
+    }
+    return "\n".join(lines);
+}
+
+impl jobs_chip -> str {
+    with _LOCK {
+        active = [j for j in _JOBS.values() if j.status not in _TERMINAL];
+        if not active {
+            return "";
+        }
+        latest = max(active, key=operator.attrgetter("created"));
+    }
+    chip = f"{len(active)} job{'' if len(active) == 1 else 's'}";
+    if latest.progress {
+        chip += f" • {latest.id}: {latest.progress[:40]}";
+    }
+    return chip;
+}
+
+impl steer_with_jobs(base: any) -> any {
+    def steer -> str {
+        parts = [str(base() if base is not None else ""), take_parent_messages()];
+        return "\n\n".join([p for p in parts if p]);
+    }
+    return steer;
 }

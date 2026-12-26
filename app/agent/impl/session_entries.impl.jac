@@ -369,6 +369,7 @@ impl build_context(entries: list[dict[str, any]], leaf_id: str = "") -> dict[str
         }
     }
     messages: list[dict[str, any]] = [];
+    rows: list[dict[str, any]] = [];
     for row3 in selected {
         if not _is_context_entry(row3) {
             continue;
@@ -376,15 +377,30 @@ impl build_context(entries: list[dict[str, any]], leaf_id: str = "") -> dict[str
         msg: dict[str, any] | None = _row_to_message(row3);
         if msg is not None {
             messages.append(msg);
+            rows.append(row3);
         }
     }
     return {
         "messages": messages,
+        "rows": rows,
         "entries": selected,
         "model": model_of(path),
         "thinkingLevel": thinking_level_of(path),
         "leafId": leaf_id_of(entries),
     };
+}
+
+impl branch_context(entries: list[dict[str, any]], leaf_id: str) -> dict[str, any] {
+    if not leaf_id {
+        return {"messages": [], "rows": [], "entries": [], "model": "", "thinkingLevel": "", "leafId": ""};
+    }
+    ctx: dict[str, any] = build_context(entries, leaf_id);
+    ctx["leafId"] = leaf_id;
+    return ctx;
+}
+
+impl is_context_entry(row: dict[str, any]) -> bool {
+    return _is_context_entry(row);
 }
 
 impl messages_of(entries: list[dict[str, any]]) -> list[dict[str, any]] {

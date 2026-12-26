@@ -197,3 +197,158 @@ test "skill read allowlist opens registered skill files inside the sandbox guard
         shutil.rmtree(tmp, ignore_errors=True);
     }
 }
+
+test "hashline read anchors drive atomic multi-file edits preserving CRLF and mode" {
+    tmp = tempfile.mkdtemp();
+    try {
+        a = os.path.join(tmp, "a.txt");
+        b = os.path.join(tmp, "b.sh");
+        with open(a, "w", newline="") as f {
+            f.write("one\r\ntwo\r\nthree\r\n");
+        }
+        with open(b, "w") as f {
+            f.write("x\ny");
+        }
+        os.chmod(b, 0o750);
+        view = read_file(a, 2, 1, True);
+        rows = view.split("\n");
+        assert rows[0].startswith(f"[{a}#"), view;
+        assert len(rows) == 2 and rows[1].startswith("2:") and rows[1].endswith("|two"), view;
+        anchor = rows[1].split("|")[0];
+        tag = rows[0].split("#")[1].rstrip("]");
+        b_last = read_file(b, 0, 0, True).split("\n")[2].split("|")[0];
+        out = edit_lines(
+            [
+                {"path": a, "tag": tag, "edits": [{"start": anchor, "text": "TWO\n2b"}, {"after": "0", "text": "zero"}]},
+                {"path": b, "edits": [{"start": b_last, "text": "Y"}]},
+            ]
+        );
+        assert not out.startswith("ERROR"), out;
+        with open(a, "r", newline="") as f {
+            assert f.read() == "zero\r\none\r\nTWO\r\n2b\r\nthree\r\n";
+        }
+        with open(b, "r", newline="") as f {
+            assert f.read() == "x\nY";
+        }
+        assert os.stat(b).st_mode & 0o777 == 0o750;
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}
+
+test "edit_lines rejects stale anchors, tags, and overlaps without writing anything" {
+    tmp = tempfile.mkdtemp();
+    try {
+        a = os.path.join(tmp, "a.txt");
+        b = os.path.join(tmp, "b.txt");
+        with open(a, "w") as f {
+            f.write("alpha\nbeta\n");
+        }
+        with open(b, "w") as f {
+            f.write("gamma\n");
+        }
+        good = read_file(a, 0, 0, True).split("\n")[1].split("|")[0];
+        stale = edit_lines(
+            [
+                {"path": a, "edits": [{"start": good, "text": "ALPHA"}]},
+                {"path": b, "edits": [{"start": "1:" + ("00" if _line_hash("gamma") != "00" else "11"), "text": "G"}]},
+            ]
+        );
+        assert stale.startswith("ERROR:") and "stale anchor" in stale and "1:" in stale, stale;
+        bad_tag = edit_lines([{"path": a, "tag": "#0000" if _file_tag("alpha\nbeta\n") != "0000" else "FFFF", "edits": [{"start": good, "text": "A"}]}]);
+        assert "stale tag" in bad_tag, bad_tag;
+        overlap = edit_lines([{"path": a, "edits": [{"start": good, "text": "A"}, {"start": good, "text": "B"}]}]);
+        assert "overlap" in overlap, overlap;
+        with open(a) as f {
+            assert f.read() == "alpha\nbeta\n";
+        }
+        with open(b) as f {
+            assert f.read() == "gamma\n";
+        }
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}
+
+test "read_file ranges report continuation and keep plain reads unchanged" {
+    tmp = tempfile.mkdtemp();
+    try {
+        p = os.path.join(tmp, "n.txt");
+        with open(p, "w") as f {
+            f.write("1\n2\n3\n4\n");
+        }
+        assert read_file(p) == "1\n2\n3\n4\n";
+        assert read_file(p, 2, 2) == "2\n3";
+        assert read_file(p, 3) == "3\n4";
+        assert read_file(p, 9).startswith("ERROR: offset 9");
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}
+
+test "atomic_replace_files checks whole-file preconditions, creates, and rolls back" {
+    tmp = tempfile.mkdtemp();
+    try {
+        a = os.path.join(tmp, "a.txt");
+        made = os.path.join(tmp, "sub", "new.txt");
+        with open(a, "w") as f {
+            f.write("old\n");
+        }
+        os.chmod(a, 0o640);
+        stale = atomic_replace_files(
+            [{"path": made, "old_text": "", "new_text": "n"}, {"path": a, "old_text": "other\n", "new_text": "x"}]
+        );
+        assert stale.startswith("ERROR:") and "changed since" in stale, stale;
+        assert not os.path.exists(made);
+        ok = atomic_replace_files(
+            [{"path": a, "old_text": "old\n", "new_text": "new\n"}, {"path": made, "old_text": "", "new_text": "n"}]
+        );
+        assert ok.startswith("Replaced 2"), ok;
+        with open(a) as f {
+            assert f.read() == "new\n";
+        }
+        assert os.stat(a).st_mode & 0o777 == 0o640;
+        os.makedirs(os.path.join(tmp, "dir"));
+        rolled = atomic_replace_files(
+            [{"path": a, "old_text": "new\n", "new_text": "newer\n"}, {"path": os.path.join(tmp, "dir"), "old_text": "", "new_text": "z"}]
+        );
+        assert rolled.startswith("ERROR:"), rolled;
+        with open(a) as f {
+            assert f.read() == "new\n";
+        }
+        assert atomic_replace_files([{"path": a, "old_text": "new\n", "new_text": "new\n"}]) == "No changes";
+    } finally {
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}
+
+test "line edits refuse paths outside the sandbox even when skill reads are allowed" {
+    sandbox = tempfile.mkdtemp();
+    outside = tempfile.mkdtemp();
+    old = os.environ.get("JACKAL_SANDBOX_ROOT");
+    try {
+        target = os.path.join(outside, "s.md");
+        with open(target, "w") as f {
+            f.write("keep\n");
+        }
+        os.environ["JACKAL_SANDBOX_ROOT"] = sandbox;
+        set_skill_read_allowlist([target], []);
+        anchor = read_file(target, 0, 0, True).split("\n")[1].split("|")[0];
+        out = edit_lines([{"path": target, "edits": [{"start": anchor, "text": "x"}]}]);
+        assert out.startswith("ERROR:") and "escapes" in out, out;
+        rep = atomic_replace_files([{"path": target, "old_text": "keep\n", "new_text": "x"}]);
+        assert rep.startswith("ERROR:") and "escapes" in rep, rep;
+        with open(target) as f {
+            assert f.read() == "keep\n";
+        }
+    } finally {
+        clear_skill_read_allowlist();
+        if old is None {
+            os.environ.pop("JACKAL_SANDBOX_ROOT", None);
+        } else {
+            os.environ["JACKAL_SANDBOX_ROOT"] = old;
+        }
+        shutil.rmtree(sandbox, ignore_errors=True);
+        shutil.rmtree(outside, ignore_errors=True);
+    }
+}

@@ -9,16 +9,21 @@ impl _resume_session(app: LiveShell, sid: str) -> str {
         return "session has no transcript: " + sid;
     }
     restore_history(msgs as list[dict[str, any]]);
+    set_current_session_id(sid);
+    _show_history(app, get_history());
+    return "resumed " + sid + " (" + str(len(msgs)) + " messages)";
+}
+
+impl _show_history(app: LiveShell, msgs: list[dict[str, any]]) {
     app.messages = [];
     app.rev = 0;
     apply_transcript_revision(app.proj, 0, app.messages);
-    for m in msgs as list[dict[str, any]] {
+    for m in msgs {
         if isinstance(m, dict) and str(m.get("role", "")) != "system" {
             _push_turn(app, str(m.get("role", "")), str(m.get("content", "")));
         }
     }
     app.dirty = True;
-    return "resumed " + sid + " (" + str(len(msgs)) + " messages)";
 }
 
 impl _run_slash(app: LiveShell, line: str) -> str {
@@ -27,14 +32,32 @@ impl _run_slash(app: LiveShell, line: str) -> str {
         app.running = False;
         return "";
     }
+    if line.startswith("/help ") {
+        topic = line[6:].strip().lstrip("/");
+        return "/" + topic + " — " + str(SLASH_BUILTINS.get(topic, "unknown command"));
+    }
     if line == "/help" {
-        lines: list[str] = ["commands:"];
-        for name in sorted(SLASH_BUILTINS.keys()) {
-            lines.append("  /" + name + " — " + SLASH_BUILTINS[name]);
+        lines: list[str] = ["commands: /help NAME for details"];
+        names = sorted(SLASH_BUILTINS.keys());
+        for i in range(0, len(names), 3) {
+            lines.append("  ".join([("/" + n).ljust(14) for n in names[i:i + 3]]).rstrip());
         }
-        lines.append("  /skill:NAME — run a skill");
+        lines.append("/skill:NAME — run a skill");
         lines.append("extension commands: /commands");
         return "\n".join(lines);
+    }
+    action = session_action(line);
+    if action is not None {
+        if "history" in action {
+            _show_history(app, get_history());
+            if "editor" in action {
+                app.shell.prompt.draft = str(action["editor"]);
+                app.shell.prompt.caret = len(app.shell.prompt.draft);
+                app.shell.prompt.history_index = -1;
+                app.slash_dismissed = app.shell.prompt.draft;
+            }
+        }
+        return str(action.get("message", ""));
     }
     if line in ("/clear", "/new") {
         if app.phase == "streaming" {

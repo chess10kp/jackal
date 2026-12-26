@@ -45,6 +45,8 @@ def leaf_id_of(entries: list[dict[str, any]]) -> str;
 def branch_entries(entries: list[dict[str, any]], leaf_id: str = "") -> list[dict[str, any]];
 def build_context(entries: list[dict[str, any]], leaf_id: str = "") -> dict[str, any];
 def labels_map(entries: list[dict[str, any]]) -> dict[str, str];
+def branch_context(entries: list[dict[str, any]], leaf_id: str) -> dict[str, any];
+def is_context_entry(row: dict[str, any]) -> bool;
 def tree_of(entries: list[dict[str, any]]) -> dict[str, any];
 def messages_of(entries: list[dict[str, any]]) -> list[dict[str, any]];
 def model_of(entries: list[dict[str, any]]) -> str;

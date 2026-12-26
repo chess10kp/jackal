@@ -70,3 +70,11 @@ impl adopt_model_prefs(raw: dict[str, any]) {
     _model_prefs = raw;
     _model_prefs_loaded = True;
 }
+
+impl set_max_turns_state(n: int) {
+    max_turns = n;
+}
+
+impl get_max_turns_state -> int {
+    return max_turns;
+}

@@ -7,8 +7,11 @@ import tempfile;
 import shutil;
 import fnmatch;
 import re;
+import hashlib;
+import threading;
 
 glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
+     _EDIT_LOCK: any = threading.Lock(),
      READ_LINE_CAP: int = 2_000,
      SANDBOX_ROOT_ENV: str = "JACKAL_SANDBOX_ROOT",
      user_bash_fire: Callable[[str, str], None] | None = None;
@@ -29,10 +32,36 @@ def resolve_path(path: str) -> str;
 sem resolve_path = "Resolve a possibly-relative path to an absolute one. Internal helper.";
 sem resolve_path.path = "Filesystem path, relative or absolute.";
 
-def read_file(path: str) -> str;
+def read_file(path: str, offset: int = 0, limit: int = 0, hashline: bool = False) -> str;
 
-sem read_file = "Read a text file and return its contents. Use this before editing a file you have not seen this session.";
+sem read_file = "Read a text file and return its contents. Use this before editing a file you have not seen this session. Set hashline to get a [path#TAG] header and N:HH|text lines for edit_lines anchors; offset/limit read a 1-based line range.";
 sem read_file.path = "Filesystem path to read, relative to the project root.";
+sem read_file.offset = "1-based first line to return (default: start of file).";
+sem read_file.limit = "Maximum number of lines to return (default: all).";
+sem read_file.hashline = "Prefix each line with N:HH anchors and add a [path#TAG] header.";
+
+def _resolve_write_path(path: str) -> str;
+def _line_hash(line: str) -> str;
+def _file_tag(raw: str) -> str;
+def _read_raw(full: str) -> str | None;
+def _split_lines(raw: str) -> tuple[list[str], str, bool];
+def _join_lines(lines: list[str], nl: str, trailing: bool) -> str;
+def _text_lines(text: str) -> list[str];
+def _anchor_line(anchor: any, lines: list[str], allow_zero: bool) -> int;
+def _plan_line_edits(path: str, spec: dict[str, any]) -> dict[str, any];
+def _write_staged(full: str, raw: str, mode: int) -> str;
+def _commit_plans(plans: list[dict[str, any]]) -> str;
+def _commit_locked(plans: list[dict[str, any]]) -> str;
+
+def edit_lines(files: list[dict[str, any]]) -> str;
+
+sem edit_lines = "Atomically apply hashline-anchored line edits across one or more files. Anchors come from read_file with hashline=true; if any anchor or tag is stale, nothing is written.";
+sem edit_lines.files = "List of {path, tag?, edits:[{start:'N:HH', end?:'M:HH', text} | {after:'N:HH' or '0', text}]}.";
+
+def atomic_replace_files(changes: list[dict[str, any]]) -> str;
+
+sem atomic_replace_files = "Atomically replace whole files; each change is {path, old_text, new_text} where old_text must equal the current file exactly (empty old_text creates a missing file). Returns an ERROR: string and rolls back on failure.";
+sem atomic_replace_files.changes = "List of {path, old_text, new_text} whole-file replacements.";
 
 def write_file(path: str, content: str) -> str;
 
@@ -100,6 +129,8 @@ def _edit_file_tool(args: dict[str, any]) -> str;
 def _list_dir_tool(args: dict[str, any]) -> str;
 
 def _run_command_tool(args: dict[str, any]) -> str;
+
+def _edit_lines_tool(args: dict[str, any]) -> str;
 
 def _jac_check_tool(args: dict[str, any]) -> str;
 

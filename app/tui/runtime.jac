@@ -20,3 +20,4 @@ def _queue_turn_input(app: LiveShell, text: str, follow_up: bool);
 def _clear_queued_inputs(app: LiveShell);
 
 def _start_next_queued(app: LiveShell) -> bool;
+def _tick_jobs(app: LiveShell);

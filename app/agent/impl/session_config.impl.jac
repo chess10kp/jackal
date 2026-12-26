@@ -1336,3 +1336,100 @@ impl _apply_pending_model_requests {
         set_thinking_level(lv);
     }
 }
+
+impl _apply_setting(name: str, value: any, live: bool) -> str {
+    if name == "model" {
+        model_name: str = str(value);
+        if not model_name {
+            set_model_state("");
+            return "";
+        }
+        if live {
+            got: str = set_model(model_name);
+            return "" if got == model_name else got;
+        }
+        err: str = credential_error(model_name);
+        if not err {
+            set_model_state(model_name);
+        }
+        return err;
+    }
+    if name == "thinking" {
+        if live {
+            set_thinking_level(str(value));
+        } else {
+            set_thinking_level_state(str(value));
+        }
+        return "";
+    }
+    set_max_turns_state(int(value));
+    return "";
+}
+
+impl apply_settings(cli: dict[str, any]) -> str {
+    cli_overrides.clear();
+    for (key, val) in cli.items() {
+        if val {
+            cli_overrides[setting_name(str(key))] = val;
+        }
+    }
+    resolved = resolve_settings(plugins.cwd or os.getcwd(), cli_overrides);
+    for name in SETTING_NAMES {
+        choice: dict[str, any] = resolved[name];
+        err: str = _apply_setting(name, choice["value"], False);
+        if err and choice["source"] in ("cli", "env") {
+            return err;
+        }
+    }
+    return "";
+}
+
+impl settings_command(line: str) -> str {
+    words: list[str] = line.strip().split();
+    if words and words[0] == "/settings" {
+        words = words[1:];
+    }
+    project: bool = "--project" in words;
+    words = [w for w in words if w != "--project"];
+    action: str = words[0].lower() if words else "view";
+    cwd: str = plugins.cwd or os.getcwd();
+    user_path: str = user_settings_path();
+    project_path: str = project_settings_path(cwd);
+    if action in ("view", "show", "list") and len(words) <= 1 {
+        return format_settings(resolve_settings(cwd, cli_overrides), user_path, project_path);
+    }
+    usage: str = "usage: /settings [view] | set [--project] KEY VALUE | unset [--project] KEY (keys: " + ", ".join(SETTING_NAMES) + ")";
+    if action not in ("set", "unset") or len(words) < 2 {
+        return usage;
+    }
+    name: str = setting_name(words[1]);
+    if not name {
+        return "unknown setting: " + words[1] + "\n" + usage;
+    }
+    stored: any = None;
+    if action == "set" {
+        if len(words) != 3 {
+            return usage;
+        }
+        got: dict[str, any] = parse_setting(name, words[2]);
+        if "error" in got {
+            return "invalid " + str(got["error"]);
+        }
+        stored = got["value"];
+    } elif len(words) != 2 {
+        return usage;
+    }
+    scope: str = "project" if project else "user";
+    write_err: str = write_setting(project_path if project else user_path, name, stored);
+    if write_err {
+        return write_err;
+    }
+    choice: dict[str, any] = resolve_settings(cwd, cli_overrides)[name];
+    msg: str = (name + " = " + str(stored) + " saved to " + scope + " settings") if action == "set" else (name + " removed from " + scope + " settings");
+    msg += "; effective " + name + ": " + (str(choice["value"]) or "(auto)") + " [" + str(choice["source"]) + "]";
+    apply_err: str = _apply_setting(name, choice["value"], True);
+    if apply_err {
+        msg += "; not applied: " + apply_err;
+    }
+    return msg;
+}

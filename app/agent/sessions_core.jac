@@ -10,6 +10,7 @@ import datetime;
 glob _last_id_ms: int = 0,
      _live_sid: str = "",
      _live_entries: list[dict[str, any]] = [],
+     _live_leaf: str = "",
      _last_stamp_ms: int = 0,
      _SESSION_ID_PATTERN: str = r"^sess_[0-9]+$",
      _DEFAULT_NAME: str = "new session",
@@ -48,6 +49,15 @@ def sync_session_entries(
     model: str = "",
 ) -> list[dict[str, any]];
 def live_session_entries -> list[dict[str, any]];
+def live_leaf_id -> str;
+def _leaf_for(header: any, entries: list[dict[str, any]]) -> str;
+def commit_session_tree(
+    cwd: str,
+    session_id: str,
+    entries: list[dict[str, any]],
+    leaf_id: str,
+    parent_session: str = "",
+) -> dict[str, any];
 def session_snapshot(
     cwd: str,
     session_id: str,

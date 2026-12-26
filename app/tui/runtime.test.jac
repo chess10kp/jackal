@@ -3,6 +3,7 @@ import time;
 
 import from tui.harness { open_tui }
 import from agent.session_state { take_next_input, clear_turn_inputs }
+import from agent.jobs { submit_job, shutdown_jobs, job_progress, post_to_parent, take_parent_messages }
 
 def _fake_turn(h: any) -> any {
     q = queue.Queue();
@@ -129,6 +130,35 @@ test "slash commands typed while working are not queued" {
     } finally {
         h.app.phase = "ready";
         clear_turn_inputs();
+        h.close();
+    }
+}
+
+test "background job events render live without starting a turn while streaming" {
+    shutdown_jobs();
+    h = open_tui();
+    try {
+        q = _fake_turn(h);
+        def hold(cancel: any) -> str {
+            while not cancel.cancelled {
+                time.sleep(0.01);
+            }
+            return "";
+        }
+        jid = submit_job("subagent general: scan", hold, True);
+        job_progress(jid, "tool grep");
+        post_to_parent(jid, "found three callers");
+        _tick_jobs(h.app);
+        assert "1 job • " + jid + ": tool grep" in h.app.jobs_chip;
+        h.step(1);
+        assert "found three callers" in h.screen();
+        assert "1 job" in h.term.viewport()[1], str(h.dump());
+        assert h.app.phase == "streaming";
+        assert "found three callers" in take_parent_messages();
+        q.put(("__done__", {"answer": ""}));
+        h.step(2);
+    } finally {
+        shutdown_jobs();
         h.close();
     }
 }

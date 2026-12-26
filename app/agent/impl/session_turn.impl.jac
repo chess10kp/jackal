@@ -277,7 +277,10 @@ impl _ensure_system_prompt {
     }
 }
 
-impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -> str {
+impl run_turn(message: str, on_event: any = render_event, max_iters: int = 0) -> str {
+    if max_iters <= 0 {
+        max_iters = get_max_turns_state();
+    }
     if plugins.reg is None {
         session_boot(plugins.session_id, plugins.cwd or os.getcwd(), []);
     }
@@ -316,6 +319,10 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
         }
     }
     _ensure_system_prompt();
+    pending_reports = take_parent_messages();
+    if pending_reports {
+        history.append({"role": "user", "content": pending_reports});
+    }
     history.append({"role": "user", "content": message});
     _maybe_auto_compact(bridge);
     transport: any = None;
@@ -369,7 +376,7 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
         fire_hook(b, "agent_start", {"message": message});
     }
     answer = "";
-    turn_cancel = TurnCancel(steer=take_steering);
+    turn_cancel = TurnCancel(steer=steer_with_jobs(take_steering));
     plugins.active_cancel = turn_cancel;
     plugins.turn_active = True;
     try {

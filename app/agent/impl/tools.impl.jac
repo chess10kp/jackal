@@ -80,45 +80,373 @@ impl resolve_path(path: str) -> str {
     return full;
 }
 
-impl read_file(path: str) -> str {
+impl read_file(path: str, offset: int = 0, limit: int = 0, hashline: bool = False) -> str {
     full = resolve_path(path);
-    with open(full, "r", errors="replace") as f {
-        text = f.read();
+    if offset <= 0 and limit <= 0 and not hashline {
+        with open(full, "r", errors="replace") as f {
+            text = f.read();
+        }
+        lines = text.split("\n");
+        if len(lines) > READ_LINE_CAP {
+            lines = lines[:READ_LINE_CAP];
+            lines.append("... [truncated at " + str(READ_LINE_CAP) + " lines]");
+        }
+        if len(text) > MAX_TOOL_OUTPUT {
+            return text[:MAX_TOOL_OUTPUT];
+        }
+        return "\n".join(lines);
     }
-    lines = text.split("\n");
-    if len(lines) > READ_LINE_CAP {
-        lines = lines[:READ_LINE_CAP];
-        lines.append("... [truncated at " + str(READ_LINE_CAP) + " lines]");
+    with open(full, "r", encoding="utf-8", errors="replace", newline="") as f {
+        raw = f.read();
     }
-    if len(text) > MAX_TOOL_OUTPUT {
-        return text[:MAX_TOOL_OUTPUT];
+    (rows, nl, trailing) = _split_lines(raw);
+    total = len(rows);
+    start = max(offset, 1);
+    if total and start > total {
+        return f"ERROR: offset {start} is past end of file ({total} lines)";
     }
-    return "\n".join(lines);
+    stop = total if limit <= 0 else min(total, start - 1 + limit);
+    stop = min(stop, start - 1 + READ_LINE_CAP);
+    out: list[str] = [f"[{path}#{_file_tag(raw)}]"] if hashline else [];
+    size = 0;
+    i = start - 1;
+    while i < stop {
+        line = rows[i].rstrip("\r");
+        row = f"{i + 1}:{_line_hash(line)}|{line}" if hashline else line;
+        if i > start - 1 and size + len(row) + 1 > MAX_TOOL_OUTPUT {
+            break;
+        }
+        out.append(row);
+        size += len(row) + 1;
+        i += 1;
+    }
+    if i < total and (limit <= 0 or i < start - 1 + limit) {
+        out.append(f"... [truncated; continue with offset={i + 1}]");
+    }
+    return "\n".join(out);
+}
+
+impl _resolve_write_path(path: str) -> str {
+    full = os.path.realpath(resolve_path(path));
+    sandbox = _sandbox_root();
+    if sandbox {
+        boundary = os.path.realpath(sandbox).rstrip("/");
+        if full != boundary and not full.startswith(boundary + "/") {
+            raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
+        }
+    }
+    return full;
+}
+
+impl _line_hash(line: str) -> str {
+    return hashlib.sha1(line.encode("utf-8", "surrogatepass")).hexdigest()[:2];
+}
+
+impl _file_tag(raw: str) -> str {
+    return hashlib.sha1(raw.encode("utf-8", "surrogatepass")).hexdigest()[:4].upper();
+}
+
+impl _read_raw(full: str) -> str | None {
+    if not os.path.isfile(full) {
+        return None;
+    }
+    with open(full, "r", encoding="utf-8", newline="") as f {
+        return f.read();
+    }
+}
+
+impl _split_lines(raw: str) -> tuple[list[str], str, bool] {
+    if raw == "" {
+        return ([], "\n", True);
+    }
+    nl = "\r\n" if "\r\n" in raw else "\n";
+    trailing = raw.endswith("\n");
+    body = raw[:-1] if trailing else raw;
+    return (body.split("\n"), nl, trailing);
+}
+
+impl _join_lines(lines: list[str], nl: str, trailing: bool) -> str {
+    if not lines {
+        return "";
+    }
+    text = "\n".join(lines);
+    if trailing {
+        return text + "\n";
+    }
+    if nl == "\r\n" and text.endswith("\r") {
+        return text[:-1];
+    }
+    return text;
+}
+
+impl _text_lines(text: str) -> list[str] {
+    if text == "" {
+        return [];
+    }
+    if text.endswith("\n") {
+        text = text[:-1];
+    }
+    return [line.rstrip("\r") for line in text.split("\n")];
+}
+
+impl _anchor_line(anchor: any, lines: list[str], allow_zero: bool) -> int {
+    s = str(anchor).strip();
+    if allow_zero and s in ("0", "0:") {
+        return 0;
+    }
+    m = re.fullmatch(r"(\d+):([0-9a-fA-F]{2})(\|.*)?", s, re.S);
+    if m is None {
+        raise ValueError(f"bad anchor {s!r}; expected N:HH from read_file hashline output");
+    }
+    n = int(m.group(1));
+    if n < 1 or n > len(lines) {
+        raise ValueError(f"anchor {m.group(1)}:{m.group(2)} out of range (file has {len(lines)} lines)");
+    }
+    current = lines[n - 1].rstrip("\r");
+    actual = _line_hash(current);
+    if actual != m.group(2).lower() {
+        raise ValueError(f"stale anchor {m.group(1)}:{m.group(2)}; line is now {n}:{actual}|{current}");
+    }
+    return n;
+}
+
+impl _plan_line_edits(path: str, spec: dict[str, any]) -> dict[str, any] {
+    full = _resolve_write_path(path);
+    raw = _read_raw(full);
+    if raw is None {
+        raise ValueError("file not found");
+    }
+    tag = str(spec.get("tag") or "").strip().lstrip("#").upper();
+    if tag and tag != _file_tag(raw) {
+        raise ValueError(f"stale tag #{tag}, file is now #{_file_tag(raw)}; re-read it");
+    }
+    edits = spec.get("edits");
+    if not isinstance(edits, list) or not edits {
+        raise ValueError("edits must be a non-empty list");
+    }
+    (lines, nl, trailing) = _split_lines(raw);
+    cr = "\r" if nl == "\r\n" else "";
+    spans: list[tuple[int, int, int, list[str]]] = [];
+    for idx in range(len(edits)) {
+        e = edits[idx];
+        if not isinstance(e, dict) {
+            raise ValueError("each edit must be an object");
+        }
+        if not isinstance(e.get("text"), str) {
+            raise ValueError("each edit requires text; use an empty string to delete");
+        }
+        if e.get("after") is not None and ("start" in e or "end" in e) {
+            raise ValueError("use after or start/end, not both");
+        }
+        new = [line + cr for line in _text_lines(e["text"])];
+        if e.get("after") is not None {
+            lo = _anchor_line(e["after"], lines, True);
+            hi = lo;
+        } elif e.get("start") is not None {
+            lo = _anchor_line(e["start"], lines, False) - 1;
+            hi = _anchor_line(e.get("end") or e["start"], lines, False);
+            if hi <= lo {
+                raise ValueError(f"edit {idx + 1}: end is before start");
+            }
+        } else {
+            raise ValueError(f"edit {idx + 1}: needs start or after");
+        }
+        spans.append((lo, hi, idx, new));
+    }
+    spans.sort();
+    for j in range(1, len(spans)) {
+        (a, b) = (spans[j - 1], spans[j]);
+        if b[0] < a[1] or (b[0] == a[0] and a[0] == a[1]) {
+            raise ValueError(f"edits {a[2] + 1} and {b[2] + 1} overlap");
+        }
+    }
+    out = list(lines);
+    added = 0;
+    removed = 0;
+    for s in reversed(spans) {
+        out[s[0]:s[1]] = s[3];
+        added += len(s[3]);
+        removed += s[1] - s[0];
+    }
+    new_raw = _join_lines(out, nl, trailing);
+    return {
+        "path": path,
+        "full": full,
+        "old": raw,
+        "new": new_raw,
+        "mode": os.stat(full).st_mode & 0o7777,
+        "summary": f"Edited {path}: -{removed} +{added} lines [{path}#{_file_tag(new_raw)}]",
+    };
+}
+
+impl _write_staged(full: str, raw: str, mode: int) -> str {
+    (fd, tmp) = tempfile.mkstemp(dir=os.path.dirname(full), prefix=".jackal-", suffix=".tmp");
+    try {
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f {
+            f.write(raw);
+        }
+        os.chmod(tmp, mode);
+    } except BaseException {
+        os.remove(tmp);
+        raise;
+    }
+    return tmp;
+}
+
+impl _commit_plans(plans: list[dict[str, any]]) -> str {
+    with _EDIT_LOCK {
+        return _commit_locked(plans);
+    }
+}
+
+impl _commit_locked(plans: list[dict[str, any]]) -> str {
+    staged: list[str] = [];
+    done: list[dict[str, any]] = [];
+    try {
+        for p in plans {
+            os.makedirs(os.path.dirname(p["full"]), exist_ok=True);
+            staged.append(_write_staged(p["full"], p["new"], p["mode"]));
+        }
+        for i in range(len(plans)) {
+            p = plans[i];
+            if _read_raw(p["full"]) != p["old"] {
+                raise ValueError(f"{p['path']} changed on disk during edit");
+            }
+            os.replace(staged[i], p["full"]);
+            staged[i] = "";
+            done.append(p);
+        }
+    } except Exception as exc {
+        failed: list[str] = [];
+        for p in reversed(done) {
+            try {
+                if _read_raw(p["full"]) != p["new"] {
+                    raise ValueError("file changed during rollback");
+                }
+                if p["old"] is None {
+                    os.remove(p["full"]);
+                } else {
+                    os.replace(_write_staged(p["full"], p["old"], p["mode"]), p["full"]);
+                }
+            } except Exception as rb {
+                failed.append(f"{p['path']} ({rb})");
+            }
+        }
+        for t in staged {
+            if t and os.path.exists(t) {
+                os.remove(t);
+            }
+        }
+        if failed {
+            return f"ERROR: {exc}; rollback failed for " + ", ".join(failed);
+        }
+        return f"ERROR: {exc}; no files were changed";
+    }
+    return "";
+}
+
+impl edit_lines(files: list[dict[str, any]]) -> str {
+    if not isinstance(files, list) or not files {
+        return "ERROR: files must be a non-empty list";
+    }
+    plans: list[dict[str, any]] = [];
+    seen: set[str] = set();
+    for spec in files {
+        if not isinstance(spec, dict) {
+            return "ERROR: each files entry must be an object";
+        }
+        path = str(spec.get("path", ""));
+        try {
+            plan = _plan_line_edits(path, spec);
+        } except (ValueError, OSError, UnicodeDecodeError) as exc {
+            return f"ERROR: {path}: {exc}; no files were changed";
+        }
+        if plan["full"] in seen {
+            return f"ERROR: {path} listed twice; merge its edits into one entry";
+        }
+        seen.add(plan["full"]);
+        plans.append(plan);
+    }
+    err = _commit_plans(plans);
+    if err {
+        return err;
+    }
+    return "\n".join([p["summary"] for p in plans]);
+}
+
+impl atomic_replace_files(changes: list[dict[str, any]]) -> str {
+    if not isinstance(changes, list) or not changes {
+        return "ERROR: changes must be a non-empty list";
+    }
+    plans: list[dict[str, any]] = [];
+    seen: set[str] = set();
+    for c in changes {
+        if not isinstance(c, dict) {
+            return "ERROR: each change must be an object";
+        }
+        path = str(c.get("path", ""));
+        (old, new) = (c.get("old_text"), c.get("new_text"));
+        if not isinstance(old, str) or not isinstance(new, str) {
+            return f"ERROR: {path}: old_text and new_text must be strings";
+        }
+        try {
+            full = _resolve_write_path(path);
+            current = _read_raw(full);
+            mode = 0o600 if current is None else os.stat(full).st_mode & 0o7777;
+        } except (ValueError, OSError, UnicodeDecodeError) as exc {
+            return f"ERROR: {path}: {exc}; no files were changed";
+        }
+        if full in seen {
+            return f"ERROR: {path} listed twice";
+        }
+        seen.add(full);
+        if current is None and old != "" {
+            return f"ERROR: {path}: file not found; no files were changed";
+        }
+        if current is not None and current != old {
+            return f"ERROR: {path}: file changed since it was read; no files were changed";
+        }
+        if current != new {
+            plans.append({"path": path, "full": full, "old": current, "new": new, "mode": mode});
+        }
+    }
+    if not plans {
+        return "No changes";
+    }
+    err = _commit_plans(plans);
+    if err {
+        return err;
+    }
+    return f"Replaced {len(plans)} file(s): " + ", ".join([p["path"] for p in plans]);
 }
 
 impl write_file(path: str, content: str) -> str {
-    full: str = resolve_path(path);
+    full: str = _resolve_write_path(path);
     d: str = os.path.dirname(full);
     if d {
         os.makedirs(d, exist_ok=True);
     }
-    with open(full, "w") as f {
-        f.write(content);
+    with _EDIT_LOCK {
+        with open(full, "w") as f {
+            f.write(content);
+        }
     }
     return f"Wrote {len(content)} bytes to {path}";
 }
 
 impl edit_file(path: str, old_text: str, new_text: str) -> str {
-    full = resolve_path(path);
-    with open(full, "r", errors="replace") as f {
-        text = f.read();
-    }
-    result = apply_edit(text, old_text, new_text);
-    if result.startswith("ERROR:") {
-        return result;
-    }
-    with open(full, "w") as f {
-        f.write(result);
+    full = _resolve_write_path(path);
+    with _EDIT_LOCK {
+        with open(full, "r", errors="replace") as f {
+            text = f.read();
+        }
+        result = apply_edit(text, old_text, new_text);
+        if result.startswith("ERROR:") {
+            return result;
+        }
+        with open(full, "w") as f {
+            f.write(result);
+        }
     }
     return f"Edited {path} ({len(old_text)} -> {len(new_text)} chars)";
 }
@@ -320,7 +648,17 @@ impl content_grep(
 }
 
 impl _read_file_tool(args: dict[str, any]) -> str {
-    return read_file(str(args.get("path", "")));
+    return read_file(
+        str(args.get("path", "")),
+        int(args.get("offset") or 0),
+        int(args.get("limit") or 0),
+        bool(args.get("hashline", False)),
+    );
+}
+
+impl _edit_lines_tool(args: dict[str, any]) -> str {
+    files = args.get("files");
+    return edit_lines(files if isinstance(files, list) else []);
 }
 
 impl _write_file_tool(args: dict[str, any]) -> str {
@@ -372,13 +710,25 @@ impl tool_specs -> list[ToolSpec] {
     return [
         make_tool_spec(
             name="read_file",
-            description="Read a text file and return its contents. Use this before editing a file you have not seen this session.",
+            description="Read a text file and return its contents. Use this before editing a file you have not seen this session. Set hashline=true to get a [path#TAG] header and N:HH|text lines for edit_lines; offset/limit select a 1-based line range.",
             parameters={
                 "type": "object",
                 "properties": {
                     "path": {
                         "type": "string",
                         "description": "Filesystem path to read, relative to the project root.",
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "1-based first line to return (default: start of file).",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of lines to return (default: all).",
+                    },
+                    "hashline": {
+                        "type": "boolean",
+                        "description": "Prefix lines with N:HH anchors for edit_lines.",
                     },
                 },
                 "required": ["path"],
@@ -417,6 +767,56 @@ impl tool_specs -> list[ToolSpec] {
                 "required": ["path", "old_text", "new_text"],
             },
             handler=_edit_file_tool,
+        ),
+        make_tool_spec(
+            name="edit_lines",
+            description="Atomically edit one or more files by hashline anchors from read_file(hashline=true). Replace lines start..end (inclusive) with text, or insert text after a line ('0' = top). Empty text deletes. Anchor numbers refer to the file as read; if any anchor or tag is stale nothing is written, so re-read and retry.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "path": {"type": "string", "description": "File to edit."},
+                                "tag": {
+                                    "type": "string",
+                                    "description": "Optional TAG from the [path#TAG] header; rejects the edit if the file changed.",
+                                },
+                                "edits": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "start": {
+                                                "type": "string",
+                                                "description": "First line to replace, as N:HH.",
+                                            },
+                                            "end": {
+                                                "type": "string",
+                                                "description": "Last line to replace, as N:HH (default: start).",
+                                            },
+                                            "after": {
+                                                "type": "string",
+                                                "description": "Insert after this N:HH line, or '0' for the top; use instead of start/end.",
+                                            },
+                                            "text": {
+                                                "type": "string",
+                                                "description": "New lines, newline-separated, without anchor prefixes.",
+                                            },
+                                        },
+                                        "required": ["text"],
+                                    },
+                                },
+                            },
+                            "required": ["path", "edits"],
+                        },
+                    },
+                },
+                "required": ["files"],
+            },
+            handler=_edit_lines_tool,
         ),
         make_tool_spec(
             name="list_dir",

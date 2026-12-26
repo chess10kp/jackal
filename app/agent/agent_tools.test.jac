@@ -1,7 +1,9 @@
 import tempfile;
 import shutil;
 import os;
-import from .registry { create_registry, register_native }
+import time;
+import from .jobs { submit_job, shutdown_jobs, take_parent_messages, take_job_messages, jobs_summary }
+import from .registry { create_registry, register_native, get_tool }
 import from .skills { reload_skills }
 
 def _noop(args: dict[str, any]) -> str {
@@ -143,4 +145,28 @@ test "skill tool reads a skill body and its reference files" {
         reload_skills();
         shutil.rmtree(tmp, ignore_errors=True);
     }
+}
+
+test "child messaging tools route to parent and peers but not self" {
+    shutdown_jobs();
+    def hold(cancel: any) -> str {
+        while not cancel.cancelled {
+            time.sleep(0.01);
+        }
+        return "";
+    }
+    me = submit_job("me", hold, True);
+    peer = submit_job("peer", hold, True);
+    reg = create_registry();
+    _child_message_tools(reg, me);
+    send = get_tool(reg, "send_message").handler;
+    progress = get_tool(reg, "report_progress").handler;
+    assert send({"text": "hi parent"}) == "sent to parent";
+    assert "[" + me + " me] hi parent" in take_parent_messages();
+    assert send({"to": me, "text": "x"}).startswith("ERROR");
+    assert send({"to": peer, "text": "sync"}).startswith("queued");
+    assert take_job_messages(peer) == "[message from " + me + "] sync";
+    assert progress({"text": "halfway"}) == "progress recorded";
+    assert "halfway" in jobs_summary();
+    shutdown_jobs();
 }

@@ -1,9 +1,13 @@
 graph layers {
     """Base utilities, stores, MCP and session integrations, and UI primitives that the rest of Jackal builds on."""
     layer foundation {
-        """Foundational utilities: CLI parsing, auth stubs, context input, extension config, interactions, and logging."""
+        """Persistent preference parsing shared by CLI and live sessions."""
+        layer preferences {
+            agent.user_settings | agent.cli;
+        }
+        """Foundational utilities: auth stubs, context input, extension config, interactions, and logging."""
         layer core_services {
-            agent.auth_network | agent.cli | agent.context_input | agent.context_usage | agent.ext_resources | agent.extensions | agent.fake_host_types | agent.interactions | agent.json_pretty | agent.logging;
+            agent.auth_network | agent.context_input | agent.context_usage | agent.ext_resources | agent.extensions | agent.fake_host_types | agent.interactions | agent.json_pretty | agent.logging;
         }
         """MCP clients and auth, identity and trust checks, session persistence, skill loading, and test servers."""
         layer integration_services {
@@ -38,7 +42,7 @@ graph layers {
         }
         """Execution controls shared by foreground turns and background workers."""
         layer execution {
-            agent.turn_control | agent.jobs;
+            agent.turn_control | agent.jobs | agent.language_server;
         }
     }
     """LLM access and agent sessions, plus the CLI entry point and the interactive terminal shell built on them."""
@@ -61,6 +65,7 @@ graph layers {
 graph import {
     edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
     edge From_execution: execution --> llm_runtime | session_shell;
+    edge From_preferences: preferences --> execution | llm_runtime | session_shell;
     edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
@@ -133,8 +138,16 @@ graph import {
     agent.tools ++> agent.jobs { _jac_child_env }
     agent.turn_control ++> agent.agent_tools { TurnCancel }
     include agent.turn_control ++> agent.llm_loop { TurnCancel }
-    agent.jobs ++> agent.agent_tools { submit_job }
-    agent.jobs ++> agent.session_lifecycle { submit_command, list_jobs, job_status, wait_job, cancel_job, shutdown_jobs }
+    agent.jobs ++> agent.agent_tools { submit_job, send_job_message, post_to_parent, job_progress }
+    agent.jobs ++> agent.session_turn { steer_with_jobs, take_parent_messages }
+    agent.jobs ++> tui.runtime { take_job_events, jobs_chip, has_parent_messages, take_parent_messages }
+    agent.jobs ++> agent.session_lifecycle { submit_command, list_jobs, job_status, wait_job, cancel_job, shutdown_jobs, send_job_message }
+    agent.jobs ++> agent.session_commands { job_status, jobs_summary, send_job_message, cancel_job, shutdown_jobs }
+    agent.tools ++> agent.language_server { resolve_path, atomic_replace_files, _jac_child_env }
+    agent.user_settings ++> agent.language_server { user_settings_path, project_settings_path, _read_json }
+    agent.language_server ++> agent.session_lifecycle { lsp_parameters, lsp_tool, stop_language_servers, diagnostics_for_edit }
+    agent.user_settings ++> agent.cli { parse_setting }
+    agent.user_settings ++> agent.session_config { SETTING_NAMES, setting_name, parse_setting, user_settings_path, project_settings_path, write_setting, resolve_settings, format_settings }
     agent.llm ++> agent.agent_tools { react_loop, make_transport, credential_error }
     agent.llm ++> agent.auth_env { PROVIDER_ROUTES }
     agent.llm ++> agent.compaction { make_transport }
@@ -240,7 +253,7 @@ graph import {
     agent.protocol ++> ui.n1_acceptance { create_adapter, make_envelope, enqueue, drain_and_drive }
     include agent.provider_routes ++> agent.llm_transport { PROVIDER_ROUTES, OPT_IN_ROUTES, route_available, provider_configured }
     agent.provider_routes ++> agent.pi_settings { PROVIDER_ROUTES, provider_configured, route_available }
-    agent.registry ++> agent.agent_tools { ToolRegistry, register_native_spec, create_registry, get_tool }
+    agent.registry ++> agent.agent_tools { ToolRegistry, register_native_spec, create_registry, get_tool, register_native }
     agent.registry ++> agent.llm_loop { ToolRegistry, as_tool_specs, invoke }
     include agent.registry ++> agent.llm_transport { ToolRegistry, as_tool_specs, invoke }
     include agent.registry ++> agent.plugin_bridge { ToolRegistry, register_js, unregister_extension }
@@ -252,7 +265,7 @@ graph import {
     agent.registry ++> agent.tools { ToolRegistry, create_registry, register_native_spec }
     agent.session as _session ++> main;
     include agent.session ++> main { clear_history }
-    include agent.session ++> tui.commands { clear_history, get_history, restore_history, list_commands, run_command, list_extension_shortcuts, run_extension_shortcut, plugins, new_session_id, set_model, get_model, cancel_active_turn, compact_now, set_current_session_id, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs }
+    include agent.session ++> tui.commands { clear_history, get_history, restore_history, session_action, list_commands, run_command, list_extension_shortcuts, run_extension_shortcut, plugins, new_session_id, set_model, get_model, cancel_active_turn, compact_now, set_current_session_id, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs }
     agent.session ++> tui.core { get_model }
     agent.session ++> tui.harness { restore_model, clear_history }
     agent.session ++> tui.input { cancel_active_turn, list_extension_shortcuts, run_extension_shortcut }
@@ -262,25 +275,27 @@ graph import {
     agent.session ++> tui.shell { session_boot, get_model, drain_mcp_notices, session_dispose }
     agent.session_state ++> tui.runtime { enqueue_turn_input, take_next_input, clear_turn_inputs }
     agent.session ++> ui.keybinding_probe { plugins, list_extension_shortcuts, run_extension_shortcut }
-    include agent.session_commands ++> agent.session { get_history, restore_history, set_current_session_id, cancel_active_turn, list_commands, run_command, run_extension_shortcut, list_extension_shortcuts, list_extension_labels, json_event }
+    include agent.session_commands ++> agent.session { get_history, restore_history, set_current_session_id, session_action, cancel_active_turn, list_commands, run_command, run_extension_shortcut, list_extension_shortcuts, list_extension_labels, json_event }
     include agent.session_config ++> agent.session { model_preferences, set_model as _set_model, set_thinking_level as _set_thinking_level, clear_history, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs, mcp_status_lines, mcp_server_specs, drain_mcp_notices }
-    agent.session_config ++> agent.session_commands { _apply_pending_model_requests }
-    agent.session_config ++> agent.session_lifecycle { _attach_mcp_servers, _load_model_prefs }
+    agent.session_config ++> agent.session_commands { _apply_pending_model_requests, settings_command }
+    agent.session_config ++> agent.session_lifecycle { _attach_mcp_servers, _load_model_prefs, apply_settings }
     include agent.session_config ++> agent.session_turn { set_model, set_thinking_level, _apply_pending_model_requests, wait_mcp_ready }
-    agent.session_config ++> main { mcp_config, mcp_server_specs }
-    agent.session_entries ++> agent.sessions_core { entry_id_of, leaf_id_of, make_compaction_entry, make_header, make_message_entry, make_model_change_entry, make_session_info_entry, messages_of, model_of, read_session_file, session_name_of, write_session_file }
+    agent.session_config ++> main { mcp_config, mcp_server_specs, apply_settings }
+    agent.session_entries ++> agent.sessions_core { entry_id_of, leaf_id_of, make_compaction_entry, make_header, make_message_entry, make_model_change_entry, make_session_info_entry, branch_context, read_session_file, session_name_of, write_session_file }
+    agent.session_entries ++> agent.sessions { branch_context, branch_entries, entry_id_of, is_context_entry, labels_map, make_label_entry, make_session_info_entry, session_name_of }
+    agent.sessions_core ++> agent.sessions { sync_session_entries, live_leaf_id, commit_session_tree }
     include agent.session_lifecycle ++> agent.session { session_boot, wait_extensions_ready, enqueue_prompt, drain_prompt_queue, session_dispose, extensions_status }
     agent.session_lifecycle ++> agent.session_turn { session_boot, wait_extensions_ready }
     agent.session_state ++> agent.agent_tools { plugins, get_model_state, get_thinking_level_state }
     agent.session_state ++> agent.plugin_bridge_ctx { plugins, history, get_model_state, get_thinking_level_state }
     include agent.session_state ++> agent.session { SessionPlugins, history, show_stats, plugins, get_model_state, get_thinking_level_state, set_model_state }
     agent.session_state ++> agent.session_commands { history, plugins }
-    include agent.session_state ++> agent.session_config { history, model, thinking_level, plugins, _model_prefs, _model_prefs_loaded, set_model_state, get_model_state, set_thinking_level_state, get_thinking_level_state, adopt_model_prefs }
+    include agent.session_state ++> agent.session_config { history, model, thinking_level, plugins, _model_prefs, _model_prefs_loaded, set_model_state, get_model_state, set_thinking_level_state, get_thinking_level_state, adopt_model_prefs, cli_overrides, set_max_turns_state, get_max_turns_state }
     agent.session_state ++> agent.session_lifecycle { plugins, clear_turn_inputs }
-    agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state, take_steering }
+    agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state, take_steering, get_max_turns_state }
     include agent.session_turn ++> agent.session { render_event, relay_tool_hooks, run_turn, _apply_extension_traffic, compact_now }
     include agent.sessions ++> agent.session { save_session, list_sessions, latest_session_id, get_session_record, export_session, new_session_id, is_valid_session_id }
-    agent.sessions ++> agent.session_commands { new_session_id }
+    agent.sessions ++> agent.session_commands { new_session_id, session_tree_command }
     agent.sessions ++> agent.session_turn { save_session, new_session_id, is_valid_session_id }
     agent.sessions ++> main { list_sessions, latest_session_id, get_session_record, export_session, save_session, is_valid_session_id }
     agent.sessions ++> tui.commands { list_sessions, get_session_record, export_session, save_session, is_valid_session_id }
@@ -357,7 +372,7 @@ graph import {
     tui.picker_base ++> tui.picker_actions { _open_picker, _close_picker }
     tui.preview ++> tui.runtime { tool_result_preview }
     tui.runtime ++> tui.commands { _begin_assistant_reply }
-    include tui.runtime ++> tui.input { _begin_assistant_reply, _finish_stream, _tick_stream, _interrupt_turn, _queue_turn_input, _clear_queued_inputs }
+    include tui.runtime ++> tui.input { _begin_assistant_reply, _finish_stream, _tick_stream, _interrupt_turn, _queue_turn_input, _clear_queued_inputs, _tick_jobs }
     tui.runtime ++> tui.shell { _apply_resize }
     tui.shell ++> tui.harness { boot_tui, tui_step, shutdown_tui }
     tui.shell ++> tui.launch { run_tui }

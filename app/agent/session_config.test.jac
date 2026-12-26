@@ -3,6 +3,7 @@ import sys;
 import json;
 import tempfile;
 import shutil;
+import from .user_settings { read_settings }
 
 def _write_project_cfg(base: str, cfg: dict[str, any]) {
     os.makedirs(os.path.join(base, ".jackal", "sessions"), exist_ok=True);
@@ -665,5 +666,53 @@ test "mcp specs expand env references and home-relative paths" {
         } else {
             os.environ.pop("JACKAL_MCP_TEST_TOKEN", None);
         }
+    }
+}
+
+test "settings command persists, validates, and applies thinking and max turns" {
+    base: str = tempfile.mkdtemp();
+    saved: dict[str, any] = {};
+    for key in ["JACKAL_AGENT_DIR", "JACKAL_THINKING", "JACKAL_MAX_TURNS"] {
+        saved[key] = os.environ.pop(key, None);
+    }
+    os.environ["JACKAL_AGENT_DIR"] = os.path.join(base, "agent");
+    prev_cwd: str = plugins.cwd;
+    plugins.cwd = os.path.join(base, "proj");
+    os.makedirs(plugins.cwd);
+    try {
+        assert apply_settings({"max_turns": 0}) == "";
+        assert get_max_turns_state() == 30;
+        assert settings_command("/settings set thinking loud").startswith("invalid thinking");
+        assert not os.path.exists(user_settings_path());
+        assert "max-turns = 12 saved to user" in settings_command("/settings set max-turns 12");
+        assert get_max_turns_state() == 12;
+        settings_command("/settings set --project thinking high");
+        assert get_thinking_level_state() == "high";
+        assert read_settings(os.path.join(plugins.cwd, ".jackal", "config.json")) == {"thinking": "high"};
+        assert apply_settings({"thinking": "low"}) == "";
+        assert get_thinking_level_state() == "low";
+        reply: str = settings_command("/settings set thinking medium");
+        assert "effective thinking: low [cli]" in reply;
+        apply_settings({});
+        assert get_thinking_level_state() == "high";
+        assert "[project]" in settings_command("/settings");
+        assert "removed" in settings_command("/settings unset --project thinking");
+        assert get_thinking_level_state() == "medium";
+        assert settings_command("/settings unset max_turns").endswith("[default]");
+        assert get_max_turns_state() == 30;
+        assert settings_command("/settings set color red").startswith("unknown setting");
+        assert settings_command("/settings frob").startswith("usage");
+    } finally {
+        plugins.cwd = prev_cwd;
+        set_thinking_level_state("");
+        set_max_turns_state(30);
+        cli_overrides.clear();
+        for (key, val) in saved.items() {
+            os.environ.pop(key, None);
+            if val is not None {
+                os.environ[key] = val;
+            }
+        }
+        shutil.rmtree(base);
     }
 }

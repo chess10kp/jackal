@@ -4,6 +4,7 @@ import from osprey.ui.transcript { apply_transcript_revision }
 import os;
 import threading;
 import queue;
+def _show_history(app: LiveShell, msgs: list[dict[str, any]]);
 def _resume_session(app: LiveShell, sid: str) -> str;
 def _run_slash(app: LiveShell, line: str) -> str;
 def _ui_open_modal(app: LiveShell, rec: dict[str, any]) -> bool;

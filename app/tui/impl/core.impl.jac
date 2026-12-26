@@ -91,6 +91,9 @@ impl _header_lines(app: LiveShell) -> list[str] {
     left1 = _brand(app) + " • " + get_model();
     right1 = _cwd_label();
     left2 = _busy_chip(app) + str(skills_n) + " skill" + ("" if skills_n == 1 else "s");
+    if app.jobs_chip {
+        left2 = left2 + " • " + app.jobs_chip;
+    }
     try {
         ext_line: str = ext_status_text();
         if ext_line {

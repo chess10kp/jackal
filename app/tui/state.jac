@@ -38,6 +38,15 @@ glob SLASH_BUILTINS: dict[str, str] = {
     "connect": "reuse pi's stored connections (credentials, models, MCP)",
     "sessions": "list saved sessions",
     "resume": "resume a saved session",
+    "tree": "show the session tree or switch to an entry",
+    "branch": "branch from a session entry",
+    "fork": "copy a branch to a new session",
+    "clone": "duplicate the current session",
+    "label": "label a session entry",
+    "jobs": "list jobs or inspect one (/jobs ID)",
+    "send": "message an agent (/send ID TEXT)",
+    "cancel": "cancel a background job (/cancel ID)",
+    "settings": "view or change persistent defaults",
     "export": "export transcript to markdown",
     "model": "show or set the model",
     "commands": "list extension commands",
@@ -84,5 +93,6 @@ obj LiveShell {
         mention_dismissed: str = "",
         queued_steer: int = 0,
         queued_follow: int = 0,
-        session_booted: bool = False;
+        session_booted: bool = False,
+        jobs_chip: str = "";
 }

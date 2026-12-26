@@ -202,6 +202,7 @@ impl _tick_app(app: LiveShell) {
     _tick_mcp_login(app);
     _tick_cmd(app);
     _tick_ui_modal(app);
+    _tick_jobs(app);
     if app.phase == "streaming" {
         _tick_stream(app);
     }
@@ -456,7 +457,7 @@ impl _handle_key(app: LiveShell, key: str) {
         if not text {
             return;
         }
-        if app.phase == "streaming" {
+        if app.phase == "streaming" and text.split(None, 1)[0] not in ("/jobs", "/send", "/cancel", "/abort") {
             if text.startswith("/") {
                 _push_turn(app, "tool", "commands run after the turn ends (esc cancels it)");
                 app.dirty = True;

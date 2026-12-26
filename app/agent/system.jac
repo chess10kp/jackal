@@ -10,8 +10,8 @@ glob SYSTEM_PROMPT: str = (
     + os.getcwd()
     + "\n"
         "Rules:\n"
-        "- Read a file before editing it; your edit old_text must match exactly and be unique.\n"
-        "- Prefer edit_file over write_file for small changes.\n"
+        "- Read before editing. Use fresh line anchors or unique exact text; re-read stale files instead of guessing.\n"
+        "- Use lsp for semantic navigation and renames when available. Prefer atomic edits for related changes across files.\n"
         "- After edits, verify with run_command (tests, type checks) when it makes sense.\n"
         "- Keep answers terse; state what you did and what to check next.\n"
         "- This harness is itself a Jac program - idiomatic Jac advice is welcome."

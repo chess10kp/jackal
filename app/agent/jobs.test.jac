@@ -154,3 +154,79 @@ test "command job output is capped and cancel kills process group" {
     assert time.time() - t0 < 5;
     shutdown_jobs();
 }
+
+test "job messages are delivered in order through the steer callback" {
+    shutdown_jobs();
+    gate = _gate();
+    seen: list[str] = [];
+    def work(cancel: any) -> str {
+        gate.started.release();
+        gate.event.wait(5);
+        seen.append(cancel.steer());
+        seen.append(cancel.steer());
+        return "ok";
+    }
+    jid = submit_job("agent", work, True);
+    assert gate.started.acquire(timeout=5);
+    assert "1 pending" in send_job_message(jid, "first");
+    assert "2 pending" in send_job_message(jid, "second", "job-peer");
+    assert json.loads(job_status(jid))["pending_messages"] == 2;
+    assert send_job_message(jid, "   ").startswith("ERROR");
+    gate.event.set();
+    assert json.loads(wait_job(jid, 5))["status"] == "done";
+    assert seen == ["first\n\n[message from job-peer] second", ""];
+    assert send_job_message(jid, "late").startswith("ERROR");
+    assert send_job_message("job-missing", "hi").startswith("ERROR: unknown");
+    shutdown_jobs();
+}
+
+test "command jobs reject messages and have no steer" {
+    shutdown_jobs();
+    jid = submit_job("plain", _ok);
+    assert "does not accept" in send_job_message(jid, "hi");
+    wait_job(jid, 5);
+    assert not has_parent_messages();
+    shutdown_jobs();
+}
+
+test "parent inbox keeps replies and drops completion notices already collected" {
+    shutdown_jobs();
+    gate = _gate();
+    jid = submit_job("agent", gate.work, True);
+    assert gate.started.acquire(timeout=5);
+    assert job_progress(jid, "reading\n  files") == "progress recorded";
+    assert "reading files" in jobs_chip();
+    assert "↳ reading files" in jobs_summary();
+    post_to_parent(jid, "need input");
+    gate.event.set();
+    wait_job(jid, 5);
+    assert has_parent_messages();
+    text = take_parent_messages();
+    assert text == "[" + jid + " agent] need input";
+    assert not has_parent_messages();
+    assert jobs_chip() == "";
+    assert job_progress(jid, "after").startswith("ERROR");
+    kinds = [e[0] for e in take_job_events()];
+    assert kinds == ["progress", "reply", "finished"];
+    assert take_job_events() == [];
+    shutdown_jobs();
+}
+
+test "uncollected completion notice reaches the parent steer" {
+    shutdown_jobs();
+    jid = submit_job("agent", _boom, True);
+    job = _JOBS[jid];
+    job.done.wait(5);
+    steer = steer_with_jobs(None);
+    out = steer();
+    assert out.startswith("[" + jid + " failed] agent") and "bad input" in out;
+    assert steer() == "";
+    def base -> str {
+        return "user steer";
+    }
+    post_to_parent(jid, "hello");
+    assert steer_with_jobs(base)() == "user steer\n\n[" + jid + " agent] hello";
+    assert jobs_summary().startswith(jid);
+    shutdown_jobs();
+    assert jobs_summary() == "no background jobs";
+}

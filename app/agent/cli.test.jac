@@ -31,6 +31,9 @@ test "invalid values and unknown flags set error" {
     assert parse_cli(["--model"])["error"].startswith("missing value");
     assert parse_cli(["--output-format", "xml"])["error"].startswith("invalid --output-format");
     assert parse_cli(["--max-turns", "0"])["error"].startswith("invalid --max-turns");
+    assert parse_cli(["--max-turns", "1001"])["error"].startswith("invalid --max-turns");
+    assert parse_cli(["--thinking", "huge"])["error"].startswith("invalid --thinking");
+    assert parse_cli(["--thinking=HIGH"])["thinking"] == "high";
     assert parse_cli(["-c", "-r", "x"])["error"] != "";
     assert parse_cli(["-p", "--json"])["error"] != "";
 }

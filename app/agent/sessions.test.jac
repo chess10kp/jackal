@@ -443,10 +443,12 @@ test "a pending compaction records a compaction entry and shrinks the context" {
         pending: dict[str, any] = pending_compaction();
         assert pending == {}, str(pending);
         rows: list[dict[str, any]] = _entries_only(_read_lines(str(meta2["path"])));
-        assert str(rows[0]["type"]) == "compaction", str(rows[0]);
-        assert str(rows[0]["summary"]) == "SUMMARY OF EARLIER", str(rows[0]);
-        assert int(rows[0]["tokensBefore"]) == 4242, str(rows[0]);
-        assert str(rows[0]["firstKeptEntryId"]) == str(rows[0]["id"]), str(rows[0]);
+        comps: list[dict[str, any]] = [row for row in rows if str(row.get("type", "")) == "compaction"];
+        assert len(comps) == 1, str(rows);
+        assert str(comps[0]["summary"]) == "SUMMARY OF EARLIER", str(comps[0]);
+        assert int(comps[0]["tokensBefore"]) == 4242, str(comps[0]);
+        assert str(comps[0]["firstKeptEntryId"]) == str(comps[0]["id"]), str(comps[0]);
+        assert len(_message_rows(rows)) == 6, str(rows);
 
         loaded: list[dict[str, any]] = load_session(tmp, str(meta2["id"]));
         contents: list[str] = [];
@@ -611,6 +613,159 @@ test "prune_sessions combines age and count limits safely on junk timestamps" {
         assert len(remaining) == 2, str(len(remaining));
         kept_ids: set[str] = set(str(e["id"]) for e in remaining);
         assert str(b["id"]) in kept_ids and str(c["id"]) in kept_ids, str(kept_ids);
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+def _ids_by_content(path: str) -> dict[str, str] {
+    ids: dict[str, str] = {};
+    for row in _message_rows(_read_lines(path)) {
+        ids[str(row["message"].get("content", ""))] = str(row["id"]);
+    }
+    return ids;
+}
+
+def _contents(history: list[dict[str, any]]) -> list[str] {
+    return [str(msg.get("content", "")) for msg in history];
+}
+
+test "diverging history branches durably and /tree, /branch navigate across resume" {
+    tmp = _make_tmp();
+    try {
+        meta: dict[str, any] = save_session(tmp, _hist("one", "two"));
+        sid: str = str(meta["id"]);
+        save_session(tmp, _hist("one", "alt"), session_id=sid);
+        assert _contents(load_session(tmp, sid)) == ["one", "reply: one", "alt", "reply: alt"];
+        ids: dict[str, str] = _ids_by_content(str(meta["path"]));
+        assert len(ids) == 6, str(ids);
+        listing: str = session_tree_command(tmp, sid, "/tree", _hist("one", "alt"))["message"];
+        assert ids["two"] in listing and ids["alt"] in listing, listing;
+        assert ids["reply: alt"] + " assistant: reply: alt <- current" in listing, listing;
+
+        moved: dict[str, any] = session_tree_command(tmp, sid, "/tree " + ids["two"], _hist("one", "alt"));
+        assert moved["session_id"] == sid;
+        assert moved["editor"] == "two", str(moved);
+        assert _contents(moved["history"]) == ["sys prompt", "one", "reply: one"], str(moved);
+        assert _contents(load_session(tmp, sid)) == ["one", "reply: one"];
+
+        back: dict[str, any] = session_tree_command(tmp, sid, "/branch " + ids["two"][:5], moved["history"]);
+        assert _contents(back["history"]) == ["sys prompt", "one", "reply: one", "two", "reply: two"], str(back);
+        assert _contents(load_session(tmp, sid)) == ["one", "reply: one", "two", "reply: two"];
+        tips: str = session_tree_command(tmp, sid, "/branch", back["history"])["message"];
+        assert "* " + ids["reply: two"] in tips and ids["reply: alt"] in tips, tips;
+        assert len(_message_rows(_read_lines(str(meta["path"])))) == 6;
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "navigating to the first user entry empties context and new input starts a root" {
+    tmp = _make_tmp();
+    try {
+        meta: dict[str, any] = save_session(tmp, _hist("one"));
+        sid: str = str(meta["id"]);
+        ids: dict[str, str] = _ids_by_content(str(meta["path"]));
+        moved: dict[str, any] = session_tree_command(tmp, sid, "/tree " + ids["one"], _hist("one"));
+        assert _contents(moved["history"]) == ["sys prompt"], str(moved);
+        assert load_session(tmp, sid) == [];
+        save_session(tmp, _hist("fresh"), session_id=sid);
+        assert _contents(load_session(tmp, sid)) == ["fresh", "reply: fresh"];
+        rows: list[dict[str, any]] = _message_rows(_read_lines(str(meta["path"])));
+        roots: list[dict[str, any]] = [row for row in rows if row.get("parentId") is None];
+        assert len(roots) == 2, str(rows);
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "navigation refuses to split a tool call group" {
+    tmp = _make_tmp();
+    try {
+        calls: list[dict[str, any]] = [
+            {"id": "c1", "type": "function", "function": {"name": "read", "arguments": "{}"}},
+            {"id": "c2", "type": "function", "function": {"name": "grep", "arguments": "{}"}},
+        ];
+        hist: list[dict[str, any]] = [
+            {"role": "system", "content": "sys prompt"},
+            {"role": "user", "content": "run"},
+            {"role": "assistant", "content": "", "tool_calls": calls},
+            {"role": "tool", "tool_call_id": "c1", "content": "r1"},
+            {"role": "tool", "tool_call_id": "c2", "content": "r2"},
+            {"role": "assistant", "content": "done"},
+        ];
+        meta: dict[str, any] = save_session(tmp, hist);
+        sid: str = str(meta["id"]);
+        ids: dict[str, str] = _ids_by_content(str(meta["path"]));
+        split: dict[str, any] = session_tree_command(tmp, sid, "/tree " + ids["r1"], hist);
+        assert "tool call group" in split["message"] and "history" not in split, str(split);
+        call_row: dict[str, any] = session_tree_command(tmp, sid, "/fork " + ids[""], hist);
+        assert "tool call group" in call_row["message"] and "session_id" not in call_row, str(call_row);
+        assert "[tools: read, grep]" in session_tree_command(tmp, sid, "/tree", hist)["message"];
+        whole: dict[str, any] = session_tree_command(tmp, sid, "/tree " + ids["r2"], hist);
+        assert _contents(whole["history"]) == ["sys prompt", "run", "", "r1", "r2"], str(whole);
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "invalid session ids, entry refs, and labels are rejected without writes" {
+    tmp = _make_tmp();
+    try {
+        assert "No valid session" in session_tree_command(tmp, "../escape", "/tree", [])["message"];
+        meta: dict[str, any] = save_session(tmp, _hist("one", "two"));
+        sid: str = str(meta["id"]);
+        hist: list[dict[str, any]] = _hist("one", "two");
+        ids: dict[str, str] = _ids_by_content(str(meta["path"]));
+        before: int = len(_read_lines(str(meta["path"])));
+        assert "Unknown entry" in session_tree_command(tmp, sid, "/tree ../../etc", hist)["message"];
+        assert "Unknown entry" in session_tree_command(tmp, sid, "/tree " + ids["one"][:3], hist)["message"];
+        assert "Usage" in session_tree_command(tmp, sid, "/nope", hist)["message"];
+        assert "Usage" in session_tree_command(tmp, sid, "/clone extra", hist)["message"];
+        assert "look like an entry id" in session_tree_command(tmp, sid, "/label " + ids["one"] + " beef", hist)["message"];
+        assert "has no label" in session_tree_command(tmp, sid, "/label " + ids["one"], hist)["message"];
+        assert len(_read_lines(str(meta["path"]))) == before;
+
+        assert "Labeled" in session_tree_command(tmp, sid, "/label " + ids["one"] + "  start   point ", hist)["message"];
+        assert "already used" in session_tree_command(tmp, sid, "/label " + ids["two"] + " start point", hist)["message"];
+        moved: dict[str, any] = session_tree_command(tmp, sid, "/tree start point", hist);
+        assert moved["editor"] == "one", str(moved);
+        assert "[start point]" in session_tree_command(tmp, sid, "/tree", moved["history"])["message"];
+        assert "Cleared" in session_tree_command(tmp, sid, "/label " + ids["one"], moved["history"])["message"];
+        assert "No labels" in session_tree_command(tmp, sid, "/label", moved["history"])["message"];
+    } finally {
+        _cleanup(tmp);
+    }
+}
+
+test "fork copies the selected path with labels and clone copies every branch" {
+    tmp = _make_tmp();
+    try {
+        meta: dict[str, any] = save_session(tmp, _hist("one", "two"), name="work");
+        sid: str = str(meta["id"]);
+        save_session(tmp, _hist("one", "alt"), session_id=sid);
+        hist: list[dict[str, any]] = _hist("one", "alt");
+        ids: dict[str, str] = _ids_by_content(str(meta["path"]));
+        session_tree_command(tmp, sid, "/label " + ids["reply: one"] + " base", hist);
+
+        forked: dict[str, any] = session_tree_command(tmp, sid, "/fork " + ids["two"], hist);
+        new_sid: str = str(forked["session_id"]);
+        assert new_sid != sid and is_valid_session_id(new_sid), str(forked);
+        assert forked["editor"] == "two";
+        assert _contents(forked["history"]) == ["sys prompt", "one", "reply: one"];
+        rec: dict[str, any] | None = get_session_record(tmp, new_sid);
+        assert rec is not None and rec["sessionName"] == "work", str(rec);
+        assert _contents(rec["messages"]) == ["one", "reply: one"];
+        fork_rows: list[dict[str, any]] = _read_lines(os.path.join(tmp, ".jackal", "sessions", new_sid + ".jsonl"));
+        assert fork_rows[0]["parentSession"] == sid, str(fork_rows[0]);
+        assert "[base]" in session_tree_command(tmp, new_sid, "/tree", forked["history"])["message"];
+        assert _contents(load_session(tmp, sid)) == ["one", "reply: one", "alt", "reply: alt"];
+
+        cloned: dict[str, any] = session_tree_command(tmp, sid, "/clone", hist);
+        clone_sid: str = str(cloned["session_id"]);
+        assert _contents(cloned["history"]) == ["sys prompt", "one", "reply: one", "alt", "reply: alt"];
+        clone_rows: list[dict[str, any]] = _read_lines(os.path.join(tmp, ".jackal", "sessions", clone_sid + ".jsonl"));
+        assert len(_message_rows(clone_rows)) == 6, str(clone_rows);
     } finally {
         _cleanup(tmp);
     }

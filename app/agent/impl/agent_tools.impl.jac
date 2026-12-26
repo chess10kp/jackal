@@ -149,11 +149,12 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
         "task": task,
         "model": model,
         "thinking": get_thinking_level_state(),
+        "allowed": allowed,
         "reg": child,
     };
 }
 
-impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None) -> str {
+impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None, job_id: str = "") -> str {
     messages: list[dict[str, any]] = [
         {
             "role": "system",
@@ -171,6 +172,9 @@ impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None)
         }
         if kind == "tool_call" {
             tools_used[0] = tools_used[0] + 1;
+            if job_id {
+                job_progress(job_id, "tool " + str(data.get("tool", "")));
+            }
         }
     }
     try {
@@ -187,6 +191,22 @@ impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None)
             bridge=None,
             cancel=cancel,
         );
+        steer: any = cancel.steer if cancel is not None else None;
+        late: str = str(steer()) if steer is not None and answer and not cancel.cancelled else "";
+        while late {
+            messages.append({"role": "user", "content": late});
+            answer = react_loop(
+                messages,
+                [],
+                transport,
+                on_event,
+                max_iters=SUBAGENT_MAX_ITERS,
+                reg=prep["reg"],
+                bridge=None,
+                cancel=cancel,
+            );
+            late = str(steer()) if answer and not cancel.cancelled else "";
+        }
     } except Exception as e {
         return "ERROR: subagent failed: " + str(e);
     }
@@ -206,12 +226,22 @@ impl _subagent_tool(args: dict[str, any]) -> str {
     }
     if args.get("background") is True {
         def work(cancel: TurnCancel) -> str {
-            return _run_subagent(prep, cancel);
+            _child_message_tools(prep["reg"], cancel.turn_id);
+            allowed: any = prep["allowed"];
+            if allowed is not None {
+                for capability in ("send_message", "report_progress") {
+                    if capability not in allowed {
+                        prep["reg"].tools.pop(capability, None);
+                    }
+                }
+            }
+            prep["system"] = str(prep["system"]) + CHILD_MESSAGING_PROMPT.replace("{job}", cancel.turn_id);
+            return _run_subagent(prep, cancel, None, cancel.turn_id);
         }
-        job_id: str = submit_job("subagent " + str(prep["label"]), work);
+        job_id: str = submit_job("subagent " + str(prep["label"]), work, True);
         return "started background subagent job "
             + job_id
-            + "; use the job tool to check status, wait, or cancel.";
+            + "; its messages and final report arrive as user turns. Use the job tool to check status, wait, cancel, or send it a message.";
     }
     parent_cancel: any = plugins.active_cancel;
     child_cancel = TurnCancel(
@@ -391,4 +421,39 @@ impl register_agent_tools(reg: ToolRegistry) {
     for spec in agent_tool_specs() {
         register_native_spec(reg, spec);
     }
+}
+
+impl _child_message_tools(reg: ToolRegistry, job_id: str) {
+    def send(args: dict[str, any]) -> str {
+        to: str = str(args.get("to", "parent")).strip() or "parent";
+        text: str = str(args.get("text", ""));
+        if to == "parent" {
+            return post_to_parent(job_id, text);
+        }
+        if to == job_id {
+            return "ERROR: cannot message yourself";
+        }
+        return send_job_message(to, text, job_id);
+    }
+    def progress(args: dict[str, any]) -> str {
+        return job_progress(job_id, str(args.get("text", "")));
+    }
+    register_native(
+        reg,
+        "send_message",
+        "Send a message to the parent agent (to=\"parent\") or a peer background job (to=job id).",
+        {
+            "type": "object",
+            "properties": {"to": {"type": "string"}, "text": {"type": "string"}},
+            "required": ["text"],
+        },
+        send
+    );
+    register_native(
+        reg,
+        "report_progress",
+        "Publish a one-line progress update shown live to the user.",
+        {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+        progress
+    );
 }

@@ -155,6 +155,31 @@ impl _warm_sidecar(base_cwd: str) {
     }
 }
 
+impl _with_diagnostics(handler: any, batch: bool) -> any {
+    def checked(args: dict[str, any]) -> str {
+        result = str(handler(args));
+        if result.startswith("ERROR:") or result == "No changes" {
+            return result;
+        }
+        files: any = args.get("files", []) if batch else [args];
+        for item in files {
+            path = str(item.get("path", ""));
+            if path and os.path.isfile(path) {
+                try {
+                    diagnostics = diagnostics_for_edit(path);
+                    if diagnostics {
+                        result += "\n" + diagnostics;
+                    }
+                } except Exception as exc {
+                    result += "\nDiagnostics unavailable for " + path + ": " + str(exc);
+                }
+            }
+        }
+        return result;
+    }
+    return checked;
+}
+
 impl _background_command(args: dict[str, any]) -> str {
     cmd = str(args.get("cmd", ""));
     if not cmd.strip() {
@@ -176,6 +201,8 @@ impl _job_action(args: dict[str, any]) -> str {
         return job_status(job_id);
     } elif action == "wait" {
         return wait_job(job_id);
+    } elif action == "send" {
+        return send_job_message(job_id, str(args.get("message", "")), "parent");
     } elif action == "cancel" {
         return cancel_job(job_id);
     }
@@ -216,6 +243,17 @@ impl session_boot(
     plugins.decls = parsed;
     plugins.reg = default_registry();
     register_agent_tools(plugins.reg);
+    for mutation in ("write_file", "edit_file", "edit_lines", "jac_format") {
+        tool = get_tool(plugins.reg, mutation);
+        if tool is not None and tool.handler is not None {
+            tool.handler = _with_diagnostics(tool.handler, mutation == "edit_lines");
+        }
+    }
+    register_native(
+        plugins.reg, "lsp",
+        "Query the project's language server for diagnostics, symbols, hover, definition, implementation or references; rename a symbol across files. Line and character are 1-based.",
+        lsp_parameters(), lsp_tool,
+    );
     register_native(
         plugins.reg, "background_command",
         "Start a shell command in the background. Use job to collect its output before ending the session.",
@@ -227,9 +265,10 @@ impl session_boot(
     );
     register_native(
         plugins.reg, "job",
-        "List background commands and subagents, inspect status, wait for output, or cancel. Supply job_id except for list.",
+        "List jobs, check status, wait for output, cancel, or send a message to a running subagent. Supply job_id except for list.",
         {"type": "object", "properties": {
-            "action": {"type": "string", "enum": ["list", "status", "wait", "cancel"]},
+            "action": {"type": "string", "enum": ["list", "status", "wait", "cancel", "send"]},
+            "message": {"type": "string"},
             "job_id": {"type": "string"},
         }, "required": ["action"]},
         _job_action,
@@ -258,6 +297,7 @@ impl session_boot(
         _attach_mcp_servers();
     } except Exception {}
     _load_model_prefs();
+    apply_settings({});
 
     sidecar: list[ExtensionDecl] = node_sidecar_decls(parsed);
     plugins.total = len(sidecar);
@@ -329,6 +369,7 @@ impl drain_prompt_queue -> list[str] {
 impl session_dispose {
     clear_turn_inputs();
     shutdown_jobs();
+    stop_language_servers();
     wf = plugins.warm_future;
     if wf is not None {
         try {
