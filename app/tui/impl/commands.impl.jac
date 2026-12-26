@@ -384,6 +384,15 @@ impl _ui_settle(app: LiveShell, value: any, use_cancel: bool = False) {
         return;
     }
     _close_top_window(app);
+    if m.get("method") == "permission" {
+        req = app.permission_request;
+        if req is not None and req["decision"] is m["decision"] {
+            req["allowed"] = not use_cancel and value is True;
+            req["decision"].set();
+        }
+        app.dirty = True;
+        return;
+    }
     b = plugins.bridge;
     delivered = False;
     if b is not None {
@@ -481,6 +490,15 @@ impl _handle_ui_modal_key(app: LiveShell, key: str) {
         }
         return;
     }
+    if method == "permission" {
+        if key == "y" or key == "n" {
+            _ui_settle(app, key == "y");
+        } elif key in ("up", "down") {
+            m["selected"] = max(0, min(int(m["selected"]) + (1 if key == "down" else -1), int(m.get("last", 0))));
+            app.dirty = True;
+        }
+        return;
+    }
     if method == "confirm" {
         if key == "y" or key == "enter" {
             _ui_settle(app, True);
@@ -506,10 +524,23 @@ impl _handle_ui_modal_key(app: LiveShell, key: str) {
 }
 
 impl _tick_ui_modal(app: LiveShell) {
+    current = _ui_modal_state(app);
+    req = app.permission_request;
+    if current is not None and current.get("method") == "permission" {
+        if req is None or current["decision"] is not req["decision"] {
+            _close_top_window(app);
+            app.dirty = True;
+        }
+        return;
+    }
     if _ui_modal_state(app) is not None
         or _picker_state(app) is not None
         or app.shell.approval is not None
     {
+        return;
+    }
+    if req is not None and not req["decision"].is_set() {
+        _ui_open_modal(app, req);
         return;
     }
     b = plugins.bridge;

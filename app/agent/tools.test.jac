@@ -352,3 +352,65 @@ test "line edits refuse paths outside the sandbox even when skill reads are allo
         shutil.rmtree(outside, ignore_errors=True);
     }
 }
+
+test "tool workspace scopes files and child cwd without changing other threads" {
+    tmp = tempfile.mkdtemp();
+    cwd = os.getcwd();
+    previous = set_tool_workspace(tmp);
+    try {
+        write_file("scoped.txt", "local");
+        assert read_file("scoped.txt") == "local";
+        assert os.path.isfile(os.path.join(tmp, "scoped.txt"));
+        assert run_command("pwd") == "exit=0\n" + os.path.realpath(tmp);
+        assert os.getcwd() == cwd;
+        observed: list[str] = [];
+        def observe {
+            observed.append(get_tool_workspace());
+        }
+        worker = threading.Thread(target=observe);
+        worker.start();
+        worker.join();
+        assert observed == [""];
+    } finally {
+        set_tool_workspace(previous);
+        shutil.rmtree(tmp);
+    }
+    assert get_tool_workspace() == previous;
+}
+
+test "workspace blocks traversal, skill exemptions and symlink escapes including grep" {
+    tmp = tempfile.mkdtemp();
+    scope = os.path.join(tmp, "scope");
+    os.mkdir(scope);
+    outside = os.path.join(tmp, "outside");
+    with open(outside, "w") as f {
+        f.write("secret");
+    }
+    os.symlink(outside, os.path.join(scope, "link"));
+    previous = set_tool_workspace(scope);
+    try {
+        set_skill_read_allowlist([outside], []);
+        for path in ["../outside", outside, "link"] {
+            try {
+                read_file(path);
+                assert False, "unexpected workspace read";
+            } except ValueError as exc {
+                assert "escapes" in str(exc);
+            }
+            try {
+                write_file(path, "changed");
+                assert False, "unexpected workspace write";
+            } except ValueError as exc {
+                assert "escapes" in str(exc);
+            }
+        }
+        assert "secret" not in content_grep("secret");
+        with open(outside) as f {
+            assert f.read() == "secret";
+        }
+    } finally {
+        clear_skill_read_allowlist();
+        set_tool_workspace(previous);
+        shutil.rmtree(tmp);
+    }
+}

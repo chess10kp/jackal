@@ -85,11 +85,184 @@ impl subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> lis
     return picked;
 }
 
+impl _check_result_schema(schema: any, path: str = "result_schema") -> str {
+    if not isinstance(schema, dict) {
+        return path + " must be a JSON schema object";
+    }
+    for key in schema {
+        if key not in ("type", "properties", "required", "additionalProperties", "items", "enum", "title", "description") {
+            return path + ": unsupported keyword " + str(key);
+        }
+    }
+    if "type" in schema and schema["type"] not in ("object", "array", "string", "integer", "number", "boolean", "null") {
+        return path + ".type must name one JSON type";
+    }
+    for field in ("title", "description") {
+        if field in schema and not isinstance(schema[field], str) {
+            return path + "." + field + " must be a string";
+        }
+    }
+    if "enum" in schema and (not isinstance(schema["enum"], list) or not schema["enum"]) {
+        return path + ".enum must be a nonempty array";
+    }
+    if not isinstance(schema.get("additionalProperties", True), bool) {
+        return path + ".additionalProperties must be boolean";
+    }
+    required: any = schema.get("required", []);
+    if not isinstance(required, list) {
+        return path + ".required must be an array of strings";
+    }
+    seen: set[str] = set();
+    for name in required {
+        if not isinstance(name, str) or name in seen {
+            return path + ".required must contain unique strings";
+        }
+        seen.add(name);
+    }
+    props: any = schema.get("properties", {});
+    if not isinstance(props, dict) {
+        return path + ".properties must be an object";
+    }
+    for name in props {
+        problem = _check_result_schema(props[name], path + ".properties." + str(name));
+        if problem {
+            return problem;
+        }
+    }
+    if "items" in schema {
+        return _check_result_schema(schema["items"], path + ".items");
+    }
+    return "";
+}
+
+impl _result_type(value: any) -> str {
+    if value is None {
+        return "null";
+    }
+    if isinstance(value, bool) {
+        return "boolean";
+    }
+    if isinstance(value, str) {
+        return "string";
+    }
+    if isinstance(value, dict) {
+        return "object";
+    }
+    if isinstance(value, list) {
+        return "array";
+    }
+    if isinstance(value, int) or value.is_integer() {
+        return "integer";
+    }
+    return "number";
+}
+
+impl _result_equal(left: any, right: any) -> bool {
+    if _result_type(left) != _result_type(right) {
+        return False;
+    }
+    if isinstance(left, dict) or isinstance(left, list) {
+        if len(left) != len(right) {
+            return False;
+        }
+        if isinstance(left, dict) {
+            for key in left {
+                if key not in right or not _result_equal(left[key], right[key]) {
+                    return False;
+                }
+            }
+        } else {
+            for i in range(len(left)) {
+                if not _result_equal(left[i], right[i]) {
+                    return False;
+                }
+            }
+        }
+        return True;
+    }
+    return left == right;
+}
+
+impl _validate_result(schema: dict[str, any], value: any, path: str = "$") -> str {
+    actual = _result_type(value);
+    expected = schema.get("type", actual);
+    if expected != actual and not (expected == "number" and actual == "integer") {
+        return path + ": expected " + str(expected) + ", got " + actual;
+    }
+    if "enum" in schema {
+        matched = False;
+        for option in schema["enum"] {
+            if _result_equal(option, value) {
+                matched = True;
+                break;
+            }
+        }
+        if not matched {
+            return path + ": value is not in enum";
+        }
+    }
+    if isinstance(value, dict) {
+        for name in schema.get("required", []) {
+            if name not in value {
+                return path + ": missing required property " + str(name);
+            }
+        }
+        props: any = schema.get("properties", {});
+        for name in value {
+            child_path = path + "." + str(name);
+            if name in props {
+                problem = _validate_result(props[name], value[name], child_path);
+                if problem {
+                    return problem;
+                }
+            } elif schema.get("additionalProperties") is False {
+                return child_path + ": unexpected property";
+            }
+        }
+    } elif isinstance(value, list) and "items" in schema {
+        for i in range(len(value)) {
+            problem = _validate_result(schema["items"], value[i], path + "[" + str(i) + "]");
+            if problem {
+                return problem;
+            }
+        }
+    }
+    return "";
+}
+
+impl _structured_result(schema: dict[str, any], answer: str, workspace: str = "") -> str {
+    try {
+        value: any = json.loads(answer);
+        payload: any = {"worktree": workspace, "result": value} if workspace else value;
+        text = json.dumps(payload, separators=(",", ":"), allow_nan=False);
+    } except ValueError as exc {
+        return "ERROR: subagent returned invalid JSON: " + str(exc);
+    }
+    if len(text) > SUBAGENT_RESULT_CAP {
+        return "ERROR: structured subagent result exceeds " + str(SUBAGENT_RESULT_CAP) + " characters";
+    }
+    problem = _validate_result(schema, value);
+    if problem {
+        return "ERROR: subagent result does not match result_schema at " + problem;
+    }
+    return text;
+}
+
 impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
     agent_name: str = str(args.get("agent", "")).strip();
     task: str = str(args.get("task", "")).strip();
     if not task {
         return "ERROR: task is required";
+    }
+    if "result_schema" in args {
+        problem = _check_result_schema(args["result_schema"]);
+        if problem {
+            return "ERROR: " + problem;
+        }
+    }
+    isolated: any = args.get("worktree", False);
+    if not isinstance(isolated, bool) {
+        return "ERROR: worktree must be boolean";
     }
     cwd: str = _cwd();
     system: str = SYSTEM_PROMPT;
@@ -129,6 +302,11 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
     }
     parent: ToolRegistry = plugins.reg if plugins.reg is not None else create_registry();
     names_ok: list[str] = subagent_tool_names(parent, allowed);
+    source: ToolRegistry = parent;
+    if isolated {
+        source = default_registry();
+        names_ok = [n for n in names_ok if n in WORKTREE_TOOLS and n in source.tools and parent.tools[n].origin == "native"];
+    }
     if allowed and not names_ok {
         return "ERROR: subagent "
             + agent_name
@@ -137,8 +315,9 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
             + ")";
     }
     child: ToolRegistry = create_registry();
+    child.policy = parent.policy;
     for n in names_ok {
-        ent = get_tool(parent, n);
+        ent = get_tool(source, n);
         if ent is not None {
             child.tools[n] = ent;
         }
@@ -150,17 +329,47 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
         "model": model,
         "thinking": get_thinking_level_state(),
         "allowed": allowed,
+        "worktree": isolated,
+        "result_schema": args.get("result_schema"),
         "reg": child,
     };
 }
 
 impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None, job_id: str = "") -> str {
+    if not prep["worktree"] {
+        return _subagent_reply(prep, cancel, parent_cancel, job_id, "");
+    }
+    try {
+        workspace = create_worktree(_cwd());
+    } except ValueError as exc {
+        return "ERROR: cannot create subagent worktree: " + str(exc);
+    }
+    previous = set_tool_workspace(workspace);
+    try {
+        result = _subagent_reply(prep, cancel, parent_cancel, job_id, workspace);
+    } except Exception as exc {
+        result = "ERROR: subagent failed: " + str(exc);
+    } finally {
+        set_tool_workspace(previous);
+    }
+    if result.startswith("ERROR:") or prep["result_schema"] is None {
+        return result + "\nRetained worktree: " + workspace;
+    }
+    return result;
+}
+
+impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_id: str, workspace: str) -> str {
+    system = str(prep["system"]);
+    if workspace {
+        system = system.replace("Working directory: " + os.getcwd(), "Working directory: " + workspace, 1);
+    }
+    schema: any = prep["result_schema"];
+    system += "\n\nYou are a subagent. Complete the task, then reply with a concise final report; the caller sees only that report.";
+    if schema is not None {
+        system += "\nYour final reply must be only one JSON value, without Markdown or commentary, matching this JSON Schema:\n" + json.dumps(schema);
+    }
     messages: list[dict[str, any]] = [
-        {
-            "role": "system",
-            "content": str(prep["system"])
-                + "\n\nYou are a subagent. Complete the task, then reply with a concise final report; the caller sees only that report.",
-        },
+        {"role": "system", "content": system},
         {"role": "user", "content": str(prep["task"])},
     ];
     tools_used: list[int] = [0];
@@ -216,6 +425,9 @@ impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None,
     if not answer {
         return "ERROR: subagent returned no answer (" + str(tools_used[0]) + " tool calls)";
     }
+    if schema is not None {
+        return _structured_result(schema, answer, workspace);
+    }
     return answer[:SUBAGENT_RESULT_CAP];
 }
 
@@ -226,22 +438,28 @@ impl _subagent_tool(args: dict[str, any]) -> str {
     }
     if args.get("background") is True {
         def work(cancel: TurnCancel) -> str {
-            _child_message_tools(prep["reg"], cancel.turn_id);
-            allowed: any = prep["allowed"];
-            if allowed is not None {
-                for capability in ("send_message", "report_progress") {
-                    if capability not in allowed {
-                        prep["reg"].tools.pop(capability, None);
+            if not prep["worktree"] {
+                _child_message_tools(prep["reg"], cancel.turn_id);
+                allowed: any = prep["allowed"];
+                if allowed is not None {
+                    for capability in ("send_message", "report_progress") {
+                        if capability not in allowed {
+                            prep["reg"].tools.pop(capability, None);
+                        }
                     }
                 }
+                prep["system"] = str(prep["system"]) + CHILD_MESSAGING_PROMPT.replace("{job}", cancel.turn_id);
             }
-            prep["system"] = str(prep["system"]) + CHILD_MESSAGING_PROMPT.replace("{job}", cancel.turn_id);
-            return _run_subagent(prep, cancel, None, cancel.turn_id);
+            result = _run_subagent(prep, cancel, None, cancel.turn_id);
+            if (prep["result_schema"] is not None or prep["worktree"]) and result.startswith("ERROR:") and not cancel.cancelled {
+                raise RuntimeError(result);
+            }
+            return result;
         }
         job_id: str = submit_job("subagent " + str(prep["label"]), work, True);
         return "started background subagent job "
             + job_id
-            + "; its messages and final report arrive as user turns. Use the job tool to check status, wait, cancel, or send it a message.";
+            + "; use the job tool to check status, wait for the complete result, cancel, or send it a message.";
     }
     parent_cancel: any = plugins.active_cancel;
     child_cancel = TurnCancel(
@@ -257,7 +475,7 @@ impl agent_tool_specs -> list[ToolSpec] {
             description=("Delegate a self-contained task (research, codebase search, focused edits) to a subagent "
                 "with a fresh context. It runs its own tool loop and returns only a final report, keeping "
                 "your context small. agent=\"general\" (default) or a named subagent from the project catalog. "
-                "Subagents run with full tool access and cannot ask the user questions. Several subagent calls in one "
+                "Subagents inherit available tools subject to their allowlist and cannot ask the user questions. Several subagent calls in one "
                 "turn run in parallel. background=true returns a job id immediately instead of waiting."),
             parameters={
                 "type": "object",
@@ -269,6 +487,14 @@ impl agent_tool_specs -> list[ToolSpec] {
                     "task": {
                         "type": "string",
                         "description": "Complete, self-contained instructions including all context the subagent needs.",
+                    },
+                    "result_schema": {
+                        "type": "object",
+                        "description": "Require a validated JSON reply instead of text. Supported JSON Schema keywords: type (single), properties, required, additionalProperties (boolean), items, enum, title, description. Use job wait for the full JSON result string.",
+                    },
+                    "worktree": {
+                        "type": "boolean",
+                        "description": "Use a fresh retained Git worktree with native file, search and command tools only (not a sandbox). With result_schema returns {worktree: path, result: validated value}.",
                     },
                     "background": {
                         "type": "boolean",

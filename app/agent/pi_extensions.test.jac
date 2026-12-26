@@ -12,6 +12,7 @@ import from .pi_extensions {
     pi_extension_roots
 }
 import from .extensions { ExtensionDecl }
+import from .extension_packages { package_command, installed_package_decls }
 import from .plugin_bridge_core { create_bridge }
 import from .plugin_bridge_host { ensure_node_host, dispose_bridge }
 import from .plugin_bridge_extensions { load_extension_path }
@@ -246,6 +247,61 @@ test "project-local declarations are marked for trust gating" {
         assert by_id.get("global") is False, str(by_id);
         assert by_id.get("local") is True, str(by_id);
         assert by_id.get("declared") is True, str(by_id);
+    } finally {
+        _leave_env(env);
+    }
+}
+
+test "installed Pi packages survive discovery and update atomically" {
+    env = _enter_env();
+    try {
+        source: str = os.path.join(env.project, "local package");
+        manifest: str = os.path.join(source, "package.json");
+        _write(manifest, json.dumps({
+            "name": "@example/dual",
+            "version": "1.0.0",
+            "pi": {"extensions": ["./first.ts", "./second"]},
+            "scripts": {"postinstall": "exit 1"}
+        }));
+        _write(os.path.join(source, "first.ts"), TS_EXTENSION_SOURCE);
+        _write(os.path.join(source, "second", "index.mjs"), "export default () => {};");
+        result: str = package_command(env.project, "/package install 'local package'");
+        assert "Installed @example/dual" in result, result;
+        assert "1.0.0" in package_command(env.project, "/package list");
+        found = installed_package_decls();
+        assert len(found) == 2;
+        assert found[0].id == "@example/dual" and not found[0].project;
+        assert found[1].path.endswith("second/index.mjs");
+        old_path: str = found[0].path;
+        assert old_path.startswith(env.jackal_dir);
+        os.unlink(os.path.join(source, "first.ts"));
+        assert "error" in package_command(env.project, "/package update @example/dual");
+        assert old_path in [str(d.path) for d in all_extension_decls(env.project)];
+        _write(manifest, json.dumps({"name": "@example/dual", "main": "second/index.mjs"}));
+        assert "Updated" in package_command(env.project, "/package update");
+        assert not os.path.exists(old_path);
+        assert installed_package_decls()[0].path.endswith("second/index.mjs");
+        assert "Removed" in package_command(env.project, "/package remove @example/dual");
+        assert not installed_package_decls();
+        assert os.path.isfile(manifest);
+    } finally {
+        _leave_env(env);
+    }
+}
+
+test "package commands reject escaping paths and npm options" {
+    env = _enter_env();
+    try {
+        _write(os.path.join(env.project, "bad", "package.json"), json.dumps({"main": "../outside.js"}));
+        _write(os.path.join(env.project, "outside.js"), "export default () => {};");
+        assert "error" in package_command(env.project, "/package install bad");
+        os.symlink(os.path.join(env.project, "outside.js"), os.path.join(env.project, "bad", "index.js"));
+        assert "symlink" in package_command(env.project, "/package install bad");
+        assert "Invalid npm" in package_command(env.project, "/package install npm:--global");
+        assert "Invalid npm" in package_command(env.project, "/package install npm:@scope/../outside");
+        assert "not installed" in package_command(env.project, "/package remove ../project");
+        assert os.path.isfile(os.path.join(env.project, "outside.js"));
+        assert not os.listdir(os.path.join(env.jackal_dir, "packages"));
     } finally {
         _leave_env(env);
     }

@@ -48,54 +48,6 @@ impl pi_project_extension_roots(cwd: str = "") -> list[str] {
     return roots;
 }
 
-impl pi_extension_entry(path: str) -> str {
-    if not path {
-        return "";
-    }
-    if os.path.isfile(path) {
-        for suffix in PI_EXTENSION_SUFFIXES {
-            if path.endswith(str(suffix)) {
-                return path;
-            }
-        }
-        return "";
-    }
-    if not os.path.isdir(path) {
-        return "";
-    }
-    try {
-        pkg_path: str = os.path.join(path, "package.json");
-        if os.path.isfile(pkg_path) {
-            with open(pkg_path, "r", encoding="utf-8") as fh {
-                pkg: any = json.load(fh);
-            }
-            if isinstance(pkg, dict) {
-                main: any = pkg.get("main");
-                if isinstance(main, str) and main {
-                    cand: str = os.path.join(path, main);
-                    if os.path.isfile(cand) {
-                        return cand;
-                    }
-                }
-                exports: any = pkg.get("exports");
-                if isinstance(exports, str) and exports {
-                    cand2: str = os.path.join(path, exports);
-                    if os.path.isfile(cand2) {
-                        return cand2;
-                    }
-                }
-            }
-        }
-    } except Exception {}
-    for name in PI_EXTENSION_ENTRIES {
-        cand3: str = os.path.join(path, str(name));
-        if os.path.isfile(cand3) {
-            return cand3;
-        }
-    }
-    return "";
-}
-
 impl _pi_extension_id(path: str, base_dir: str) -> str {
     base: str = base_dir;
     if not path.startswith(base_dir) {
@@ -123,6 +75,10 @@ impl _pi_extension_id(path: str, base_dir: str) -> str {
 impl discover_pi_extensions(cwd: str = "") -> list[ExtensionDecl] {
     order: list[str] = [];
     by_id: dict[str, ExtensionDecl] = {};
+    for package_decl in installed_package_decls() {
+        order.append(package_decl.id);
+        by_id[package_decl.id] = package_decl;
+    }
     project_roots: list[str] = pi_project_extension_roots(cwd);
     for base_dir in pi_extension_roots(cwd) {
         if not os.path.isdir(base_dir) {

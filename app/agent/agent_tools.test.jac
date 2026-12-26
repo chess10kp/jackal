@@ -2,7 +2,7 @@ import tempfile;
 import shutil;
 import os;
 import time;
-import from .jobs { submit_job, shutdown_jobs, take_parent_messages, take_job_messages, jobs_summary }
+import from .jobs { submit_job, wait_job, shutdown_jobs, take_parent_messages, take_job_messages, jobs_summary }
 import from .registry { create_registry, register_native, get_tool }
 import from .skills { reload_skills }
 
@@ -48,6 +48,72 @@ test "subagent tool names map legacy aliases and exclude recursion" {
 test "subagent tool validates its arguments" {
     assert _subagent_tool({"task": ""}).startswith("ERROR");
     assert "unknown subagent" in _subagent_tool({"agent": "no-such-agent-xyz", "task": "x"});
+}
+
+test "invalid result schemas are rejected before launching background work" {
+    for schema in [None, "object", {"type": "dict"}, {"required": "id"}, {"properties": {"id": {"minimum": 0}}}, {"items": {"enum": []}}] {
+        out = _subagent_tool({"task": "x", "background": True, "result_schema": schema});
+        assert out.startswith("ERROR: result_schema"), out;
+    }
+    assert "worktree must be boolean" in _subagent_tool({"task": "x", "worktree": "yes"});
+}
+
+test "structured replies validate nested data and preserve worktree paths" {
+    schema: dict[str, any] = {
+        "type": "object",
+        "properties": {
+            "ids": {"type": "array", "items": {"type": "integer"}},
+            "state": {"enum": ["ok", "missing"]},
+        },
+        "required": ["ids"],
+        "additionalProperties": False,
+    };
+    assert _check_result_schema(schema) == "";
+    assert "not in enum" in _structured_result({"enum": [[True]]}, "[1]");
+    answer = '{"ids":[1,2],"state":"ok"}';
+    assert _structured_result(schema, answer) == answer;
+    scoped = json.loads(_structured_result(schema, answer, "/tmp/child"));
+    assert scoped == {"worktree": "/tmp/child", "result": json.loads(answer)};
+    assert "invalid JSON" in _structured_result(schema, "not JSON");
+    assert "invalid JSON" in _structured_result({}, "NaN");
+    assert "missing required property ids" in _structured_result(schema, "{}");
+    assert "$.ids[1]: expected integer" in _structured_result(schema, '{"ids":[1,true]}');
+    assert "$.state: value is not in enum" in _structured_result(schema, '{"ids":[],"state":"bad"}');
+    assert "$.other: unexpected property" in _structured_result(schema, '{"ids":[],"other":0}');
+    assert "exceeds" in _structured_result({}, json.dumps("x" * SUBAGENT_RESULT_CAP));
+}
+
+test "job wait retrieves intact structured data beyond the parent preview" {
+    shutdown_jobs();
+    try {
+        text = "x" * 5000;
+        def work(cancel: any) -> str {
+            return _structured_result({"type": "string"}, json.dumps(text), "/tmp/child");
+        }
+        jid = submit_job("structured", work, True);
+        view = json.loads(wait_job(jid, 5));
+        assert view["status"] == "done";
+        assert json.loads(view["result"]) == {"worktree": "/tmp/child", "result": text};
+    } finally {
+        shutdown_jobs();
+    }
+}
+
+test "worktree agents use only fresh builtins available to the parent" {
+    saved = plugins.reg;
+    try {
+        reg = create_registry();
+        for name in ["read_file", "grep", "skill", "web_fetch", "extension"] {
+            register_native(reg, name, "", {}, _noop);
+        }
+        plugins.reg = reg;
+        prep: any = _prepare_subagent({"task": "search", "worktree": True});
+        child = prep["reg"];
+        assert sorted(child.tools.keys()) == ["grep", "read_file"];
+        assert child.tools["read_file"].handler != _noop;
+    } finally {
+        plugins.reg = saved;
+    }
 }
 
 test "explicit subagent tool filter matching nothing fails closed" {

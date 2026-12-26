@@ -213,6 +213,10 @@ impl _tick_app(app: LiveShell) {
 
 impl _handle_key(app: LiveShell, key: str) {
     if key == "ctrl+c" {
+        pending = _ui_modal_state(app);
+        if pending is not None and pending.get("method") == "permission" {
+            _handle_ui_modal_key(app, "escape");
+        }
         _interrupt_turn(app);
         return;
     }
@@ -521,6 +525,9 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
     for event in coalesce_events(events) {
         if isinstance(event, TextEvent) {
             if _ui_modal_state(app) is not None {
+                if _ui_modal_state(app).get("method") == "permission" and len(event.text) != 1 {
+                    continue;
+                }
                 for ch in event.text {
                     _handle_ui_modal_key(app, ch);
                 }
@@ -544,6 +551,9 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
             _handle_key(app, event.key);
         } elif isinstance(event, PasteEvent) {
             if _ui_modal_state(app) is not None {
+                if _ui_modal_state(app).get("method") == "permission" {
+                    continue;
+                }
                 for ch in event.text {
                     _handle_ui_modal_key(app, ch);
                 }

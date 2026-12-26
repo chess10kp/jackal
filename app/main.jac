@@ -7,6 +7,7 @@ import json;
 def print_banner;
 
 def print_help;
+def _approve_tool(name: str, args: dict[str, any]) -> bool;
 def handle_command(line: str) -> str | None;
 def _mcp_url_of(name: str, cwd: str) -> str;
 def _mcp_kind_of(name: str, cwd: str) -> str;
@@ -67,6 +68,9 @@ with entry:__main__ {
         _session.json_event("session_ready", {"model": _session.get_model(), "cwd": os.getcwd()});
     } else {
         print_banner();
+        if sys.stdin.isatty() {
+            _session.plugins.reg.approve = _approve_tool;
+        }
         if prompt {
             print("\n> " + prompt);
             try {

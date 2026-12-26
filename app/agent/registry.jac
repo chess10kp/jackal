@@ -10,7 +10,9 @@ obj RegisteredTool {
 }
 
 obj ToolRegistry {
-    has tools: dict[str, RegisteredTool] = {};
+    has tools: dict[str, RegisteredTool] = {},
+        policy: ToolPolicy | None = None,
+        approve: any = None;
 }
 
 def create_registry -> ToolRegistry;

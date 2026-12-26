@@ -13,19 +13,26 @@ impl resolve_host_mjs(explicit: str = "") -> str {
         }
         raise FileNotFoundError(f"host.mjs not found: {explicit}");
     }
-    cwd = os.getcwd();
-    candidates = [
-        os.path.join(cwd, "plugin_host", "host.mjs"),
-        os.path.join(cwd, "app", "plugin_host", "host.mjs"),
-    ];
-    mod_dir = _path_dirname(_path_abspath(str(__file__)));
-    candidates.append(os.path.join(mod_dir, "..", "plugin_host", "host.mjs"));
+    install = os.environ.get("JACKAL_ROOT", "");
+    candidates: list[str] = [];
+    if install {
+        candidates.append(os.path.join(install, "app", "plugin_host", "host.mjs"));
+        candidates.append(os.path.join(install, "plugin_host", "host.mjs"));
+    }
+    binary_dir = os.path.dirname(os.path.realpath(sys.executable));
+    candidates.append(os.path.join(binary_dir, "..", "..", "plugin_host", "host.mjs"));
+    if not install {
+        mod_dir = _path_dirname(_path_abspath(str(__file__)));
+        candidates.append(os.path.join(mod_dir, "..", "plugin_host", "host.mjs"));
+        candidates.append(os.path.join(os.getcwd(), "plugin_host", "host.mjs"));
+        candidates.append(os.path.join(os.getcwd(), "app", "plugin_host", "host.mjs"));
+    }
     for c in candidates {
         if os.path.isfile(c) {
             return _path_abspath(c);
         }
     }
-    raise FileNotFoundError("plugin_host/host.mjs not found (run from app/ or repo root)");
+    raise FileNotFoundError("plugin_host/host.mjs not found; set JACKAL_ROOT to the Jackal installation directory");
 }
 
 impl resolve_stub_echo(explicit: str = "") -> str {

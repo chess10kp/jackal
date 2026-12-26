@@ -42,7 +42,10 @@ impl _finish(job: Job, status: str, result: str = "", error: str = "") {
         job.finished = time.time();
         _prune_finished();
         if job.accepts_messages and job.id in _JOBS {
-            preview = (error or result)[:_JOB_RESULT_PREVIEW];
+            preview = error or result;
+            if len(preview) > _JOB_RESULT_PREVIEW {
+                preview = preview[:_JOB_RESULT_PREVIEW] + "\n...[truncated; use job wait for the full result]";
+            }
             _PARENT_INBOX.append(
                 {"job": job.id, "done": True, "text": f"[{job.id} {status}] {job.label}\n{preview}"}
             );

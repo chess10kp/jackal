@@ -899,6 +899,7 @@ test "the model catalog stays empty for a disabled route" {
 }
 
 import threading;
+import from .tools { get_tool_workspace, set_tool_workspace }
 
 obj BatchTransport(Transport) {
     has calls: list[list[str]] = [],
@@ -948,6 +949,43 @@ test "safe calls in one batch run concurrently with results in call order" {
     ];
     kinds = [e[0] for e in _events if e[0] in ["tool_call", "tool_result"]];
     assert kinds == ["tool_call", "tool_call", "tool_result", "tool_result"];
+}
+
+test "parallel specs inherit the workspace and cannot bypass user permissions" {
+    tmp = tempfile.mkdtemp();
+    old = os.environ.get("JACKAL_AGENT_DIR");
+    previous = set_tool_workspace(tmp);
+    try {
+        os.environ["JACKAL_AGENT_DIR"] = tmp;
+        with open(os.path.join(tmp, "config.json"), "w") as fh {
+            json.dump({"permissions": {"default": "ask", "rules": [
+                {"tool": "read_file", "action": "allow", "args": {"path": "public/*"}},
+            ]}}, fh);
+        }
+        paths: list[str] = [];
+        def _read_scoped(args: dict[str, any]) -> str {
+            paths.append(args["path"]);
+            return get_tool_workspace();
+        }
+        specs = [ToolSpec(name="read_file", handler=_read_scoped)];
+        t = BatchTransport(calls=[
+            ["read_file", "{\"path\":\"public/a\"}"],
+            ["read_file", "{\"path\":\"secret\"}"],
+        ]);
+        messages: list[dict[str, any]] = [{"role": "user", "content": "go"}];
+        react_loop(messages, specs, t as Transport, _noop_event);
+        assert paths == ["public/a"];
+        assert messages[2]["content"] == tmp;
+        assert "approval unavailable" in messages[3]["content"];
+    } finally {
+        set_tool_workspace(previous);
+        if old is None {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        } else {
+            os.environ["JACKAL_AGENT_DIR"] = old;
+        }
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
 }
 
 test "side-effect tool is a barrier between parallel reads" {

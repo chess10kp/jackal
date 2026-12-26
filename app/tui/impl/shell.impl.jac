@@ -59,6 +59,29 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     }
     app.session_booted = booted;
     app.cmd_q = queue.Queue();
+    if booted {
+        def approve_once(name: str, args: dict[str, any]) -> bool {
+            done = threading.Event();
+            request: dict[str, any] = {
+                "method": "permission", "title": "Allow once?",
+                "message": json.dumps(name) + " " + json.dumps(args),
+                "decision": done, "allowed": False
+            };
+            cancel = plugins.active_cancel;
+            app.permission_request = request;
+            try {
+                while app.running and not (cancel is not None and cancel.cancelled) {
+                    if done.wait(0.1) {
+                        return bool(request["allowed"]);
+                    }
+                }
+                return False;
+            } finally {
+                app.permission_request = None;
+            }
+        }
+        plugins.reg.approve = approve_once;
+    }
     if pruned_pi {
         _push_turn(
             app,
@@ -133,6 +156,7 @@ impl tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool {
 }
 
 impl shutdown_tui(app: LiveShell) {
+    app.running = False;
     try {
         app.term.hide_cursor();
         app.term.stop();

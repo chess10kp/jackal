@@ -7,6 +7,22 @@ impl _ui_modal_lines(app: LiveShell) -> list[str] {
     title = str(m.get("title", ""));
     message = str(m.get("message", ""));
     placeholder = str(m.get("placeholder", ""));
+    if method == "permission" {
+        width = max(12, min(86, app.columns - 4));
+        size = width - 6;
+        height = max(1, min(10, app.rows - 10));
+        offset = int(m["selected"]);
+        count = (len(message) + size - 1) // size;
+        m["last"] = max(0, count - height);
+        for idx in range(offset, min(count, offset + height)) {
+            body.append(message[idx * size:(idx + 1) * size]);
+        }
+        if count > height {
+            body.append("↑↓ scroll " + str(offset + 1) + "/" + str(count));
+        }
+        body.append("y allow once   n/Esc deny");
+        return window_frame(WindowSpec(title="Tool permission", width=width), body);
+    }
     if title {
         body.append(title[:inner - 4]);
     }

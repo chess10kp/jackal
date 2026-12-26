@@ -2,6 +2,7 @@
 
 import os;
 import shutil;
+import sys;
 
 def _path_abspath(p: str) -> str;
 

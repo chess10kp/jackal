@@ -142,3 +142,40 @@ test "a failing native handler is logged without changing the ERROR contract" {
         shutil.rmtree(tmp, ignore_errors=True);
     }
 }
+
+test "native and extension calls enforce one-shot approvals on matching arguments" {
+    tmp = tempfile.mkdtemp();
+    old = os.environ.get("JACKAL_AGENT_DIR");
+    try {
+        os.environ["JACKAL_AGENT_DIR"] = tmp;
+        with open(os.path.join(tmp, "config.json"), "w") as fh {
+            json.dump({"permissions": {"default": "deny", "rules": [
+                {"tool": "echo*", "action": "ask", "args": {"text": "ok*"}},
+                {"tool": "echo", "action": "deny", "args": {"text": "ok secret"}},
+                {"tool": "echo", "action": "allow", "args": {"text": "ok*"}},
+            ]}}, fh);
+        }
+        reg = create_registry();
+        register_native(reg, "echo", "d", {}, _tool_echo);
+        register_js(reg, "echo_js", "d", {}, "ext");
+        assert "approval unavailable" in invoke(reg, "echo_js", {"text": "ok"});
+        prompts: list[str] = [];
+        def _approve(name: str, args: dict[str, any]) -> bool {
+            prompts.append(name);
+            return len(prompts) == 1;
+        }
+        reg.approve = _approve;
+        assert "permission denied" in invoke(reg, "echo", {});
+        assert "permission denied" in invoke(reg, "echo", {"text": "ok secret"});
+        assert invoke(reg, "echo", {"text": "ok"}) == "ECHO:ok";
+        assert "permission denied" in invoke(reg, "echo", {"text": "ok"});
+        assert prompts == ["echo", "echo"];
+    } finally {
+        if old is None {
+            os.environ.pop("JACKAL_AGENT_DIR", None);
+        } else {
+            os.environ["JACKAL_AGENT_DIR"] = old;
+        }
+        shutil.rmtree(tmp, ignore_errors=True);
+    }
+}

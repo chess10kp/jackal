@@ -12,11 +12,13 @@ import threading;
 
 glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
      _EDIT_LOCK: any = threading.Lock(),
+     _TOOL_SCOPE: any = threading.local(),
+     _ACTIVE_WORKSPACES: dict[str, int] = {},
+     JAC_CHILD_ENV_DROP: list[str] = ["JAC_HANDOFF"],
      READ_LINE_CAP: int = 2_000,
      SANDBOX_ROOT_ENV: str = "JACKAL_SANDBOX_ROOT",
-     user_bash_fire: Callable[[str, str], None] | None = None;
-
-glob SKILL_READ_FILES: list[str] = [],
+     user_bash_fire: Callable[[str, str], None] | None = None,
+     SKILL_READ_FILES: list[str] = [],
      SKILL_READ_ROOTS: list[str] = [];
 
 def set_skill_read_allowlist(files: list[str], roots: list[str]);
@@ -27,6 +29,8 @@ def _skill_read_allowed(target: str) -> bool;
 
 def _normalize_abs(path: str) -> str;
 def _sandbox_root -> str;
+def get_tool_workspace -> str;
+def set_tool_workspace(path: str) -> str;
 def resolve_path(path: str) -> str;
 
 sem resolve_path = "Resolve a possibly-relative path to an absolute one. Internal helper.";
@@ -87,7 +91,6 @@ sem run_command = "Run a shell command in the project root and return exit code 
 sem run_command.cmd = "The shell command line to execute.";
 sem run_command.timeout_secs = "Seconds before the command is killed (default 120).";
 
-glob JAC_CHILD_ENV_DROP: list[str] = ["JAC_HANDOFF"];
 def _jac_child_env -> dict[str, str];
 def _run_jac_cli(args: list[str], timeout_secs: int = 120) -> str;
 def jac_check(path: str = ".") -> str;

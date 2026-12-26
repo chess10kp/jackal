@@ -115,6 +115,7 @@ impl react_loop(
         return cancel is not None and cancel.cancelled;
     }
     active_specs = as_tool_specs(reg) if reg is not None else specs;
+    spec_policy = load_permissions() if reg is None else None;
     defs = _tool_defs(active_specs);
     fixes = _fixes_enabled();
     seen_calls: dict[str, int] = {};
@@ -263,6 +264,12 @@ impl react_loop(
                 if spec is None or spec.handler is None {
                     return f"ERROR: unknown tool {name}";
                 }
+                if spec_policy is not None {
+                    denied = permission_error(spec_policy, name, args);
+                    if denied {
+                        return denied;
+                    }
+                }
                 return spec.handler(args);
             } except Exception as e {
                 return f"ERROR: {e}";
@@ -285,9 +292,18 @@ impl react_loop(
             }
             runnable = [p for p in preps if not p["cancelled"]];
             if len(runnable) > 1 {
+                workspace = get_tool_workspace();
+                def _worker(p: dict[str, any]) -> any {
+                    previous = set_tool_workspace(workspace);
+                    try {
+                        return _execute(p);
+                    } finally {
+                        set_tool_workspace(previous);
+                    }
+                }
                 pool = ThreadPoolExecutor(max_workers=min(MAX_PARALLEL_TOOLS, len(runnable)));
                 try {
-                    futures = [pool.submit(_execute, p) for p in runnable];
+                    futures = [pool.submit(_worker, p) for p in runnable];
                     for (k, fut) in enumerate(futures) {
                         runnable[k]["result"] = fut.result();
                     }

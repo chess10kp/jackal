@@ -255,6 +255,11 @@ impl session_boot(
         lsp_parameters(), lsp_tool,
     );
     register_native(
+        plugins.reg, "git_commit",
+        "Preview selected Git paths or numbered hunks. Apply only the requested changes with the preview token and a commit message, preserving unrelated changes.",
+        commit_parameters(), commit_tool,
+    );
+    register_native(
         plugins.reg, "background_command",
         "Start a shell command in the background. Use job to collect its output before ending the session.",
         {"type": "object", "properties": {

@@ -3,11 +3,11 @@ graph layers {
     layer foundation {
         """Persistent preference parsing shared by CLI and live sessions."""
         layer preferences {
-            agent.user_settings | agent.cli;
+            agent.user_settings | agent.cli | agent.permissions;
         }
         """Foundational utilities: auth stubs, context input, extension config, interactions, and logging."""
         layer core_services {
-            agent.auth_network | agent.context_input | agent.context_usage | agent.ext_resources | agent.extensions | agent.fake_host_types | agent.interactions | agent.json_pretty | agent.logging;
+            agent.auth_network | agent.context_input | agent.context_usage | agent.ext_resources | agent.extensions | agent.extension_packages | agent.fake_host_types | agent.interactions | agent.json_pretty | agent.logging;
         }
         """MCP clients and auth, identity and trust checks, session persistence, skill loading, and test servers."""
         layer integration_services {
@@ -42,7 +42,7 @@ graph layers {
         }
         """Execution controls shared by foreground turns and background workers."""
         layer execution {
-            agent.turn_control | agent.jobs | agent.language_server;
+            agent.turn_control | agent.jobs | agent.language_server | agent.worktrees | agent.selective_commit;
         }
     }
     """LLM access and agent sessions, plus the CLI entry point and the interactive terminal shell built on them."""
@@ -65,7 +65,7 @@ graph layers {
 graph import {
     edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
     edge From_execution: execution --> llm_runtime | session_shell;
-    edge From_preferences: preferences --> execution | llm_runtime | session_shell;
+    edge From_preferences: preferences --> execution | llm_runtime | services_and_tests | session_shell;
     edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
@@ -79,6 +79,21 @@ graph import {
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
 
     agent.agent_tools ++> agent.session_lifecycle { register_agent_tools }
+    agent.user_settings ++> agent.permissions { user_settings_path }
+    agent.permissions ++> agent.registry { ToolPolicy, load_permissions, permission_error }
+    agent.permissions ++> agent.llm_loop { load_permissions, permission_error }
+    agent.permissions ++> agent.session_commands { permissions_summary }
+    agent.extension_packages ++> agent.session_commands { package_command }
+    agent.extensions ++> agent.extension_packages { ExtensionDecl }
+    include agent.extension_packages ++> agent.pi_extensions { pi_extension_entry, PI_EXTENSION_SUFFIXES, installed_package_decls }
+    agent.tools ++> agent.llm_loop { get_tool_workspace, set_tool_workspace }
+    agent.tools ++> agent.worktrees { _EDIT_LOCK, _ACTIVE_WORKSPACES, _sandbox_root, _jac_child_env }
+    agent.tools ++> agent.agent_tools { set_tool_workspace, default_registry }
+    agent.tools ++> agent.selective_commit { resolve_path }
+    agent.worktrees ++> agent.agent_tools { create_worktree }
+    agent.worktrees ++> agent.session_commands { worktree_command }
+    agent.selective_commit ++> agent.session_commands { commit_command }
+    agent.selective_commit ++> agent.session_lifecycle { commit_tool, commit_parameters }
     agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, load_auth_merged, pi_agent_dir, stored_api_key, credential_remove, has_credential }
     include agent.auth ++> tui.picker_actions { load_auth_file, load_auth_merged, save_auth_file, resolve_auth_path, credential_set, stored_api_key, get_auth_status, transition_auth_flow, initial_auth_flow_state, format_provider_label, oauth_start_login }
     include agent.auth_credentials ++> agent.auth { AUTH_FILE_NAME, DEFAULT_AGENT_DIR_NAME, KNOWN_AUTH_TYPES, OAUTH_REQUIRED_KEYS, _path_abspath, _path_expanduser, _path_dirname, _file_chmod, resolve_auth_path, pi_agent_dir, pi_agent_auth_path, load_auth_merged, load_auth_file, save_auth_file, validate_credential, credential_get, credential_set, credential_remove, has_credential, now_ms, is_expired, stored_api_key, get_auth_status }
@@ -290,6 +305,7 @@ graph import {
     agent.session_state ++> agent.plugin_bridge_ctx { plugins, history, get_model_state, get_thinking_level_state }
     include agent.session_state ++> agent.session { SessionPlugins, history, show_stats, plugins, get_model_state, get_thinking_level_state, set_model_state }
     agent.session_state ++> agent.session_commands { history, plugins }
+    agent.session_state ++> tui.shell { plugins }
     include agent.session_state ++> agent.session_config { history, model, thinking_level, plugins, _model_prefs, _model_prefs_loaded, set_model_state, get_model_state, set_thinking_level_state, get_thinking_level_state, adopt_model_prefs, cli_overrides, set_max_turns_state, get_max_turns_state }
     agent.session_state ++> agent.session_lifecycle { plugins, clear_turn_inputs }
     agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state, take_steering, get_max_turns_state }

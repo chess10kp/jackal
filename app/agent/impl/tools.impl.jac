@@ -61,9 +61,52 @@ impl _skill_read_allowed(target: str) -> bool {
     return False;
 }
 
+impl get_tool_workspace -> str {
+    return str(getattr(_TOOL_SCOPE, "path", ""));
+}
+
+impl set_tool_workspace(path: str) -> str {
+    previous = get_tool_workspace();
+    scope: str = os.path.realpath(path) if path else "";
+    if scope == previous {
+        return previous;
+    }
+    with _EDIT_LOCK {
+        if scope {
+            sandbox = _sandbox_root();
+            if sandbox {
+                boundary = os.path.realpath(sandbox);
+                if scope != boundary and not scope.startswith(boundary.rstrip("/") + "/") {
+                    raise ValueError(f"workspace escapes {SANDBOX_ROOT_ENV}: {path}");
+                }
+            }
+            if not os.path.isdir(scope) {
+                raise ValueError(f"workspace is not a directory: {path}");
+            }
+            _ACTIVE_WORKSPACES[scope] = _ACTIVE_WORKSPACES.get(scope, 0) + 1;
+        }
+        if previous {
+            _ACTIVE_WORKSPACES[previous] -= 1;
+            if not _ACTIVE_WORKSPACES[previous] {
+                _ACTIVE_WORKSPACES.pop(previous);
+            }
+        }
+        _TOOL_SCOPE.path = scope;
+    }
+    return previous;
+}
+
 impl resolve_path(path: str) -> str {
     if not path {
         raise ValueError("path must not be empty");
+    }
+    scope = get_tool_workspace();
+    if scope {
+        resolved: str = os.path.realpath(os.path.join(scope, path));
+        if resolved != scope and not resolved.startswith(scope.rstrip("/") + "/") {
+            raise ValueError(f"path escapes tool workspace ({scope}): {path}");
+        }
+        return resolved;
     }
     full: str = path if os.path.isabs(path) else os.path.join(os.getcwd(), path);
     sandbox: str = _sandbox_root();
@@ -470,6 +513,7 @@ impl run_command(cmd: str, timeout_secs: int = 120) -> str {
         r = subprocess.run(
             cmd,
             shell=True,
+            cwd=get_tool_workspace() or None,
             capture_output=True,
             text=True,
             timeout=timeout_secs if timeout_secs > 0 else 120,
@@ -493,6 +537,13 @@ impl _jac_child_env -> dict[str, str] {
     for key in JAC_CHILD_ENV_DROP {
         env.pop(key, None);
     }
+    scope = get_tool_workspace();
+    if scope {
+        env["PWD"] = scope;
+        for key in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"] {
+            env.pop(key, None);
+        }
+    }
     return env;
 }
 
@@ -505,6 +556,7 @@ impl _run_jac_cli(args: list[str], timeout_secs: int = 120) -> str {
     try {
         r = subprocess.run(
             argv,
+            cwd=get_tool_workspace() or None,
             capture_output=True,
             text=True,
             timeout=effective,
@@ -608,6 +660,7 @@ impl content_grep(
         }
     }
     matches: list[str] = [];
+    scoped = bool(get_tool_workspace());
     for walk_item in os.walk(base_path) {
         current = walk_item[0];
         dirs = walk_item[1];
@@ -618,6 +671,9 @@ impl content_grep(
                 continue;
             }
             full = os.path.join(current, name);
+            if scoped and os.path.islink(full) {
+                continue;
+            }
             rel: str = str(os.path.relpath(str(full), str(base_path))).replace(os.sep, "/");
             try {
                 with open(full, "r", errors="replace") as f {

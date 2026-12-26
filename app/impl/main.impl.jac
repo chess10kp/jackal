@@ -1,3 +1,11 @@
+impl _approve_tool(name: str, args: dict[str, any]) -> bool {
+    try {
+        return input("Allow " + json.dumps(name) + " " + json.dumps(args) + " once? [y/N] ").strip().lower() == "y";
+    } except EOFError {
+        return False;
+    }
+}
+
 impl print_banner {
     print("jackal - all-Jac agent harness");
     skills: list[str] = skill_names();
@@ -23,6 +31,10 @@ impl print_help {
             "  /send ID TEXT  message a running agent\n"
             "  /cancel ID     cancel a background job\n"
             "  /settings      show or change persistent defaults\n"
+            "  /permissions   show the active tool policy\n"
+            "  /worktree      list, create or remove isolated Git worktrees\n"
+            "  /package       install, list, update or remove extensions\n"
+            "  /commit        preview or apply a selective Git commit\n"
             "  /export [PATH] write the current transcript as markdown\n"
             "  /logout PROV   remove a stored provider credential\n"
             "  /compact       summarize older history to free context\n"

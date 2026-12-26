@@ -1,5 +1,5 @@
 impl create_registry -> ToolRegistry {
-    return ToolRegistry();
+    return ToolRegistry(policy=load_permissions());
 }
 
 impl register_native(
@@ -117,6 +117,11 @@ impl invoke(reg: ToolRegistry, name: str, args: dict[str, any], bridge: any = No
     ent = get_tool(reg, name);
     if ent is None {
         return f"ERROR: unknown tool {name}";
+    }
+    policy = reg.policy if reg.policy is not None else load_permissions();
+    denied = permission_error(policy, name, args, reg.approve);
+    if denied {
+        return denied;
     }
     if ent.origin == "native" {
         if ent.handler is None {

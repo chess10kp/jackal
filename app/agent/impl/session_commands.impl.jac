@@ -37,6 +37,18 @@ impl session_action(line: str) -> dict[str, any] | None {
     if cmd == "/settings" {
         return {"message": settings_command(line)};
     }
+    if cmd == "/permissions" {
+        return {"message": permissions_summary(plugins.reg.policy)};
+    }
+    if cmd == "/package" {
+        return {"message": package_command(os.getcwd(), line)};
+    }
+    if cmd == "/worktree" {
+        return {"message": worktree_command(os.getcwd(), line)};
+    }
+    if cmd == "/commit" {
+        return {"message": commit_command(os.getcwd(), line)};
+    }
     if cmd not in ("/tree", "/fork", "/branch", "/clone", "/label") {
         return None;
     }

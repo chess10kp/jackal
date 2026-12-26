@@ -9,6 +9,8 @@ import from osprey.ui.transcript { bind_transcript, set_follow_tail }
 import sys;
 import os;
 import queue;
+import threading;
+import json;
 def create_live_shell(term: Terminal | None = None) -> LiveShell;
 def boot_tui(term: Terminal | None = None) -> LiveShell;
 def tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool;

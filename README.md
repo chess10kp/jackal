@@ -44,6 +44,54 @@ or `/settings unset model`. CLI options take priority over `JACKAL_MODEL`,
 `~/.jackal/config.json`). The JSON keys under `settings` are `model`,
 `thinking` and `maxTurns`.
 
+### Tool permissions
+
+`/permissions` shows the policy loaded at startup from **user** config,
+not project settings. For example, add this top-level key:
+
+```json
+{"permissions":{"default":"allow","rules":[
+  {"tool":"run_command","action":"ask"},
+  {"tool":"background_command","action":"deny"},
+  {"tool":"git_commit","args":{"action":"apply"},"action":"ask"}
+]}}
+```
+
+Tool names and all specified argument values must match case-sensitive
+globs. Deny beats ask, then allow; unmatched tools default to allow unless
+configured otherwise. Malformed policy denies tools. `ask` requires a
+one-time interactive confirmation; unattended calls and children cannot
+approve. Rules govern tool calls, not user commands or the capabilities of
+shell processes and installed extensions. They are not an OS sandbox.
+
+### Isolated tasks and structured answers
+
+`subagent` with `worktree: true` runs in a fresh detached Git checkout
+of HEAD, without uncommitted changes. Use `/worktree list`, `/worktree
+create [NAME]` and `/worktree remove NAME`. Inspect retained work before
+removing it; merge or cherry-pick any child commits you want to keep.
+
+Use `result_schema` for validated JSON, for example
+`{"type":"object","required":["ok"],"properties":{"ok":{"type":"boolean"}}}`.
+Supported keywords include `type`, `enum`, `properties`, `required`,
+boolean `additionalProperties`, `items`, `title` and `description`.
+An isolated structured answer includes `worktree` and `result`. A background
+agent's answer is available through `job` with action `wait`.
+
+### Selective commits
+
+`/commit preview src/file` shows numbered hunks. Use
+`/commit apply TOKEN "Fix parser" --hunks 1,3 src/file` with the returned
+token to commit just those hunks. Omit `--hunks` for the entire selection.
+Review again if the snapshot changed. This uses Git plumbing, not commit hooks.
+
+### Extension packages
+
+Install trusted code with `/package install ./my-extension` or
+`/package install npm:@scope/name@version`. Local installs copy the folder;
+npm lifecycle scripts are disabled. Use `/package list`, `/package update
+[NAME]` or `/package remove NAME`. Restart Jackal to load changes.
+
 ### Code intelligence and edits
 
 The `lsp` tool starts installed language servers on demand for TypeScript,
