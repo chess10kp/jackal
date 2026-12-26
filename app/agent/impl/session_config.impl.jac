@@ -1366,18 +1366,12 @@ impl _apply_setting(name: str, value: any, live: bool) -> str {
     return "";
 }
 
-impl apply_settings(cli: dict[str, any]) -> str {
-    cli_overrides.clear();
-    for (key, val) in cli.items() {
-        if val {
-            cli_overrides[setting_name(str(key))] = val;
-        }
-    }
-    resolved = resolve_settings(plugins.cwd or os.getcwd(), cli_overrides);
+impl apply_settings -> str {
+    resolved = resolve_settings(plugins.cwd or os.getcwd());
     for name in SETTING_NAMES {
         choice: dict[str, any] = resolved[name];
         err: str = _apply_setting(name, choice["value"], False);
-        if err and choice["source"] in ("cli", "env") {
+        if err and choice["source"] == "env" {
             return err;
         }
     }
@@ -1396,7 +1390,7 @@ impl settings_command(line: str) -> str {
     user_path: str = user_settings_path();
     project_path: str = project_settings_path(cwd);
     if action in ("view", "show", "list") and len(words) <= 1 {
-        return format_settings(resolve_settings(cwd, cli_overrides), user_path, project_path);
+        return format_settings(resolve_settings(cwd), user_path, project_path);
     }
     usage: str = "usage: /settings [view] | set [--project] KEY VALUE | unset [--project] KEY (keys: " + ", ".join(SETTING_NAMES) + ")";
     if action not in ("set", "unset") or len(words) < 2 {
@@ -1424,7 +1418,7 @@ impl settings_command(line: str) -> str {
     if write_err {
         return write_err;
     }
-    choice: dict[str, any] = resolve_settings(cwd, cli_overrides)[name];
+    choice: dict[str, any] = resolve_settings(cwd)[name];
     msg: str = (name + " = " + str(stored) + " saved to " + scope + " settings") if action == "set" else (name + " removed from " + scope + " settings");
     msg += "; effective " + name + ": " + (str(choice["value"]) or "(auto)") + " [" + str(choice["source"]) + "]";
     apply_err: str = _apply_setting(name, choice["value"], True);

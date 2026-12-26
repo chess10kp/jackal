@@ -680,7 +680,7 @@ test "settings command persists, validates, and applies thinking and max turns" 
     plugins.cwd = os.path.join(base, "proj");
     os.makedirs(plugins.cwd);
     try {
-        assert apply_settings({"max_turns": 0}) == "";
+        assert apply_settings() == "";
         assert get_max_turns_state() == 30;
         assert settings_command("/settings set thinking loud").startswith("invalid thinking");
         assert not os.path.exists(user_settings_path());
@@ -689,11 +689,9 @@ test "settings command persists, validates, and applies thinking and max turns" 
         settings_command("/settings set --project thinking high");
         assert get_thinking_level_state() == "high";
         assert read_settings(os.path.join(plugins.cwd, ".jackal", "config.json")) == {"thinking": "high"};
-        assert apply_settings({"thinking": "low"}) == "";
-        assert get_thinking_level_state() == "low";
         reply: str = settings_command("/settings set thinking medium");
-        assert "effective thinking: low [cli]" in reply;
-        apply_settings({});
+        assert "effective thinking: high [project]" in reply;
+        apply_settings();
         assert get_thinking_level_state() == "high";
         assert "[project]" in settings_command("/settings");
         assert "removed" in settings_command("/settings unset --project thinking");
@@ -706,7 +704,6 @@ test "settings command persists, validates, and applies thinking and max turns" 
         plugins.cwd = prev_cwd;
         set_thinking_level_state("");
         set_max_turns_state(30);
-        cli_overrides.clear();
         for (key, val) in saved.items() {
             os.environ.pop(key, None);
             if val is not None {

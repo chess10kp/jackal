@@ -60,6 +60,7 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     app.session_booted = booted;
     app.cmd_q = queue.Queue();
     if booted {
+        plugins.tree_updates = app.cmd_q;
         def approve_once(name: str, args: dict[str, any]) -> bool {
             done = threading.Event();
             request: dict[str, any] = {

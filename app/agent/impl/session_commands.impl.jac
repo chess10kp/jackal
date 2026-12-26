@@ -25,6 +25,9 @@ impl session_action(line: str) -> dict[str, any] | None {
         return None;
     }
     cmd = parts[0];
+    if cmd == "/agents" {
+        return {"message": agent_sessions_command(line)};
+    }
     if cmd == "/jobs" {
         return {"message": job_status(parts[1]) if len(parts) == 2 else jobs_summary()};
     }
@@ -40,14 +43,9 @@ impl session_action(line: str) -> dict[str, any] | None {
     if cmd == "/permissions" {
         return {"message": permissions_summary(plugins.reg.policy)};
     }
-    if cmd == "/package" {
-        return {"message": package_command(os.getcwd(), line)};
-    }
-    if cmd == "/worktree" {
-        return {"message": worktree_command(os.getcwd(), line)};
-    }
-    if cmd == "/commit" {
-        return {"message": commit_command(os.getcwd(), line)};
+    if cmd in ("/package", "/worktree", "/commit") {
+        handlers: dict[str, any] = {"/package": package_command, "/worktree": worktree_command, "/commit": commit_command};
+        return {"message": handlers[cmd](plugins.cwd or os.getcwd(), line)};
     }
     if cmd not in ("/tree", "/fork", "/branch", "/clone", "/label") {
         return None;
@@ -55,7 +53,7 @@ impl session_action(line: str) -> dict[str, any] | None {
     if plugins.turn_active {
         return {"message": "finish or interrupt the current turn before changing branches"};
     }
-    result = session_tree_command(os.getcwd(), plugins.session_id, line, get_history());
+    result = session_tree_command(plugins.cwd or os.getcwd(), plugins.session_id, line, get_history());
     if "history" in result {
         restore_history(result["history"]);
         set_current_session_id(str(result.get("session_id", plugins.session_id)));
@@ -132,9 +130,19 @@ impl list_extension_labels -> dict[str, any] {
     return list_labels(plugins.bridge);
 }
 
-impl json_event(kind: str, data: dict[str, any]) {
-    line = json.dumps({"type": kind, **data});
-    out: any = sys.stdout;
-    out.write(line + "\n");
-    out.flush();
+impl extension_tree_action(line: str) -> dict[str, any] {
+    if not (line.startswith("/tree ") or line.startswith("/fork ")) {
+        return {"message": "Expected a tree entry ID"};
+    }
+    action = session_action(line);
+    if action is None or "history" not in action {
+        return action or {"message": "Session navigation failed"};
+    }
+    if plugins.tree_updates is not None {
+        plugins.tree_updates.put(("tree", {"history": action["history"], "editor": action.get("editor", "")}));
+    }
+    action["ctx_static"] = bridge_ctx_static();
+    action["ctx_session"] = bridge_ctx_session();
+    action["ctx_live"] = bridge_ctx_live();
+    return action;
 }

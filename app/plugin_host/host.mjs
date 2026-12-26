@@ -21,6 +21,7 @@
 import readline from "node:readline";
 import {
   createHostState,
+  subscribedEvents,
   emitLocal,
   handleEnvelope,
   HOST_CAPS,
@@ -29,6 +30,15 @@ import {
 
 const PROTOCOL = 1;
 const state = createHostState();
+let subscriptionsPending = false;
+state.hooksChanged = () => {
+  if (subscriptionsPending) return;
+  subscriptionsPending = true;
+  queueMicrotask(() => {
+    subscriptionsPending = false;
+    writeEnv({ kind: "host_status", payload: { hook_events: subscribedEvents(state) } });
+  });
+};
 
 function writeEnv(partial) {
   const out = {
@@ -104,8 +114,9 @@ function settleUi(childCorr, outcome) {
 /** Send a ui_request and return a promise settled by ui_response or local
  * timeout. The child correlation id is minted here — never the parent's. */
 function requestUi(parentCorr, extensionId, method, payload, callOpts) {
+  const isTreeRequest = method === "fork" || method === "navigateTree";
   const promptTitle = String(payload?.message ?? payload?.title ?? "");
-  void emitLocal(state, "ui_prompt_start", {
+  if (!isTreeRequest) void emitLocal(state, "ui_prompt_start", {
     type: "ui_prompt_start",
     reason: "ui_prompt",
     kind: method,
@@ -149,7 +160,7 @@ function requestUi(parentCorr, extensionId, method, payload, callOpts) {
     });
   });
   return promise.finally(() => {
-    void done();
+    if (!isTreeRequest) void done();
   });
 }
 
@@ -257,6 +268,7 @@ function enqueueSerial(env) {
       const corr = env.correlation_id || "";
       try {
         const replies = await handleEnvelope(state, env, {
+          ownsEnvelope: true,
           uiRequest: requestUi,
           signal: undefined,
         });

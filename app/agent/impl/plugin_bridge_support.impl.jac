@@ -20,6 +20,7 @@ impl resolve_host_mjs(explicit: str = "") -> str {
         candidates.append(os.path.join(install, "plugin_host", "host.mjs"));
     }
     binary_dir = os.path.dirname(os.path.realpath(sys.executable));
+    candidates.append(os.path.join(binary_dir, "..", "lib", "jackal-agent", "plugin_host", "host.mjs"));
     candidates.append(os.path.join(binary_dir, "..", "..", "plugin_host", "host.mjs"));
     if not install {
         mod_dir = _path_dirname(_path_abspath(str(__file__)));

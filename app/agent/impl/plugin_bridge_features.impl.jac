@@ -5,7 +5,7 @@ impl transform_markdown(
     streaming: bool = False,
 ) -> dict[str, any] {
     md = str(markdown);
-    if bridge is None {
+    if bridge is None or (bridge.hook_events is not None and "@markdown" not in bridge.hook_events) {
         return {"ok": True, "markdown": md};
     }
     mctx: dict[str, any] = {"message_type": message_type, "isStreaming": streaming};
@@ -174,7 +174,7 @@ impl render_extension_block(
     bridge: PluginBridge | None, kind: str, entry_type: str, payload: any
 ) -> dict[str, any] {
     none_out: dict[str, any] = {"ok": False, "lines": []};
-    if bridge is None {
+    if bridge is None or (bridge.hook_events is not None and "@render:" + kind + ":" + entry_type not in bridge.hook_events) {
         return none_out;
     }
     if bridge.host_kind == "node" and _node_alive(bridge) {

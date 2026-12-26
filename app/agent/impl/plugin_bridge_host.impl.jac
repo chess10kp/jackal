@@ -75,6 +75,7 @@ impl ensure_node_host(
     bin_path = node_bin or resolve_node_bin();
     bridge.node_bin = bin_path;
     _emit_host_status(bridge, "starting", "spawning node sidecar");
+    bridge.hook_events = None;
     _ensure_io(bridge);
     bridge.proc = subprocess.Popen(
         [bin_path, path],

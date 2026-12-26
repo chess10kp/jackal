@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the pre-built CLI binary (no neojac).
+# Launch the native TUI without invoking the compiler.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export JACKAL_ROOT="$REPO_ROOT"

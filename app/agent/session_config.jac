@@ -68,7 +68,7 @@ def model_preferences -> dict[str, any];
 def set_model(name: str) -> str;
 def set_thinking_level(level: str) -> str;
 def _apply_setting(name: str, value: any, live: bool) -> str;
-def apply_settings(cli: dict[str, any]) -> str;
+def apply_settings -> str;
 def settings_command(line: str) -> str;
 
 def clear_history;

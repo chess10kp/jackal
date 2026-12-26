@@ -251,6 +251,26 @@ impl _structured_result(schema: dict[str, any], answer: str, workspace: str = ""
 impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
     agent_name: str = str(args.get("agent", "")).strip();
     task: str = str(args.get("task", "")).strip();
+    cwd: str = _cwd();
+    sid = plugins.session_id;
+    prior: dict[str, any] = {};
+    if "resume" in args {
+        if args.get("background", True) is not True {
+            return "ERROR: resume requires a background job";
+        }
+        try {
+            prior = agent_resume_record(cwd, sid, str(args["resume"]));
+        } except (ValueError, OSError) as exc {
+            return "ERROR: cannot resume agent: " + str(exc);
+        }
+        if agent_name and agent_name != prior["agent"] {
+            return "ERROR: cannot change agent on resume";
+        }
+        agent_name = prior["agent"];
+        if "worktree" in args and args["worktree"] != prior["worktree"] {
+            return "ERROR: cannot change worktree on resume";
+        }
+    }
     if not task {
         return "ERROR: task is required";
     }
@@ -260,11 +280,10 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
             return "ERROR: " + problem;
         }
     }
-    isolated: any = args.get("worktree", False);
+    isolated: any = args.get("worktree", prior.get("worktree", False));
     if not isinstance(isolated, bool) {
         return "ERROR: worktree must be boolean";
     }
-    cwd: str = _cwd();
     system: str = SYSTEM_PROMPT;
     allowed: list[str] | None = None;
     model: str = get_model_state();
@@ -323,6 +342,11 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
         }
     }
     return {
+        "cwd": cwd,
+        "sid": sid,
+        "prior": prior,
+        "agent": agent_name or "general",
+        "workspace": prior.get("workspace", ""),
         "label": (agent_name or "general") + ": " + task[:60],
         "system": system,
         "task": task,
@@ -340,7 +364,15 @@ impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None,
         return _subagent_reply(prep, cancel, parent_cancel, job_id, "");
     }
     try {
-        workspace = create_worktree(_cwd());
+        workspace = str(prep["workspace"]);
+        if workspace {
+            if not os.path.isdir(workspace) or workspace not in _managed_worktrees(prep["cwd"], _worktree_dir(prep["cwd"])) {
+                return "ERROR: retained subagent worktree is no longer available";
+            }
+        } else {
+            workspace = create_worktree(prep["cwd"]);
+            prep["workspace"] = workspace;
+        }
     } except ValueError as exc {
         return "ERROR: cannot create subagent worktree: " + str(exc);
     }
@@ -368,16 +400,26 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
     if schema is not None {
         system += "\nYour final reply must be only one JSON value, without Markdown or commentary, matching this JSON Schema:\n" + json.dumps(schema);
     }
-    messages: list[dict[str, any]] = [
-        {"role": "system", "content": system},
-        {"role": "user", "content": str(prep["task"])},
-    ];
+    messages: list[dict[str, any]] = [{"role": "system", "content": system}];
+    if job_id {
+        messages.extend(prep["record"]["messages"]);
+        agent_checkpoint(prep, messages);
+    } else {
+        messages.append({"role": "user", "content": str(prep["task"])});
+    }
     tools_used: list[int] = [0];
 
     def on_event(kind: str, data: dict[str, any]) {
         if parent_cancel is not None and parent_cancel.cancelled and cancel is not None {
             cancel.cancelled = True;
             cancel.reason = parent_cancel.reason;
+        }
+        if job_id and kind in ("tool_call", "tool_result", "steering") {
+            if kind == "tool_result" {
+                agent_checkpoint(prep, messages + [{"role": "tool", "tool_call_id": data["tool_call_id"], "content": data["result"]}]);
+            } else {
+                agent_checkpoint(prep, messages);
+            }
         }
         if kind == "tool_call" {
             tools_used[0] = tools_used[0] + 1;
@@ -404,6 +446,9 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
         late: str = str(steer()) if steer is not None and answer and not cancel.cancelled else "";
         while late {
             messages.append({"role": "user", "content": late});
+            if job_id {
+                agent_checkpoint(prep, messages);
+            }
             answer = react_loop(
                 messages,
                 [],
@@ -418,6 +463,10 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
         }
     } except Exception as e {
         return "ERROR: subagent failed: " + str(e);
+    } finally {
+        if job_id {
+            agent_checkpoint(prep, messages);
+        }
     }
     if cancel is not None and cancel.cancelled {
         return "ERROR: subagent cancelled (" + str(tools_used[0]) + " tool calls)";
@@ -436,7 +485,10 @@ impl _subagent_tool(args: dict[str, any]) -> str {
     if isinstance(prep, str) {
         return prep;
     }
-    if args.get("background") is True {
+    if args.get("background") is True or "resume" in args {
+        def lifecycle(job_id: str, status: str, result: str, error: str, collected: bool) {
+            agent_transition(prep, job_id, status, result, error, collected);
+        }
         def work(cancel: TurnCancel) -> str {
             if not prep["worktree"] {
                 _child_message_tools(prep["reg"], cancel.turn_id);
@@ -451,12 +503,16 @@ impl _subagent_tool(args: dict[str, any]) -> str {
                 prep["system"] = str(prep["system"]) + CHILD_MESSAGING_PROMPT.replace("{job}", cancel.turn_id);
             }
             result = _run_subagent(prep, cancel, None, cancel.turn_id);
-            if (prep["result_schema"] is not None or prep["worktree"]) and result.startswith("ERROR:") and not cancel.cancelled {
+            if result.startswith("ERROR:") and not cancel.cancelled {
                 raise RuntimeError(result);
             }
             return result;
         }
-        job_id: str = submit_job("subagent " + str(prep["label"]), work, True);
+        try {
+            job_id: str = submit_job("subagent " + str(prep["label"]), work, True, lifecycle);
+        } except (ValueError, OSError) as exc {
+            return "ERROR: cannot start background agent: " + str(exc);
+        }
         return "started background subagent job "
             + job_id
             + "; use the job tool to check status, wait for the complete result, cancel, or send it a message.";
@@ -480,6 +536,10 @@ impl agent_tool_specs -> list[ToolSpec] {
             parameters={
                 "type": "object",
                 "properties": {
+                    "resume": {
+                        "type": "string",
+                        "description": "Continue a stopped background agent by original or latest job ID with task as a new turn. Reuses its transcript, identity and worktree under current permissions; returns a new background job ID.",
+                    },
                     "agent": {
                         "type": "string",
                         "description": "Subagent name (default \"general\").",

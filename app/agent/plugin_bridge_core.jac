@@ -34,6 +34,8 @@ obj PluginBridge {
         shortcuts: dict[str, any] = {},
         labels: dict[str, any] = {},
         pending_model: str = "",
+        hook_events: any = None,
+        tree_action: any = None,
         pending_thinking_level: str = "";
     def invoke_js_tool(name: str, args: dict[str, any]) -> str;
 }

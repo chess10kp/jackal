@@ -9,9 +9,8 @@ locally.
 | Layer | Where | What it proves |
 |---|---|---|
 | Unit | `app/**/<mod>.test.jac` | One module, merged with `<mod>.jac` by stem (symbols visible without imports) |
-| E2E headless | `app/e2e/{print_mode,json_protocol,repl}.test.jac` | The real `main.jac` process: flags, exit codes, output formats, approvals, sessions |
 | TUI (in-process) | `app/tui/harness.test.jac` | The real LiveShell rendering into `EmulatedTerminal` (pyte VT emulator — Pi's xterm-headless `VirtualTerminal` equivalent); the test steps the host loop and asserts on the exact screen |
-| E2E TUI (PTY) | `app/e2e/tui.test.jac` | `../jac run tui/shell.jac` as a real process under a pseudo-terminal: boot, terminal restore |
+| E2E TUI (PTY) | `app/e2e/tui.test.jac` | `jackal` as a real process under a pseudo-terminal: boot, terminal restore |
 
 Every `*.test.jac` needs a same-stem `*.jac` module (the runner imports it);
 e2e suites use tiny modules that only import the harness.
@@ -71,8 +70,14 @@ try {
         {"text": "", "tool_calls": [{"name": "edit_file", "args": {"path": "notes.txt", "old_text": "alpha", "new_text": "beta"}}]},
         {"text": "done"},
     ]);
-    r = run_jackal(sb, ["-p", "--mode", "yolo", "rename"]);   # RunResult
-    assert r.code == 0, r.describe();
+    tui = spawn_tui(sb);
+    try {
+        tui.type_text("rename");
+        tui.press("enter");
+        tui.wait_for("done");
+    } finally {
+        tui.close();
+    }
     assert sb.read("notes.txt") == "beta\n";
     assert sb.calls()[1]["last"]["role"] == "tool";
 } finally {
@@ -80,16 +85,12 @@ try {
 }
 ```
 
-- `run_jackal(sb, args, stdin_text=..., env_extra=...)` → `RunResult` with
-  `code`, `stdout`, `stderr`, `events()` (JSONL), `event_types()`, `describe()`.
-- `jsonl(kind, text, extra)` builds `--json` protocol request lines.
 - `spawn_tui(sb, cols, rows)` → `TuiSession`: `type_text`, `press("enter"|"esc"|"shift+tab"|...)`,
   `wait_for(text)` (fails with a screen dump), `screen_text()`, `raw_output()`,
   `wait_exit()`, `close()`. Output is replayed into the same pyte-backed
   `EmulatedTerminal` the in-process harness uses; assert on visible text.
 
-Always pass `sb.explain(r)` (run output + model calls) / rely on `wait_for`'s dump as the assertion
-message — CI logs are the only debugger.
+Use `wait_for`'s screen dump to diagnose failed terminal assertions.
 
 ## Emulated terminal TUI harness (`app/tui/harness.jac`)
 
@@ -125,7 +126,7 @@ plus mode flags (`alternate_screen`, `bracketed_paste`, `cursor_visible`,
 ```bash
 scripts/test.sh                       # every suite, sequential
 scripts/test.sh -j3 app/agent/        # a subtree in parallel
-scripts/test.sh -k print_mode         # by suite-name keyword
+cd app && neojac test e2e/tui.jac
 scripts/test.sh --quarantine scripts/test-quarantine.txt
 ```
 

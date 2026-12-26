@@ -1,6 +1,8 @@
 import json;
 import time;
 import threading;
+import from .session_state { plugins }
+import from .session_lifecycle { _job_action }
 
 obj _Gate {
     has event: any = None,
@@ -105,6 +107,55 @@ test "finished jobs are pruned beyond retention cap" {
     assert json.loads(job_status(ids[0]))["error"] == "unknown job";
     assert json.loads(job_status(ids[-1]))["status"] == "done";
     shutdown_jobs();
+}
+
+test "pruning preserves only uncollected notices in delivery order" {
+    shutdown_jobs();
+    first = submit_job("first", _ok, True);
+    assert _JOBS[first].done.wait(5);
+    second = submit_job("second", _ok, True);
+    assert json.loads(wait_job(second, 5))["status"] == "done";
+    for _ in range(MAX_RETAINED_FINISHED) {
+        wait_job(submit_job("later", _ok), 5);
+    }
+    assert first not in _JOBS and second not in _JOBS;
+    assert has_parent_messages();
+    assert take_parent_messages() == f"[{first} done] first\nhello";
+    assert not has_parent_messages();
+    assert take_parent_messages() == "";
+    shutdown_jobs();
+}
+
+test "job tool timeout and foreground cancellation leave the background result deliverable" {
+    shutdown_jobs();
+    gate = _gate();
+    prior = plugins.active_cancel;
+    token = TurnCancel();
+    plugins.active_cancel = token;
+    try {
+        jid = submit_job("agent", gate.work, True);
+        assert gate.started.acquire(timeout=5);
+        args: dict[str, any] = {"action": "wait", "job_id": jid, "timeout_secs": 0.01};
+        view = json.loads(_job_action(args));
+        assert view["timed_out"] and view["status"] == "running";
+        def interrupt {
+            token.cancelled = True;
+        }
+        timer = threading.Timer(0.05, interrupt);
+        timer.start();
+        args["timeout_secs"] = 3;
+        start = time.monotonic();
+        assert json.loads(_job_action(args))["error"] == "wait cancelled";
+        assert time.monotonic() - start < 2;
+        gate.event.set();
+        assert _JOBS[jid].done.wait(5);
+        assert json.loads(_job_action(args))["error"] == "wait cancelled";
+        assert take_parent_messages() == f"[{jid} done] agent\ngate";
+    } finally {
+        plugins.active_cancel = prior;
+        gate.event.set();
+        shutdown_jobs();
+    }
 }
 
 test "shutdown cancels running work and clears registry" {

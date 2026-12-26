@@ -59,4 +59,17 @@ export default function activate(api) {
     description: "Report ctx.sessionManager state from a command",
     handler: async (_args, ctx) => JSON.stringify(readSession(ctx)),
   });
+  api.registerCommand("tree-probe", {
+    description: "Navigate and fork using one live command context",
+    async handler(args, ctx) {
+      if (args) return ctx.navigateTree(args);
+      const sm = ctx.sessionManager;
+      const [user, assistant] = sm.getEntries().filter((row) => row.type === "message");
+      const moved = await ctx.navigateTree(user.id);
+      const atStart = sm.buildSessionProjection().messages.length;
+      const forked = await ctx.fork(assistant.id);
+      api.on("session_shutdown", () => ctx.ui.notify(sm.getSessionId()));
+      return JSON.stringify({ moved, atStart, forked, session: readSession(ctx) });
+    },
+  });
 }

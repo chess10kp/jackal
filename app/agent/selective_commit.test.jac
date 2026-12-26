@@ -80,6 +80,27 @@ test "whole file selection handles literal new paths and deletions" {
     }
 }
 
+test "selective commits ignore inherited Git object storage and accept option-like paths" {
+    with tempfile.TemporaryDirectory() as repo {
+        _sc_start(repo);
+        _sc_write(repo, "--hunks", "literal\n");
+        previous = os.environ.get("GIT_OBJECT_DIRECTORY");
+        try {
+            os.environ["GIT_OBJECT_DIRECTORY"] = os.path.join(repo, "missing");
+            token = _sc_token(commit_command(repo, "/commit preview -- --hunks"));
+            result = commit_command(repo, f"/commit apply {token} literal -- --hunks");
+            assert result.startswith("Committed "), result;
+            assert _sc_git(repo, ["show", "HEAD:--hunks"]) == "literal\n";
+        } finally {
+            if previous is None {
+                os.environ.pop("GIT_OBJECT_DIRECTORY", None);
+            } else {
+                os.environ["GIT_OBJECT_DIRECTORY"] = previous;
+            }
+        }
+    }
+}
+
 test "stale content, staged edits and path escapes cannot publish a commit" {
     with tempfile.TemporaryDirectory() as repo {
         _sc_start(repo);

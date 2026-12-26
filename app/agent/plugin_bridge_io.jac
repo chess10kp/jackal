@@ -8,6 +8,7 @@ import time;
 def _node_alive(bridge: any) -> bool;
 
 def _write_node(bridge: any, env: Envelope);
+def _answer_tree_request(bridge: any, env: Envelope);
 def _dispatch_inbound(bridge: any, env: Envelope);
 def _reader_loop(bridge: any);
 

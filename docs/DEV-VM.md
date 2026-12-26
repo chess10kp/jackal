@@ -6,9 +6,7 @@ Checkout: `/data/home/repos/jackal` (`~/repos/jackal`).
 ```bash
 instabox ssh jackal-extra-1
 cd ~/repos/jackal
-./bin/jackal-tui
-# Headless:
-JACKAL_MODEL=mock ./bin/jackal -p "hello"
+./bin/jackal
 ```
 
 The checkout includes local uncommitted work and Git history. Claude and Codex
@@ -23,13 +21,11 @@ at `/data/workspace/neojac`, linked from `~/.local/bin/neojac`. The checksum-ver
 0.3.2 release is installed separately under `~/.local/lib/neojac-0.3.2`, linked
 from `~/.local/bin/neojac-0.3.2`.
 
-Both Linux x86_64 release executables are built with **neojac 0.5.3** (rebuilt
-and verified 2026-11-27):
+Build the Linux x86_64 TUI with **neojac 0.7.1**:
 
-- `/data/home/repos/jackal/app/.jac/bin/jackal-tui`
 - `/data/home/repos/jackal/app/.jac/bin/jackal`
 
-Use them through `./bin/jackal[-tui]`. Do **not** build this tree
+Launch it through `./bin/jackal`. Do **not** build this tree
 with the separately installed 0.3.2: it rewrites project sources and generates
 `implementation`/`archwire` files, and a second build then fails with
 E1141/E2097 on the generated `plugin_host` wires.
@@ -42,9 +38,8 @@ repeatable:
 
 ```bash
 cd app
-neojac build tui/shell.jac -o .jac/bin/jackal-tui --release   # ~11 s on a change
-neojac build main.jac      -o .jac/bin/jackal     --release
-JACKAL_MODEL=mock ../bin/jackal -p "hello"                     # smoke: prints "mock: hello"
+neojac build jackal -o .jac/bin/jackal --release
+JACKAL_MODEL=mock ../bin/jackal
 ```
 
 Builds are content-hash cached: an unchanged tree rebuilds in under 0.1 s and

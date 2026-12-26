@@ -180,6 +180,10 @@ impl _tick_cmd(app: LiveShell) {
             break;
         }
         drained = True;
+        if item[0] == "tree" {
+            _show_tree_action(app, item[1]);
+            continue;
+        }
         name = str(item[1].get("name", "?"));
         out = str(item[1].get("output", ""));
         ok = item[1].get("ok") is True;

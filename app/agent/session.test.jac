@@ -390,6 +390,7 @@ test "project extensions are skipped until the project is trusted" {
         assert ready.total == 1, str(ready.total);
         assert ready.loaded == 0, str(ready.loaded);
         assert plugins.project_trusted is False;
+        assert plugins.bridge is None;
         notes: list[str] = [];
         for note in plugins.resource_notes {
             notes.append(str(note));

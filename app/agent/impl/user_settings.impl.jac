@@ -130,14 +130,13 @@ impl write_setting(path: str, name: str, value: any) -> str {
     return "";
 }
 
-impl resolve_settings(cwd: str, cli: dict[str, any]) -> dict[str, dict[str, any]] {
+impl resolve_settings(cwd: str) -> dict[str, dict[str, any]] {
     user: dict[str, any] = read_settings(user_settings_path());
     project: dict[str, any] = read_settings(project_settings_path(cwd));
     out: dict[str, dict[str, any]] = {};
     for name in SETTING_NAMES {
         file_key: str = SETTING_FILE_KEYS[name];
         layers: list[tuple[str, any]] = [
-            ("cli", cli.get(name)),
             ("env", os.environ.get(SETTING_ENV[name])),
             ("project", project.get(file_key)),
             ("user", user.get(file_key)),
@@ -166,7 +165,7 @@ impl resolve_settings(cwd: str, cli: dict[str, any]) -> dict[str, dict[str, any]
 }
 
 impl format_settings(resolved: dict[str, dict[str, any]], user_path: str, project_path: str) -> str {
-    lines: list[str] = ["settings (precedence: cli > env > project > user > default):"];
+    lines: list[str] = ["settings (precedence: env > project > user > default):"];
     for name in SETTING_NAMES {
         choice: dict[str, any] = resolved[name];
         shown: str = str(choice["value"]) or "(auto)";

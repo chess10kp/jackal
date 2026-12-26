@@ -2,6 +2,7 @@
 
 import json;
 
+def _listens(bridge: PluginBridge | None, event: str) -> bool;
 def _absorb_hook_results(bridge: PluginBridge, results: list[any]);
 def fire_hook_data(
     bridge: PluginBridge | None, event: str, data: dict[str, any], timeout: float = 10.0

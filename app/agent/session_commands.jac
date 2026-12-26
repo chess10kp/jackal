@@ -1,7 +1,5 @@
-"""Session-facing API for chat history, turn cancellation, plugin commands and shortcuts, and JSON event output."""
+"""Session history, turn cancellation, plugin commands and shortcuts."""
 
-import sys;
-import json;
 import os;
 
 def get_history -> list[dict[str, any]];
@@ -15,4 +13,4 @@ def run_command(name: str, args: str = "") -> str;
 def run_extension_shortcut(key: str) -> str;
 def list_extension_shortcuts -> dict[str, any];
 def list_extension_labels -> dict[str, any];
-def json_event(kind: str, data: dict[str, any]);
+def extension_tree_action(line: str) -> dict[str, any];

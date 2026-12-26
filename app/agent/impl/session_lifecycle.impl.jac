@@ -101,8 +101,7 @@ impl _warm_sidecar(base_cwd: str) {
     }
     try {
         plugins.phase = "starting";
-        ensure_node_host(bridge);
-        decls: list[ExtensionDecl] = node_sidecar_decls(plugins.decls);
+        decls: list[ExtensionDecl] = plugins.decls;
         trusted_decls: list[ExtensionDecl] = [];
         gated_decls: list[ExtensionDecl] = [];
         for d in decls {
@@ -129,6 +128,10 @@ impl _warm_sidecar(base_cwd: str) {
         plugins.ready = True;
         plugins.detail = "";
         plugins.t_ext_ready = time.time();
+        if not plugins.loaded {
+            plugins.bridge = None;
+            return;
+        }
         plugins.commands.update((bridge as PluginBridge).commands);
         fire_hook(bridge as PluginBridge, "session_start", {"session_id": plugins.session_id});
         discovered: list[any] = fire_hook(
@@ -197,14 +200,19 @@ impl _job_action(args: dict[str, any]) -> str {
     if not job_id {
         return "ERROR: job_id is required";
     }
-    if action == "status" {
-        return job_status(job_id);
-    } elif action == "wait" {
-        return wait_job(job_id);
-    } elif action == "send" {
+    if action == "wait" {
+        timeout = args.get("timeout_secs", MAX_JOB_WAIT_SECS);
+        if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not timeout > 0 {
+            return "ERROR: timeout_secs must be a positive number";
+        }
+        return wait_job(job_id, timeout, plugins.active_cancel);
+    }
+    if action == "send" {
         return send_job_message(job_id, str(args.get("message", "")), "parent");
-    } elif action == "cancel" {
-        return cancel_job(job_id);
+    }
+    handlers: dict[str, any] = {"status": job_status, "cancel": cancel_job};
+    if action in handlers {
+        return handlers[action](job_id);
     }
     return "ERROR: unknown job action " + action;
 }
@@ -216,7 +224,8 @@ impl session_boot(
     wait_budget_s: float = 5.0,
     interactive_ui: bool = False,
 ) -> ExtensionStatus {
-    plugins.session_id = sid or "session";
+    plugins.session_id = sid or new_session_id();
+    plugins.session_entries_sent = -1;
     plugins.cwd = cwd or os.getcwd();
     plugins.interactive_ui = interactive_ui;
     plugins.wait_budget_s = wait_budget_s;
@@ -240,7 +249,6 @@ impl session_boot(
     } else {
         parsed = all_extension_decls(plugins.cwd);
     }
-    plugins.decls = parsed;
     plugins.reg = default_registry();
     register_agent_tools(plugins.reg);
     for mutation in ("write_file", "edit_file", "edit_lines", "jac_format") {
@@ -270,11 +278,12 @@ impl session_boot(
     );
     register_native(
         plugins.reg, "job",
-        "List jobs, check status, wait for output, cancel, or send a message to a running subagent. Supply job_id except for list.",
+        f"List jobs, check status, wait for output, cancel, or send a message to a running subagent. Supply job_id except for list. Wait returns current status after timeout_secs (default and cap {MAX_JOB_WAIT_SECS}s) without stopping the job.",
         {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["list", "status", "wait", "cancel", "send"]},
             "message": {"type": "string"},
             "job_id": {"type": "string"},
+            "timeout_secs": {"type": "number", "exclusiveMinimum": 0},
         }, "required": ["action"]},
         _job_action,
     );
@@ -302,10 +311,10 @@ impl session_boot(
         _attach_mcp_servers();
     } except Exception {}
     _load_model_prefs();
-    apply_settings({});
+    apply_settings();
 
-    sidecar: list[ExtensionDecl] = node_sidecar_decls(parsed);
-    plugins.total = len(sidecar);
+    plugins.decls = node_sidecar_decls(parsed);
+    plugins.total = len(plugins.decls);
     if plugins.total == 0 {
         plugins.bridge = None;
         plugins.ready = True;
@@ -315,6 +324,7 @@ impl session_boot(
     }
 
     plugins.bridge = create_bridge(plugins.session_id);
+    plugins.bridge.tree_action = extension_tree_action;
     plugins.ready = False;
     plugins.phase = "starting";
     warm_cwd: str = plugins.cwd;
@@ -394,6 +404,7 @@ impl session_dispose {
     plugins.mcp_specs.clear();
     plugins.mcp_read_only.clear();
     plugins.mcp_owned.clear();
+    plugins.tree_updates = None;
     b = plugins.bridge;
     if b is not None {
         try {

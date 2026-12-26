@@ -766,6 +766,12 @@ test "fork copies the selected path with labels and clone copies every branch" {
         assert _contents(cloned["history"]) == ["sys prompt", "one", "reply: one", "alt", "reply: alt"];
         clone_rows: list[dict[str, any]] = _read_lines(os.path.join(tmp, ".jackal", "sessions", clone_sid + ".jsonl"));
         assert len(_message_rows(clone_rows)) == 6, str(clone_rows);
+
+        active: dict[str, any] = session_tree_command(tmp, clone_sid, "/fork", cloned["history"]);
+        assert active["session_id"] != clone_sid and "editor" not in active, str(active);
+        assert _contents(active["history"]) == _contents(hist);
+        active_rows: list[dict[str, any]] = _read_lines(os.path.join(tmp, ".jackal", "sessions", active["session_id"] + ".jsonl"));
+        assert len(_message_rows(active_rows)) == 4, str(active_rows);
     } finally {
         _cleanup(tmp);
     }

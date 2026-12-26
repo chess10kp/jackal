@@ -80,8 +80,6 @@ export const UNSUPPORTED_SURFACE = {
     getSystemPromptOptions: "command ctx methods are P-B3",
     waitForIdle: "command ctx methods are P-B3",
     newSession: "command ctx methods need the session manager (P-B3)",
-    fork: "command ctx methods need the session manager (P-B3)",
-    navigateTree: "command ctx methods need the session tree (P-B3)",
     switchSession: "command ctx methods need the session manager (P-B3)",
     reload: "hot reload is P-F3",
   },
@@ -179,7 +177,7 @@ function buildSessionManager(snapshot) {
   const leafId = String(snap.leaf_id ?? "");
   const branch = () => {
     const out = [];
-    let cur = leafId || entries[entries.length - 1]?.id || "";
+    let cur = leafId;
     const guard = new Set();
     while (cur && byId.has(cur) && !guard.has(cur)) {
       guard.add(cur);
@@ -306,6 +304,30 @@ export function makeCtx(state, ui, live) {
   };
 }
 
+function makeCommandCtx(state, ui, bridge) {
+  const ctx = makeCtx(state, ui, state.ctxLive);
+  async function changeTree(method, entryId) {
+    if (typeof entryId !== "string" || !entryId.trim()) {
+      throw new TypeError(`${method} requires an entry id`);
+    }
+    if (!bridge) throw new Error("Session tree bridge unavailable");
+    const reply = await bridge.requestUi(method, { entry_id: entryId });
+    if (!reply.ok) throw new Error(reply.reason);
+    const { ctx: stat, ctx_live, ctx_session, editor } = reply.value;
+    state.ctxStatic = stat;
+    state.ctxLive = ctx_live;
+    state.sessionSnapshot = ctx_session;
+    const refreshed = makeCtx(state, ui, ctx_live);
+    // A command can retain a sessionManager reference across awaits.
+    Object.assign(ctx.sessionManager, refreshed.sessionManager);
+    Object.assign(ctx, refreshed, { sessionManager: ctx.sessionManager });
+    return { cancelled: false, ...(editor ? { editorText: editor } : {}) };
+  }
+  ctx.fork = (entryId) => changeTree("fork", entryId);
+  ctx.navigateTree = (entryId) => changeTree("navigateTree", entryId);
+  return ctx;
+}
+
 /**
  * Dispatch an observational event to this process's listeners.
  *
@@ -344,7 +366,7 @@ export function describeSurface() {
     api: names(api),
     ui: names(ui),
     ctx: Object.keys(ctx).sort(),
-    command_ctx: Object.keys(ctx).sort(),
+    command_ctx: names(makeCommandCtx(state, ui, null)),
     tool_ctx: Object.keys(ctx).sort(),
     unsupported: UNSUPPORTED_SURFACE,
   };
@@ -583,6 +605,7 @@ function dropExtension(state, extensionId) {
     }
   }
   state.extensions.delete(extensionId);
+  state.hooksChanged?.();
 }
 
 /** Normalize a renderer return value to native content lines. */
@@ -676,6 +699,7 @@ function makePiApi(state, extensionId) {
         state.listeners.set(event, []);
       }
       state.listeners.get(event).push({ event, handler, extensionId });
+      if (state.listeners.get(event).length === 1) state.hooksChanged?.();
       const owned = state.extensions.get(extensionId);
       if (owned) {
         owned.hooks += 1;
@@ -698,6 +722,7 @@ function makePiApi(state, extensionId) {
       const owned = state.extensions.get(extensionId);
       owned.transformers = (owned.transformers ?? 0) + 1;
       state.mdTransformers.push({ fn, extensionId });
+      if (state.mdTransformers.length === 1) state.hooksChanged?.();
       return api;
     },
 
@@ -864,6 +889,7 @@ function makePiApi(state, extensionId) {
         fn: renderer,
         ownerExtensionId: extensionId,
       });
+      state.hooksChanged?.();
     },
     registerEntryRenderer(type, renderer) {
       if (typeof renderer !== "function") {
@@ -873,6 +899,7 @@ function makePiApi(state, extensionId) {
         fn: renderer,
         ownerExtensionId: extensionId,
       });
+      state.hooksChanged?.();
     },
     getActiveTools() {
       if (state.activeTools) {
@@ -1038,6 +1065,19 @@ function takeTraffic(state) {
  * Public envelope entry: applies inbound session_name, then decorates every
  * reply with drained extension traffic so spontaneous pushes are never lost.
  */
+export function subscribedEvents(state) {
+  const events = [];
+  for (const [name, listeners] of state.listeners) {
+    if (listeners.length) events.push(name);
+  }
+  if (state.mdTransformers.length) events.push("@markdown");
+  for (const name of state.messageRenderers.keys()) events.push(`@render:message:${name}`);
+  for (const name of state.entryRenderers.keys()) events.push(`@render:entry:${name}`);
+  return events;
+}
+
+const MUTABLE_EVENTS = new Set(["tool_call", "context", "input", "tool_result"]);
+
 export async function handleEnvelope(state, env, ctx = {}) {
   const p0 = env?.payload;
   if (p0 && typeof p0 === "object" && "session_name" in p0) {
@@ -1079,7 +1119,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
   if (env?.payload && typeof env.payload.ctx_live === "object" && env.payload.ctx_live) {
     state.ctxLive = env.payload.ctx_live;
   }
-  if (env?.payload?.ctx_session && typeof env.payload.ctx_session === "object") {
+  if (Array.isArray(env?.payload?.ctx_session?.entries)) {
     state.sessionSnapshot = env.payload.ctx_session;
   }
   const base = {
@@ -1163,6 +1203,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
           kind: "ext_loaded",
           payload: {
             id,
+            hook_events: subscribedEvents(state),
             tools: toolSchemasFor(state, id),
             commands: commandsFor(state, id),
             transformers:
@@ -1260,13 +1301,10 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
         },
       ];
     }
-    const ui = makeUi(
-      state,
-      cmd.extensionId,
-      makeUiBridge(state, ctx, base.correlation_id, cmd.extensionId),
-    );
+    const bridge = makeUiBridge(state, ctx, base.correlation_id, cmd.extensionId);
+    const ui = makeUi(state, cmd.extensionId, bridge);
     try {
-      const result = await cmd.handler(args, makeCtx(state, ui, env.payload?.ctx_live));
+      const result = await cmd.handler(args, makeCommandCtx(state, ui, bridge));
       const payload = {
         ok: true,
         result: result == null ? "" : String(result),
@@ -1313,14 +1351,10 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
   if (kind === "hook_fire") {
     const event = String(env.payload?.event ?? "");
     const data = env.payload?.data ?? {};
-    // Structured-verdict events (tool_call input chaining, context message
-    // edits) get a deep working copy handlers mutate IN PLACE; later handlers
-    // see earlier mutations — Pi semantics. The final copy echoes back so the
-    // Jac side observes chained mutations without per-handler round trips.
-    const MUTABLE_EVENTS = new Set(["tool_call", "context", "input", "tool_result"]);
-    const working = MUTABLE_EVENTS.has(event)
-      ? JSON.parse(JSON.stringify(data ?? {}))
-      : data;
+    // The stdio host owns each decoded envelope. Only in-process callers
+    // need a defensive copy before chaining mutable hooks.
+    const mutable = MUTABLE_EVENTS.has(event);
+    const working = mutable && !ctx.ownsEnvelope ? structuredClone(data) : data;
     const listeners = state.listeners.get(event) ?? [];
     const results = [];
     for (const listener of listeners) {
@@ -1377,7 +1411,7 @@ async function handleEnvelopeInner(state, env, ctx = {}) {
       results.push(entry);
     }
     const payload = { event, results };
-    if (working !== data) {
+    if (mutable) {
       payload.data = working;
     }
     return [{ ...base, kind: "hook_done", payload }];

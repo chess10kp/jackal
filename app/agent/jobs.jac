@@ -13,6 +13,7 @@ import subprocess;
 
 glob MAX_CONCURRENT_JOBS: int = 4,
      MAX_RETAINED_FINISHED: int = 50,
+     MAX_JOB_WAIT_SECS: float = 120.0,
      MAX_COMMAND_OUTPUT: int = 64000,
      _JOB_RESULT_PREVIEW: int = 4000,
      _TERMINAL: set[str] = {"done", "failed", "cancelled"},
@@ -21,7 +22,7 @@ glob MAX_CONCURRENT_JOBS: int = 4,
      _PROGRESS_CAP: int = 200,
      _FEED_CAP: int = 200,
      _STATE: dict[str, any] = {"queue": queue.Queue()},
-     _PARENT_INBOX: list[dict[str, any]] = [],
+     _PARENT_INBOX: dict[any, str] = {},
      _FEED: list[tuple[str, str, str]] = [],
      _WORKERS: list[any] = [];
 
@@ -38,9 +39,9 @@ obj Job {
         finished: float = 0.0,
         done: any = None,
         accepts_messages: bool = False,
+        lifecycle: any = None,
         inbox: list[str] = [],
-        progress: str = "",
-        collected: bool = False;
+        progress: str = "";
 }
 
 def _new_job_id -> str;
@@ -50,9 +51,9 @@ def _prune_finished;
 def _ensure_workers;
 def _worker_loop(jobs_queue: any);
 def _run_job(job: Job);
-def submit_job(label: str, work: any, accepts_messages: bool = False) -> str;
+def submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None) -> str;
 def job_status(job_id: str) -> str;
-def wait_job(job_id: str, timeout_secs: float = 0.0) -> str;
+def wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None) -> str;
 def cancel_job(job_id: str) -> str;
 def list_jobs -> str;
 def shutdown_jobs;

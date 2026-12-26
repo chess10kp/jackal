@@ -1139,6 +1139,7 @@ test "handler ctx carries the pushed session state, not defaults" {
 
 import from .session_state { plugins, history }
 import from .session_config { clear_history }
+import from .session_commands { extension_tree_action }
 import tempfile;
 import shutil;
 
@@ -1194,5 +1195,60 @@ test "ctx.sessionManager reports the live session tree" {
         clear_history();
         shutil.rmtree(tmp, ignore_errors=True);
         dispose_bridge(bridge);
+    }
+}
+
+test "command tree requests move live history and refresh retained session managers" {
+    bridge = create_bridge("s-command-tree");
+    reg = create_registry();
+    ensure_node_host(bridge);
+    fx = os.path.join(_path_dirname(str(resolve_host_mjs())), "fixtures", "pi_session_probe.mjs");
+    tmp = tempfile.mkdtemp(prefix="jackal-command-tree-");
+    cwd = os.getcwd();
+    old_cwd = plugins.cwd;
+    old_sid = plugins.session_id;
+    old_name = plugins.session_name;
+    old_sent = plugins.session_entries_sent;
+    old_history = list(history);
+    try {
+        os.chdir(tmp);
+        plugins.cwd = tmp;
+        plugins.session_id = "sess_777000111333";
+        plugins.session_name = "";
+        history.clear();
+        history.append({"role": "user", "content": "first"});
+        history.append({"role": "assistant", "content": "reply"});
+        history.append({"role": "user", "content": "second"});
+        load_extension_path(bridge, reg, "pi.tree", fx);
+        bridge.tree_action = extension_tree_action;
+        bad = invoke_command(bridge, "tree-probe", "unknown-target");
+        assert not bad["ok"] and "Unknown entry" in bad["error"], str(bad);
+        assert history[-1]["content"] == "second";
+        res = invoke_command(bridge, "tree-probe");
+        assert res["ok"], str(res);
+        data: any = json.loads(res["result"]);
+        assert data["moved"]["editorText"] == "first", str(data);
+        assert data["atStart"] == 0, str(data);
+        assert data["forked"]["cancelled"] is False;
+        assert plugins.session_id != "sess_777000111333";
+        assert data["session"]["sessionId"] == plugins.session_id;
+        assert history[-1]["content"] == "reply";
+        after: any = json.loads(invoke(reg, "probe_session", {}, bridge));
+        assert after["sessionId"] == plugins.session_id and after["contextMessages"] == 2;
+        assert "session_shutdown" in bridge.hook_events;
+        unload_extension(bridge, reg, "pi.tree");
+        unloaded = invoke_command(bridge, "session-probe");
+        assert not unloaded["ok"] and "unknown command" in unloaded["error"];
+        assert "session_shutdown" not in bridge.hook_events;
+    } finally {
+        os.chdir(cwd);
+        plugins.cwd = old_cwd;
+        plugins.session_id = old_sid;
+        plugins.session_name = old_name;
+        plugins.session_entries_sent = old_sent;
+        history.clear();
+        history.extend(old_history);
+        dispose_bridge(bridge);
+        shutil.rmtree(tmp, ignore_errors=True);
     }
 }

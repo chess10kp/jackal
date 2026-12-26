@@ -81,7 +81,10 @@ test "JACKAL_SANDBOX_ROOT contains tools inside the root" {
         assert resolve_path("a.txt") == f"{sandbox}/a.txt";
         assert resolve_path(f"{sandbox}/c.txt") == f"{sandbox}/c.txt";
         assert resolve_path("sub/../b.txt") == f"{sandbox}/sub/../b.txt";
-        for bad in ["..", "../escape.txt", "../../etc/passwd", "/etc/passwd", "/tmp"] {
+        os.symlink(tmp, "outside");
+        os.symlink(sandbox, "inside");
+        assert resolve_path("inside/new") == f"{sandbox}/inside/new";
+        for bad in ["..", "../escape.txt", "../../etc/passwd", "/etc/passwd", "/tmp", "outside/new", "outside/../new"] {
             try {
                 resolve_path(bad);
                 assert False, "expected rejection: " + bad;
@@ -186,6 +189,11 @@ test "skill read allowlist opens registered skill files inside the sandbox guard
             assert False, "sibling skill dir must still be rejected";
         } except ValueError {}
         assert read_file(f"{skill_dir}/SKILL.md").startswith("---");
+        os.symlink(tmp, f"{skill_dir}/escape");
+        try {
+            resolve_path(f"{skill_dir}/escape/private");
+            assert False, "skill directory links cannot grant access to unrelated files";
+        } except ValueError {}
     } finally {
         clear_skill_read_allowlist();
         os.chdir(cwd);

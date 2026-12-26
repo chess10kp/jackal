@@ -2,7 +2,7 @@
 name = "jackal"
 version = "0.1.0"
 description = "Jackal - all-Jac na-codespace coding agent harness"
-entry-point = "main"
+entry-point = "tui.launch"
 exclude = ["plugin_host", "plugin_host/*", "e2e/fixtures", "e2e/fixtures/*"]
 
 [packages]

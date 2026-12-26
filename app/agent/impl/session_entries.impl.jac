@@ -288,10 +288,9 @@ impl branch_entries(entries: list[dict[str, any]], leaf_id: str = "") -> list[di
     return ordered;
 }
 
-def _is_context_entry(row: dict[str, any]) -> bool;
 def _row_to_message(row: dict[str, any]) -> dict[str, any] | None;
 
-impl _is_context_entry(row: dict[str, any]) -> bool {
+impl is_context_entry(row: dict[str, any]) -> bool {
     kind: str = str(row.get("type", ""));
     if kind == "message" or kind == "compaction" or kind == "branch_summary" {
         return True;
@@ -371,7 +370,7 @@ impl build_context(entries: list[dict[str, any]], leaf_id: str = "") -> dict[str
     messages: list[dict[str, any]] = [];
     rows: list[dict[str, any]] = [];
     for row3 in selected {
-        if not _is_context_entry(row3) {
+        if not is_context_entry(row3) {
             continue;
         }
         msg: dict[str, any] | None = _row_to_message(row3);
@@ -397,10 +396,6 @@ impl branch_context(entries: list[dict[str, any]], leaf_id: str) -> dict[str, an
     ctx: dict[str, any] = build_context(entries, leaf_id);
     ctx["leafId"] = leaf_id;
     return ctx;
-}
-
-impl is_context_entry(row: dict[str, any]) -> bool {
-    return _is_context_entry(row);
 }
 
 impl messages_of(entries: list[dict[str, any]]) -> list[dict[str, any]] {

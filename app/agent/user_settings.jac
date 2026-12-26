@@ -24,5 +24,5 @@ def project_settings_path(cwd: str) -> str;
 def _read_json(path: str) -> dict[str, any];
 def read_settings(path: str) -> dict[str, any];
 def write_setting(path: str, name: str, value: any) -> str;
-def resolve_settings(cwd: str, cli: dict[str, any]) -> dict[str, dict[str, any]];
+def resolve_settings(cwd: str) -> dict[str, dict[str, any]];
 def format_settings(resolved: dict[str, dict[str, any]], user_path: str, project_path: str) -> str;

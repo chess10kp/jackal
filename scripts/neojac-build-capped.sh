@@ -6,7 +6,7 @@
 # (see scripts/no-node-in-harness.py), and it should die in seconds rather than
 # swap the VM out from under the session.
 #
-# Usage (from app/):  ../scripts/neojac-build-capped.sh tui/shell.jac .jac/bin/jackal-tui [extra ninja args...]
+# Usage (from app/):  ../scripts/neojac-build-capped.sh jackal .jac/bin/jackal [extra ninja args...]
 # Cap:                MEMORY_MAX env, default 3G
 set -eu
 

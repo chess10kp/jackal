@@ -2,7 +2,6 @@
 
 import from osprey.ui.emulated_terminal { EmulatedTerminal }
 import os;
-import sys;
 import json;
 import shutil;
 import tempfile;
@@ -15,13 +14,10 @@ import fcntl;
 import termios;
 import struct;
 
-glob E2E_TIMEOUT_S: int = 300;
 def app_dir -> str;
 
 def jac_bin -> str;
-def native_bin(entry_mod: str) -> str;
-
-glob _built_bins: list[str] = [];
+def tui_bin -> str;
 
 obj Sandbox {
     has base_dir: str = "",
@@ -35,35 +31,13 @@ obj Sandbox {
 
     def read(rel: str) -> str;
 
-    def exists(rel: str) -> bool;
     def script(steps: list[dict[str, any]]);
     def calls -> list[dict[str, any]];
 
     def cleanup;
-    def explain(r: any) -> str;
 }
 
 def make_sandbox(files: dict[str, str] | None = None) -> Sandbox;
-
-obj RunResult {
-    has code: int = 0,
-        stdout: str = "",
-        stderr: str = "";
-    def events -> list[dict[str, any]];
-
-    def event_types -> list[str];
-
-    def describe -> str;
-}
-
-def run_jackal(
-    sb: Sandbox,
-    args: list[str],
-    stdin_text: str = "",
-    env_extra: dict[str, str] | None = None,
-    timeout_s: int = E2E_TIMEOUT_S,
-) -> RunResult;
-def jsonl(kind: str, text: str = "", extra: dict[str, any] | None = None) -> str;
 
 glob KEYS: dict[str, str] = {
     "enter": "\r",

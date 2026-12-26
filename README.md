@@ -2,6 +2,12 @@
 
 **A fast native coding agent with a pi-compatible JavaScript extension layer.**
 
+Build the single native TUI executable with
+`(cd app && neojac build jackal -o .jac/bin/jackal --release)`.
+Launch `./bin/jackal` in your project. Node is optional: only enabled,
+trusted JavaScript extensions start the shared sidecar. No Node runtime
+or npm modules are linked into the executable.
+
 ### Working with an active turn
 
 Press **Enter** to steer the current task after the current tool batch, or
@@ -17,8 +23,11 @@ grants none. Unrecognized tool names never grant additional permissions.
 
 Ask Jackal to start a `background_command` or use `subagent` with
 `background: true`. The `job` tool can list, inspect (`status`), wait for,
-or cancel jobs by ID. Jobs belong to the current process; collect results
-before exiting. Cancellation of a running agent is cooperative.
+or cancel jobs by ID. Waiting is bounded and interruptible. Commands are
+process-local; background agent conversations are saved with the parent
+session. Use `/agents` or `/agents ID` to inspect them. Ask Jackal to
+continue one via `subagent` with `resume: "job-…"` and a new `task`.
+Resuming starts a new job, not an automatic replay of unfinished tools.
 
 Use `/jobs` for live progress, `/jobs ID` for details, `/send ID TEXT` to
 message a background agent, and `/cancel ID` to stop a job. Background
@@ -38,8 +47,8 @@ the entire tree. These commands change conversation context, not files.
 
 `/settings` shows the effective model, thinking level and maximum turns.
 Use `/settings set thinking high`, `/settings set --project max-turns 50`,
-or `/settings unset model`. CLI options take priority over `JACKAL_MODEL`,
-`JACKAL_THINKING` and `JACKAL_MAX_TURNS`, then the nearest project
+or `/settings unset model`. `JACKAL_MODEL`, `JACKAL_THINKING` and
+`JACKAL_MAX_TURNS` take precedence over the nearest project
 `.jackal/config.json`, then `$JACKAL_AGENT_DIR/config.json` (normally
 `~/.jackal/config.json`). The JSON keys under `settings` are `model`,
 `thinking` and `maxTurns`.
@@ -87,10 +96,14 @@ Review again if the snapshot changed. This uses Git plumbing, not commit hooks.
 
 ### Extension packages
 
-Install trusted code with `/package install ./my-extension` or
-`/package install npm:@scope/name@version`. Local installs copy the folder;
-npm lifecycle scripts are disabled. Use `/package list`, `/package update
-[NAME]` or `/package remove NAME`. Restart Jackal to load changes.
+Install trusted code with `/package install ./my-extension`,
+`/package install npm:@scope/name@version` or
+`/package install git:https://host/org/repo.git#ref`. Local installs copy
+the folder; npm lifecycle scripts are disabled. Use `/package list`,
+`/package update [NAME]`, `/package enable NAME`, `/package disable NAME`
+or `/package remove NAME`. Restart Jackal to apply changes. Extension
+commands can fork and navigate session entries via `ctx.fork` and
+`ctx.navigateTree`.
 
 ### Code intelligence and edits
 

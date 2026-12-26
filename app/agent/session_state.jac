@@ -36,6 +36,7 @@ obj SessionPlugins {
         session_mode: str = "",
         turn_active: bool = False,
         session_name: str = "",
+        tree_updates: any = None,
         session_entries_sent: int = -1;
 }
 
@@ -52,7 +53,6 @@ glob history: list[dict[str, any]] = [],
      model: str = os.environ.get("JACKAL_MODEL", ""),
      thinking_level: str = "",
      max_turns: int = 30,
-     cli_overrides: dict[str, any] = {},
      plugins: SessionPlugins = SessionPlugins(),
      _t0: float = 0.0,
      _n_tools: int = 0,

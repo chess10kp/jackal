@@ -384,7 +384,7 @@ impl invoke_command(
                 "name": name,
                 "args": args,
                 "ctx_live": bridge_ctx_live(),
-                "ctx_session": bridge_ctx_session_dirty(),
+                "ctx_session": bridge_ctx_session(),
             },
         );
         try {

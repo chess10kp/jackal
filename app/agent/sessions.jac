@@ -22,17 +22,20 @@ def _restored(
     history: list[dict[str, any]], entries: list[dict[str, any]], leaf_id: str
 ) -> list[dict[str, any]];
 def _navigate_target(entries: list[dict[str, any]], target_id: str) -> dict[str, str];
-def _moved(
-    cwd: str,
-    sid: str,
-    history: list[dict[str, any]],
-    entries: list[dict[str, any]],
-    leaf_id: str,
-    message: str,
-    editor: str,
-) -> dict[str, any];
-def _tree_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any];
-def _branch_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any];
-def _fork_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any];
-def _clone_cmd(cwd: str, sid: str, history: list[dict[str, any]]) -> dict[str, any];
-def _label_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any];
+obj _TreeContext {
+    has cwd: str,
+        sid: str,
+        history: list[dict[str, any]],
+        entries: list[dict[str, any]],
+        leaf: str;
+
+    def move(leaf_id: str, message: str, editor: str = "") -> dict[str, any];
+    def navigate(arg: str, fork_session: bool) -> dict[str, any];
+    def branch(arg: str) -> dict[str, any];
+    def fork(leaf_id: str, editor: str) -> dict[str, any];
+    def clone -> dict[str, any];
+    def save_copy(
+        copied: list[dict[str, any]], tip: str, message: str, editor: str = ""
+    ) -> dict[str, any];
+    def label(arg: str) -> dict[str, any];
+}

@@ -1,8 +1,5 @@
 impl _worktree_git(cwd: str, args: list[str]) -> str {
-    env = _jac_child_env();
-    for key in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_PREFIX"] {
-        env.pop(key, None);
-    }
+    env = _git_child_env();
     try {
         result = subprocess.run(
             ["git"] + args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
@@ -21,7 +18,7 @@ impl _worktree_dir(cwd: str) -> str {
     common = _worktree_git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     base: str = os.path.join(os.path.realpath(common), "jackal-worktrees");
     sandbox = _sandbox_root();
-    if sandbox and not base.startswith(os.path.realpath(sandbox).rstrip("/") + "/") {
+    if sandbox and not path_inside(sandbox, base) {
         raise ValueError("Git worktree directory escapes JACKAL_SANDBOX_ROOT");
     }
     if os.path.islink(base) {
@@ -70,8 +67,7 @@ impl _remove_worktree(cwd: str, base: str, name: str) -> str {
         if path not in _managed_worktrees(cwd, base) or not os.path.isdir(path) {
             raise ValueError(f"Unknown Jackal worktree: {name}");
         }
-        current_dir: str = os.path.realpath(cwd);
-        if path in _ACTIVE_WORKSPACES or current_dir == path or current_dir.startswith(path + "/") {
+        if path in _ACTIVE_WORKSPACES or path_inside(path, cwd, True) {
             raise ValueError(f"Worktree is in use: {name}");
         }
         if _worktree_git(path, ["status", "--porcelain", "--ignored", "--untracked-files=normal"]) {

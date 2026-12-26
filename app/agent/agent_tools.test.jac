@@ -133,6 +133,16 @@ test "explicit subagent tool filter matching nothing fails closed" {
         assert get_subagent(tmp_dir, "ghost") is not None;
         out = _subagent_tool({"agent": "ghost", "task": "x", "background": True});
         assert out.startswith("ERROR") and "allows no available tools" in out, out;
+        previous: dict[str, any] = {
+            "cwd": tmp_dir, "sid": plugins.session_id, "agent": "ghost", "task": "previous",
+            "worktree": False, "workspace": "", "label": "ghost", "prior": {},
+        };
+        agent_transition(previous, "job-abc", "queued", "", "", False);
+        agent_transition(previous, "job-abc", "done", "old result", "", False);
+        out = _subagent_tool({"resume": "job-abc", "task": "continue"});
+        assert "allows no available tools" in out, out;
+        out = _subagent_tool({"resume": "job-abc", "agent": "general", "task": "continue"});
+        assert "cannot change agent" in out, out;
     } finally {
         plugins.cwd = saved_cwd;
         plugins.reg = saved_reg;

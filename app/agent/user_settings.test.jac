@@ -59,7 +59,7 @@ test "write setting preserves other keys and drops empty section" {
     shutil.rmtree(base);
 }
 
-test "resolve settings applies cli env project user precedence" {
+test "resolve settings applies env project user precedence" {
     base: str = tempfile.mkdtemp();
     saved = _with_env(os.path.join(base, "agent"));
     try {
@@ -73,20 +73,19 @@ test "resolve settings applies cli env project user precedence" {
         write_setting(os.path.join(proj, ".jackal", "config.json"), "thinking", "medium");
         write_setting(os.path.join(proj, ".jackal", "config.json"), "max-turns", "bad");
         assert project_settings_path(sub) == os.path.join(proj, ".jackal", "config.json");
-        got = resolve_settings(sub, {});
+        got = resolve_settings(sub);
         assert got["model"]["value"] == "user/m" and got["model"]["source"] == "user";
         assert got["thinking"]["value"] == "medium" and got["thinking"]["source"] == "project";
         assert got["max-turns"]["value"] == 40 and got["max-turns"]["source"] == "user";
         assert len(got["max-turns"]["warnings"]) == 1;
         os.environ["JACKAL_THINKING"] = "high";
         os.environ["JACKAL_MAX_TURNS"] = "nope";
-        got = resolve_settings(sub, {"model": "cli/m", "max-turns": 0});
-        assert got["model"]["source"] == "cli";
+        got = resolve_settings(sub);
         assert got["thinking"]["value"] == "high" and got["thinking"]["source"] == "env";
         assert got["max-turns"]["value"] == 40 and len(got["max-turns"]["warnings"]) == 2;
-        empty = resolve_settings(os.path.join(base, "elsewhere"), {});
+        empty = resolve_settings(os.path.join(base, "elsewhere"));
         os.remove(user_settings_path());
-        bare = resolve_settings(os.path.join(base, "elsewhere"), {});
+        bare = resolve_settings(os.path.join(base, "elsewhere"));
         assert bare["model"] == {"value": "", "source": "default", "warnings": []};
         assert bare["max-turns"]["value"] == DEFAULT_MAX_TURNS;
         assert "[env]" in format_settings(empty, "u", "p");
@@ -104,7 +103,7 @@ test "project lookup never treats the user config as a project file" {
         work: str = os.path.join(base, "work");
         os.makedirs(work);
         assert project_settings_path(work) == os.path.join(work, ".jackal", "config.json");
-        assert resolve_settings(work, {})["thinking"]["source"] == "user";
+        assert resolve_settings(work)["thinking"]["source"] == "user";
     } finally {
         _restore_env(saved);
         shutil.rmtree(base);

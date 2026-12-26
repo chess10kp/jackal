@@ -1,6 +1,7 @@
 import json;
 import os;
 import shutil;
+import subprocess;
 import tempfile;
 import time;
 
@@ -274,6 +275,13 @@ test "installed Pi packages survive discovery and update atomically" {
         assert found[1].path.endswith("second/index.mjs");
         old_path: str = found[0].path;
         assert old_path.startswith(env.jackal_dir);
+        assert "Disabled" in package_command(env.project, "/package disable @example/dual");
+        assert "[disabled]" in package_command(env.project, "/package list");
+        assert not installed_package_decls();
+        assert old_path not in [str(d.path) for d in all_extension_decls(env.project)];
+        assert os.path.isfile(old_path);
+        assert "Enabled" in package_command(env.project, "/package enable @example/dual");
+        assert "[enabled]" in package_command(env.project, "/package list");
         os.unlink(os.path.join(source, "first.ts"));
         assert "error" in package_command(env.project, "/package update @example/dual");
         assert old_path in [str(d.path) for d in all_extension_decls(env.project)];
@@ -299,9 +307,54 @@ test "package commands reject escaping paths and npm options" {
         assert "symlink" in package_command(env.project, "/package install bad");
         assert "Invalid npm" in package_command(env.project, "/package install npm:--global");
         assert "Invalid npm" in package_command(env.project, "/package install npm:@scope/../outside");
+        for bad in ["--upload-pack=cmd", "ext::cmd", "http://host/repo", "https://user:pass@host/repo", "/tmp#--help", "/tmp#main:other", "/tmp#../bad", "/tmp#"] {
+            assert "Invalid Git" in package_command(env.project, "/package install git:" + bad), bad;
+        }
         assert "not installed" in package_command(env.project, "/package remove ../project");
         assert os.path.isfile(os.path.join(env.project, "outside.js"));
         assert not os.listdir(os.path.join(env.jackal_dir, "packages"));
+    } finally {
+        _leave_env(env);
+    }
+}
+
+def _fixture_git(folder: str, args: list[str]) {
+    subprocess.run(
+        ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org",
+         "-c", "core.hooksPath=" + os.devnull, "-c", "commit.gpgSign=false"] + args,
+        cwd=folder, check=True, capture_output=True
+    );
+}
+
+test "Git packages track the selected branch and stay disabled across updates" {
+    env = _enter_env();
+    try {
+        repo: str = os.path.join(env.project, "fixture");
+        script: str = os.path.join(repo, "index.js");
+        _write(script, "export default 1;");
+        _fixture_git(repo, ["init", "-b", "stable"]);
+        _fixture_git(repo, ["add", "index.js"]);
+        _fixture_git(repo, ["commit", "-m", "first"]);
+        _fixture_git(repo, ["checkout", "-b", "other"]);
+        _write(script, "export default 2;");
+        _fixture_git(repo, ["commit", "-am", "other"]);
+        result: str = package_command(env.project, "/package install 'git:file://" + repo + "#stable'");
+        assert "Installed fixture" in result, result;
+        installed: str = installed_package_decls()[0].path;
+        with open(installed) as fh {
+            assert fh.read() == "export default 1;";
+        }
+        assert not os.path.exists(os.path.join(os.path.dirname(installed), ".git"));
+        _fixture_git(repo, ["checkout", "stable"]);
+        _write(script, "export default 3;");
+        _fixture_git(repo, ["commit", "-am", "new"]);
+        assert "Disabled" in package_command(env.project, "/package disable fixture");
+        assert "Updated" in package_command(env.project, "/package update fixture");
+        assert not installed_package_decls();
+        assert "Enabled" in package_command(env.project, "/package enable fixture");
+        with open(installed_package_decls()[0].path) as updated {
+            assert updated.read() == "export default 3;";
+        }
     } finally {
         _leave_env(env);
     }

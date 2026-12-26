@@ -26,6 +26,16 @@ impl _show_history(app: LiveShell, msgs: list[dict[str, any]]) {
     app.dirty = True;
 }
 
+impl _show_tree_action(app: LiveShell, action: dict[str, any]) {
+    _show_history(app, action["history"]);
+    if action.get("editor") {
+        app.shell.prompt.draft = str(action["editor"]);
+        app.shell.prompt.caret = len(app.shell.prompt.draft);
+        app.shell.prompt.history_index = -1;
+        app.slash_dismissed = app.shell.prompt.draft;
+    }
+}
+
 impl _run_slash(app: LiveShell, line: str) -> str {
     cwd = os.getcwd();
     if line in ("/exit", "/quit") {
@@ -49,13 +59,7 @@ impl _run_slash(app: LiveShell, line: str) -> str {
     action = session_action(line);
     if action is not None {
         if "history" in action {
-            _show_history(app, get_history());
-            if "editor" in action {
-                app.shell.prompt.draft = str(action["editor"]);
-                app.shell.prompt.caret = len(app.shell.prompt.draft);
-                app.shell.prompt.history_index = -1;
-                app.slash_dismissed = app.shell.prompt.draft;
-            }
+            _show_tree_action(app, action);
         }
         return str(action.get("message", ""));
     }

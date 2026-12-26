@@ -25,8 +25,51 @@ impl _write_node(bridge: any, env: Envelope) {
     }
 }
 
+impl _answer_tree_request(bridge: any, env: Envelope) {
+    corr: str = env.correlation_id;
+    try {
+        if bridge.tree_action is None {
+            raise RuntimeError("Session tree unavailable");
+        }
+        target: str = str(env.payload.get("entry_id", "")).strip();
+        if not target {
+            raise ValueError("Missing session entry id");
+        }
+        prefix: str = "/fork " if env.payload["method"] == "fork" else "/tree ";
+        result: any = bridge.tree_action(prefix + target);
+        if "history" not in result {
+            raise RuntimeError(str(result.get("message", "Session tree action failed")));
+        }
+        value: dict[str, any] = {
+            "ctx": result["ctx_static"],
+            "ctx_live": result["ctx_live"],
+            "ctx_session": result["ctx_session"],
+            "editor": result.get("editor", ""),
+        };
+        _ui_send_response(bridge, corr, "ok", value);
+    } except Exception as e {
+        _ui_send_response(bridge, corr, "error", None, str(e));
+    }
+}
+
 impl _dispatch_inbound(bridge: any, env: Envelope) {
+    if env.kind in ("host_status", "ext_loaded") and "hook_events" in env.payload {
+        bridge.hook_events = set(env.payload["hook_events"]);
+        if env.kind == "host_status" {
+            return;
+        }
+    }
     if env.kind == "ui_request" {
+        if env.payload.get("method") in ("fork", "navigateTree") {
+            parent: any = bridge.pending.get(env.payload.get("parent_correlation_id"));
+            if parent is None or parent.get("expect") != "cmd_result" {
+                _ui_send_response(bridge, env.correlation_id, "error", None, "No active command");
+            } else {
+                parent["tree_requests"].put(env);
+                parent["event"].set();
+            }
+            return;
+        }
         _ui_enqueue_from_env(bridge, env);
         return;
     }
@@ -136,6 +179,7 @@ impl _prepare_corr(bridge: any, correlation_id: str, expect_kind: str = "") {
             "event": threading.Event(),
             "env": None,
             "expect": expect_kind,
+            "tree_requests": queue.SimpleQueue() if expect_kind == "cmd_result" else None,
         };
     }
 }
@@ -151,10 +195,16 @@ impl _wait_corr(
             if pending is None {
                 break;
             }
+            pending["event"].clear();
             if pending.get("env") is not None {
                 bridge.pending.pop(correlation_id, None);
                 got: any = pending["env"];
                 return got as Envelope;
+            }
+            requests: any = pending.get("tree_requests");
+            if requests is not None and not requests.empty() {
+                _answer_tree_request(bridge, requests.get());
+                continue;
             }
             lease_start: any = pending.get("ui_lease_start");
             if lease_start is not None {

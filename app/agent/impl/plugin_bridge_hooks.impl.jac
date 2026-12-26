@@ -1,3 +1,11 @@
+impl _listens(bridge: PluginBridge | None, event: str) -> bool {
+    if bridge is None {
+        return False;
+    }
+    events = bridge.hook_events;
+    return events is None or event in events;
+}
+
 impl _absorb_hook_results(bridge: PluginBridge, results: list[any]) {
     for r in results {
         if isinstance(r, dict) and r.get("ui_events") {
@@ -10,7 +18,7 @@ impl fire_hook_data(
     bridge: PluginBridge | None, event: str, data: dict[str, any], timeout: float = 10.0
 ) -> dict[str, any] {
     empty: dict[str, any] = {"results": [], "data": dict(data)};
-    if bridge is None {
+    if bridge is None or not _listens(bridge, event) {
         return empty;
     }
     if bridge.host_kind == "node" and _node_alive(bridge) {
@@ -106,7 +114,7 @@ impl tool_call_gate(
     bridge: PluginBridge | None, name: str, args: dict[str, any]
 ) -> dict[str, any] {
     out: dict[str, any] = {"blocked": False, "reason": "", "terminate": False, "args": args};
-    if bridge is None {
+    if not _listens(bridge, "tool_call") {
         return out;
     }
     data = {"toolName": str(name), "toolCallId": "", "input": args};
@@ -136,7 +144,7 @@ impl tool_result_gate(
     bridge: PluginBridge | None, name: str, args: dict[str, any], result: str
 ) -> dict[str, any] {
     out: dict[str, any] = {"ok": True, "result": result, "is_error": False};
-    if bridge is None {
+    if not _listens(bridge, "tool_result") {
         return out;
     }
     data = {
@@ -174,7 +182,7 @@ impl tool_result_gate(
 
 impl input_gate(bridge: PluginBridge | None, text: str) -> dict[str, any] {
     out: dict[str, any] = {"action": "continue", "text": str(text)};
-    if bridge is None {
+    if not _listens(bridge, "input") {
         return out;
     }
     try {
@@ -205,16 +213,16 @@ impl input_gate(bridge: PluginBridge | None, text: str) -> dict[str, any] {
 impl context_gate(
     bridge: PluginBridge | None, messages: list[dict[str, any]]
 ) -> list[dict[str, any]] {
-    if bridge is None {
+    if bridge is None or not _listens(bridge, "context") {
         return messages;
     }
-    try {
-        snapshot: any = json.loads(json.dumps(messages));
-    } except Exception {
-        return messages;
-    }
-    if not isinstance(snapshot, list) {
-        return messages;
+    snapshot: any = messages;
+    if bridge.host_kind != "node" {
+        try {
+            snapshot = json.loads(json.dumps(messages));
+        } except Exception {
+            return messages;
+        }
     }
     try {
         fired = fire_hook_data(bridge, "context", {"messages": snapshot});
@@ -241,7 +249,7 @@ impl context_gate(
 
 impl agent_start_gate(bridge: PluginBridge | None, prompt: str) -> dict[str, any] {
     out: dict[str, any] = {"message": "", "systemPrompt": ""};
-    if bridge is None {
+    if not _listens(bridge, "before_agent_start") {
         return out;
     }
     try {
@@ -268,32 +276,11 @@ impl agent_start_gate(bridge: PluginBridge | None, prompt: str) -> dict[str, any
 impl fire_hook(
     bridge: PluginBridge, event: str, data: dict[str, any], timeout: float = 10.0
 ) -> list[dict[str, any]] {
-    if bridge.host_kind == "node" and _node_alive(bridge) {
-        corr = _alloc_corr(bridge);
-        _prepare_corr(bridge, corr, expect_kind="hook_done");
-        req = make_envelope(
-            kind="hook_fire",
-            session_id=bridge.session_id,
-            correlation_id=corr,
-            payload={
-                "event": event,
-                "data": data,
-                "ctx_live": bridge_ctx_live(),
-                "ctx_session": bridge_ctx_session_dirty(),
-            },
-        );
-        try {
-            _write_node(bridge, req);
-            reply = _read_node_until(bridge, "hook_done", correlation_id=corr, timeout=timeout);
-        } except Exception {
-            return [];
-        }
-        touch_bridge(bridge);
-        raw: any = reply.payload.get("results", []);
-        out_list: list[any] = raw if isinstance(raw, list) else [];
-        _absorb_payload(bridge, dict(reply.payload));
-        _absorb_hook_results(bridge, out_list);
-        return out_list;
+    if not _listens(bridge, event) {
+        return [];
+    }
+    if bridge.host_kind == "node" {
+        return fire_hook_data(bridge, event, data, timeout)["results"];
     }
     h = bridge.host;
     if h is None or not h.alive {

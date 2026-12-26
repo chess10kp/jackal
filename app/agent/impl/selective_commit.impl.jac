@@ -31,23 +31,26 @@ impl commit_command(cwd: str, command: str) -> str {
             return usage;
         }
         args: dict[str, any] = {"action": words[1]};
-        rest = words[2:];
+        pos = 2;
         if words[1] == "apply" {
-            if len(rest) < 3 {
+            if len(words) < 5 {
                 return usage;
             }
-            args["token"] = rest[0];
-            args["message"] = rest[1];
-            rest = rest[2:];
+            args["token"] = words[2];
+            args["message"] = words[3];
+            pos = 4;
         }
-        if rest[0] == "--hunks" {
-            if len(rest) < 3 {
+        if words[pos] == "--hunks" {
+            if len(words) < pos + 3 {
                 return usage;
             }
-            args["hunks"] = [int(n) for n in rest[1].split(",")];
-            rest = rest[2:];
+            args["hunks"] = [int(n) for n in words[pos + 1].split(",")];
+            pos += 2;
         }
-        args["paths"] = rest[1:] if rest[0] == "--" else rest;
+        if words[pos] == "--" {
+            pos += 1;
+        }
+        args["paths"] = words[pos:];
         return _commit_request(cwd, args);
     } except ValueError as e {
         return f"ERROR: {e}";
@@ -56,19 +59,14 @@ impl commit_command(cwd: str, command: str) -> str {
 
 impl _commit_boundary(path: str, boundary: str) -> str {
     full = os.path.realpath(path);
-    if boundary and full != boundary and not full.startswith(boundary.rstrip("/") + "/") {
+    if boundary and not path_inside(boundary, full, True) {
         raise ValueError(f"path escapes commit sandbox: {path}");
     }
     return full;
 }
 
 impl _commit_git(repo: str, argv: list[str], idx: str = "", data: str = "") -> str {
-    env: dict[str, str] = dict(os.environ);
-    for key in list(env) {
-        if key.startswith("GIT_") {
-            env.pop(key);
-        }
-    }
+    env = _git_child_env(True);
     if idx {
         env["GIT_INDEX_FILE"] = idx;
     }
@@ -110,8 +108,7 @@ impl _commit_request(cwd: str, args: dict[str, any]) -> str {
         }
     }
     try {
-        raw = str(os.environ.get("JACKAL_SANDBOX_ROOT", "")).strip();
-        sandbox = os.path.realpath(os.path.expanduser(raw)) if raw else "";
+        sandbox = _sandbox_root();
         work = _commit_boundary(cwd, sandbox);
         info = _commit_git(work, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"]).splitlines();
         if len(info) != 3 {

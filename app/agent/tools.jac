@@ -27,7 +27,6 @@ def clear_skill_read_allowlist;
 
 def _skill_read_allowed(target: str) -> bool;
 
-def _normalize_abs(path: str) -> str;
 def _sandbox_root -> str;
 def get_tool_workspace -> str;
 def set_tool_workspace(path: str) -> str;
@@ -91,6 +90,8 @@ sem run_command = "Run a shell command in the project root and return exit code 
 sem run_command.cmd = "The shell command line to execute.";
 sem run_command.timeout_secs = "Seconds before the command is killed (default 120).";
 
+def _git_child_env(strict: bool = False) -> dict[str, str];
+def _child_env(strip_git: bool, strict: bool) -> dict[str, str];
 def _jac_child_env -> dict[str, str];
 def _run_jac_cli(args: list[str], timeout_secs: int = 120) -> str;
 def jac_check(path: str = ".") -> str;

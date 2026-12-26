@@ -7,29 +7,28 @@ impl session_tree_command(
     parts: list[str] = str(command).strip().split(None, 1);
     head: str = parts[0] if parts else "";
     arg: str = parts[1].strip() if len(parts) > 1 else "";
+    if head not in ("/tree", "/branch", "/fork", "/clone", "/label") {
+        return {"message": _TREE_USAGE};
+    }
+    if head == "/clone" and arg {
+        return {"message": "Usage: /clone"};
+    }
     try {
-        if head == "/tree" {
-            return _tree_cmd(cwd, sid, arg, history);
-        }
+        entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
+        ctx: _TreeContext = _TreeContext(cwd, sid, history, entries, live_leaf_id());
         if head == "/branch" {
-            return _branch_cmd(cwd, sid, arg, history);
-        }
-        if head == "/fork" {
-            return _fork_cmd(cwd, sid, arg, history);
-        }
-        if head == "/clone" {
-            if arg {
-                return {"message": "Usage: /clone"};
-            }
-            return _clone_cmd(cwd, sid, history);
+            return ctx.branch(arg);
         }
         if head == "/label" {
-            return _label_cmd(cwd, sid, arg, history);
+            return ctx.label(arg);
         }
+        if head == "/clone" {
+            return ctx.clone();
+        }
+        return ctx.navigate(arg, head == "/fork");
     } except ValueError as exc {
         return {"message": "Session update failed: " + str(exc)};
     }
-    return {"message": _TREE_USAGE};
 }
 
 impl _row_by_id(entries: list[dict[str, any]]) -> dict[str, dict[str, any]] {
@@ -267,20 +266,12 @@ impl branch_tips(entries: list[dict[str, any]]) -> list[str] {
     return tips;
 }
 
-impl _moved(
-    cwd: str,
-    sid: str,
-    history: list[dict[str, any]],
-    entries: list[dict[str, any]],
-    leaf_id: str,
-    message: str,
-    editor: str,
-) -> dict[str, any] {
-    commit_session_tree(cwd, sid, entries, leaf_id);
+impl _TreeContext.move(leaf_id: str, message: str, editor: str = "") -> dict[str, any] {
+    commit_session_tree(self.cwd, self.sid, self.entries, leaf_id);
     out: dict[str, any] = {
         "message": message,
-        "session_id": sid,
-        "history": _restored(history, entries, leaf_id),
+        "session_id": self.sid,
+        "history": _restored(self.history, self.entries, leaf_id),
     };
     if editor {
         out["editor"] = editor;
@@ -288,10 +279,20 @@ impl _moved(
     return out;
 }
 
-impl _tree_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
+impl _TreeContext.navigate(arg: str, fork_session: bool) -> dict[str, any] {
+    entries: list[dict[str, any]] = self.entries;
     if not arg {
-        return {"message": render_session_tree(entries, live_leaf_id())};
+        if not fork_session {
+            return {"message": render_session_tree(entries, self.leaf)};
+        }
+        if not self.leaf {
+            return {"message": "Nothing to fork yet."};
+        }
+        error: str = tool_group_error(entries, self.leaf);
+        if error {
+            return {"message": error};
+        }
+        return self.fork(self.leaf, "");
     }
     found: dict[str, str] = resolve_entry_ref(entries, arg);
     if found["error"] {
@@ -301,16 +302,19 @@ impl _tree_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> d
     if nav["error"] {
         return {"message": nav["error"]};
     }
+    if fork_session {
+        return self.fork(nav["leaf"], nav["editor"]);
+    }
     where: str = nav["leaf"] or "start of session";
-    return _moved(
-        cwd, sid, history, entries, nav["leaf"],
+    return self.move(
+        nav["leaf"],
         "Moved to " + where + "; the next message starts a new branch.", nav["editor"]
     );
 }
 
-impl _branch_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
-    leaf: str = live_leaf_id();
+impl _TreeContext.branch(arg: str) -> dict[str, any] {
+    entries: list[dict[str, any]] = self.entries;
+    leaf: str = self.leaf;
     tips: list[str] = branch_tips(entries);
     if not arg {
         if not tips {
@@ -354,34 +358,19 @@ impl _branch_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) ->
     if error {
         return {"message": error};
     }
-    return _moved(cwd, sid, history, entries, chosen, "Switched to branch " + chosen + ".", "");
+    return self.move(chosen, "Switched to branch " + chosen + ".");
 }
 
-impl _fork_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
-    leaf: str = live_leaf_id();
-    nav: dict[str, str] = {"leaf": leaf, "editor": "", "error": ""};
-    if arg {
-        found: dict[str, str] = resolve_entry_ref(entries, arg);
-        if found["error"] {
-            return {"message": found["error"]};
-        }
-        nav = _navigate_target(entries, found["id"]);
-    } elif not leaf {
-        return {"message": "Nothing to fork yet."};
-    } else {
-        nav["error"] = tool_group_error(entries, leaf);
-    }
-    if nav["error"] {
-        return {"message": nav["error"]};
-    }
+impl _TreeContext.fork(leaf_id: str, editor: str) -> dict[str, any] {
+    entries: list[dict[str, any]] = self.entries;
     copied: list[dict[str, any]] = [];
-    if nav["leaf"] {
-        copied = [dict(row) for row in branch_entries(entries, nav["leaf"])];
+    if leaf_id {
+        copied = [dict(row) for row in branch_entries(entries, leaf_id)];
     }
-    tip: str = nav["leaf"];
+    tip: str = leaf_id;
     labels: dict[str, str] = labels_map(entries);
-    for row in list(copied) {
+    for idx in range(len(copied)) {
+        row: dict[str, any] = copied[idx];
         label: str = labels.get(entry_id_of(row), "");
         if label {
             mark: dict[str, any] = make_label_entry(entry_id_of(row), label, tip);
@@ -395,39 +384,36 @@ impl _fork_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> d
         copied.append(info);
         tip = entry_id_of(info);
     }
-    commit_session_tree(cwd, sid, entries, leaf);
+    return self.save_copy(copied, tip, "Forked " + self.sid + " into new session ", editor);
+}
+
+impl _TreeContext.clone -> dict[str, any] {
+    if not self.entries {
+        return {"message": "Nothing to clone yet."};
+    }
+    copied: list[dict[str, any]] = [dict(row) for row in self.entries];
+    return self.save_copy(copied, self.leaf, "Cloned " + self.sid + " with all branches into new session ");
+}
+
+impl _TreeContext.save_copy(
+    copied: list[dict[str, any]], tip: str, message: str, editor: str = ""
+) -> dict[str, any] {
+    commit_session_tree(self.cwd, self.sid, self.entries, self.leaf);
     new_sid: str = new_session_id();
-    commit_session_tree(cwd, new_sid, copied, tip, sid);
+    commit_session_tree(self.cwd, new_sid, copied, tip, self.sid);
     out: dict[str, any] = {
-        "message": "Forked " + sid + " into new session " + new_sid + ".",
+        "message": message + new_sid + ".",
         "session_id": new_sid,
-        "history": _restored(history, copied, tip),
+        "history": _restored(self.history, copied, tip),
     };
-    if nav["editor"] {
-        out["editor"] = nav["editor"];
+    if editor {
+        out["editor"] = editor;
     }
     return out;
 }
 
-impl _clone_cmd(cwd: str, sid: str, history: list[dict[str, any]]) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
-    leaf: str = live_leaf_id();
-    if not entries {
-        return {"message": "Nothing to clone yet."};
-    }
-    copied: list[dict[str, any]] = [dict(row) for row in entries];
-    commit_session_tree(cwd, sid, entries, leaf);
-    new_sid: str = new_session_id();
-    commit_session_tree(cwd, new_sid, copied, leaf, sid);
-    return {
-        "message": "Cloned " + sid + " with all branches into new session " + new_sid + ".",
-        "session_id": new_sid,
-        "history": _restored(history, copied, leaf),
-    };
-}
-
-impl _label_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, sid, history);
+impl _TreeContext.label(arg: str) -> dict[str, any] {
+    entries: list[dict[str, any]] = self.entries;
     labels: dict[str, str] = labels_map(entries);
     by_id: dict[str, dict[str, any]] = _row_by_id(entries);
     if not arg {
@@ -472,9 +458,9 @@ impl _label_cmd(cwd: str, sid: str, arg: str, history: list[dict[str, any]]) -> 
             }
         }
     }
-    mark: dict[str, any] = make_label_entry(target_id, text, live_leaf_id());
+    mark: dict[str, any] = make_label_entry(target_id, text, self.leaf);
     entries.append(mark);
-    commit_session_tree(cwd, sid, entries, entry_id_of(mark));
+    commit_session_tree(self.cwd, self.sid, entries, entry_id_of(mark));
     if text {
         return {"message": "Labeled " + target_id + " '" + text + "'."};
     }

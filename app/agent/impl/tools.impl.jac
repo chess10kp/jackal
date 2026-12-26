@@ -1,40 +1,20 @@
-impl _normalize_abs(path: str) -> str {
-    parts: list[str] = [];
-    for seg in str(path).replace("\\", "/").split("/") {
-        if not seg or seg == "." {
-            continue;
-        }
-        if seg == ".." {
-            if parts {
-                parts.pop();
-            }
-            continue;
-        }
-        parts.append(seg);
-    }
-    return "/" + "/".join(parts);
-}
-
 impl _sandbox_root -> str {
     raw: str = str(os.environ.get(SANDBOX_ROOT_ENV, "")).strip();
-    if not raw {
-        return "";
-    }
-    expanded: str = os.path.expanduser(raw);
-    if not os.path.isabs(expanded) {
-        expanded = os.path.join(os.getcwd(), expanded);
-    }
-    return _normalize_abs(expanded);
+    return os.path.realpath(os.path.expanduser(raw)) if raw else "";
 }
 
 impl set_skill_read_allowlist(files: list[str], roots: list[str]) {
     SKILL_READ_FILES.clear();
     for f in files {
-        SKILL_READ_FILES.append(_normalize_abs(f));
+        if f {
+            SKILL_READ_FILES.append(os.path.realpath(f));
+        }
     }
     SKILL_READ_ROOTS.clear();
     for r in roots {
-        SKILL_READ_ROOTS.append(_normalize_abs(r));
+        if r {
+            SKILL_READ_ROOTS.append(os.path.realpath(r));
+        }
     }
 }
 
@@ -44,17 +24,11 @@ impl clear_skill_read_allowlist {
 }
 
 impl _skill_read_allowed(target: str) -> bool {
-    for f in SKILL_READ_FILES {
-        if target == str(f) {
-            return True;
-        }
+    if SKILL_READ_FILES and os.path.realpath(target) in SKILL_READ_FILES {
+        return True;
     }
-    for r in SKILL_READ_ROOTS {
-        base: str = str(r).rstrip("/");
-        if not base {
-            continue;
-        }
-        if target == base or target.startswith(base + "/") {
+    for base in SKILL_READ_ROOTS {
+        if base != os.sep and path_inside(base, target, True) {
             return True;
         }
     }
@@ -74,11 +48,8 @@ impl set_tool_workspace(path: str) -> str {
     with _EDIT_LOCK {
         if scope {
             sandbox = _sandbox_root();
-            if sandbox {
-                boundary = os.path.realpath(sandbox);
-                if scope != boundary and not scope.startswith(boundary.rstrip("/") + "/") {
-                    raise ValueError(f"workspace escapes {SANDBOX_ROOT_ENV}: {path}");
-                }
+            if sandbox and not path_inside(sandbox, scope, True) {
+                raise ValueError(f"workspace escapes {SANDBOX_ROOT_ENV}: {path}");
             }
             if not os.path.isdir(scope) {
                 raise ValueError(f"workspace is not a directory: {path}");
@@ -103,22 +74,15 @@ impl resolve_path(path: str) -> str {
     scope = get_tool_workspace();
     if scope {
         resolved: str = os.path.realpath(os.path.join(scope, path));
-        if resolved != scope and not resolved.startswith(scope.rstrip("/") + "/") {
+        if not path_inside(scope, resolved, True) {
             raise ValueError(f"path escapes tool workspace ({scope}): {path}");
         }
         return resolved;
     }
     full: str = path if os.path.isabs(path) else os.path.join(os.getcwd(), path);
     sandbox: str = _sandbox_root();
-    if not sandbox {
-        return full;
-    }
-    target: str = _normalize_abs(full);
-    prefix: str = f"{sandbox.rstrip('/')}/";
-    if target != sandbox and not target.startswith(prefix) {
-        if not _skill_read_allowed(target) {
-            raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
-        }
+    if sandbox and not path_inside(sandbox, full, True) and not _skill_read_allowed(full) {
+        raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
     }
     return full;
 }
@@ -172,11 +136,8 @@ impl read_file(path: str, offset: int = 0, limit: int = 0, hashline: bool = Fals
 impl _resolve_write_path(path: str) -> str {
     full = os.path.realpath(resolve_path(path));
     sandbox = _sandbox_root();
-    if sandbox {
-        boundary = os.path.realpath(sandbox).rstrip("/");
-        if full != boundary and not full.startswith(boundary + "/") {
-            raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
-        }
+    if sandbox and not path_inside(sandbox, full, True) {
+        raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
     }
     return full;
 }
@@ -530,16 +491,29 @@ impl run_command(cmd: str, timeout_secs: int = 120) -> str {
 }
 
 impl _jac_child_env -> dict[str, str] {
-    env: dict[str, str] = {};
-    for pair in os.environ.items() {
-        env[str(pair[0])] = str(pair[1]);
-    }
+    return _child_env(False, False);
+}
+
+impl _git_child_env(strict: bool = False) -> dict[str, str] {
+    return _child_env(True, strict);
+}
+
+impl _child_env(strip_git: bool, strict: bool) -> dict[str, str] {
+    env: dict[str, str] = dict(os.environ);
     for key in JAC_CHILD_ENV_DROP {
         env.pop(key, None);
     }
     scope = get_tool_workspace();
     if scope {
         env["PWD"] = scope;
+    }
+    if strict {
+        for key in list(env) {
+            if key.startswith("GIT_") {
+                env.pop(key);
+            }
+        }
+    } elif scope or strip_git {
         for key in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"] {
             env.pop(key, None);
         }
@@ -660,7 +634,7 @@ impl content_grep(
         }
     }
     matches: list[str] = [];
-    scoped = bool(get_tool_workspace());
+    scoped = bool(get_tool_workspace() or _sandbox_root());
     for walk_item in os.walk(base_path) {
         current = walk_item[0];
         dirs = walk_item[1];

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep Node out of the harness build.
 
-The harness (`app/tui/shell.jac` -> jackal-tui, `app/main.jac` -> jackal) and
+The harness (`app/tui/launch.jac` -> jackal) and
 everything it wires must stay pure Jac. JavaScript is reached only at runtime,
 in a separate process, from `app/plugin_host/`; that directory is the single
 place Node lives and it is never part of a Jac build.

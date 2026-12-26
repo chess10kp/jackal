@@ -1,6 +1,6 @@
 impl _new_job_id -> str {
     job_id = "job-" + uuid.uuid4().hex[:8];
-    while job_id in _JOBS {
+    while job_id in _JOBS or job_id in _PARENT_INBOX {
         job_id = "job-" + uuid.uuid4().hex[:8];
     }
     return job_id;
@@ -40,18 +40,19 @@ impl _finish(job: Job, status: str, result: str = "", error: str = "") {
         job.result = result;
         job.error = error;
         job.finished = time.time();
-        _prune_finished();
+        if job.lifecycle is not None {
+            job.lifecycle(job.id, status, result, error, False);
+        }
         if job.accepts_messages and job.id in _JOBS {
             preview = error or result;
             if len(preview) > _JOB_RESULT_PREVIEW {
                 preview = preview[:_JOB_RESULT_PREVIEW] + "\n...[truncated; use job wait for the full result]";
             }
-            _PARENT_INBOX.append(
-                {"job": job.id, "done": True, "text": f"[{job.id} {status}] {job.label}\n{preview}"}
-            );
+            _PARENT_INBOX[job.id] = f"[{job.id} {status}] {job.label}\n{preview}";
         }
         if job.id in _JOBS {
             _feed("finished", job.id, status);
+            _prune_finished();
         }
     }
     job.done.set();
@@ -114,7 +115,7 @@ impl _run_job(job: Job) {
     }
 }
 
-impl submit_job(label: str, work: any, accepts_messages: bool = False) -> str {
+impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None) -> str {
     if not callable(work) {
         raise TypeError("submit_job: work must be callable");
     }
@@ -131,8 +132,12 @@ impl submit_job(label: str, work: any, accepts_messages: bool = False) -> str {
             created=time.time(),
             done=threading.Event(),
             accepts_messages=accepts_messages,
+            lifecycle=lifecycle,
             inbox=[]
         );
+        if lifecycle is not None {
+            lifecycle(job_id, "queued", "", "", False);
+        }
         _JOBS[job_id] = job;
         _ensure_workers();
         _STATE["queue"].put(job);
@@ -144,22 +149,50 @@ impl job_status(job_id: str) -> str {
     with _LOCK {
         job = _JOBS.get(job_id);
         if job is None {
-            return json.dumps({"id": job_id, "error": "unknown job"});
+            return agent_job_view(job_id, False);
         }
         return json.dumps(_job_view(job));
     }
 }
 
-impl wait_job(job_id: str, timeout_secs: float = 0.0) -> str {
+impl wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None) -> str {
     with _LOCK {
         job = _JOBS.get(job_id);
     }
-    if job is None {
-        return json.dumps({"id": job_id, "error": "unknown job"});
+    if cancel is not None and cancel.cancelled {
+        return json.dumps({"id": job_id, "error": "wait cancelled"});
     }
-    job.done.wait(timeout_secs if timeout_secs > 0 else None);
+    if job is None {
+        with _LOCK {
+            saved = agent_job_view(job_id, True);
+            if json.loads(saved).get("status") in _TERMINAL {
+                _PARENT_INBOX.pop(job_id, None);
+            }
+            return saved;
+        }
+    }
+    budget = min(timeout_secs, MAX_JOB_WAIT_SECS) if timeout_secs > 0 else MAX_JOB_WAIT_SECS;
+    deadline = time.monotonic() + budget;
+    while not job.done.is_set() {
+        remaining = deadline - time.monotonic();
+        if remaining <= 0 or (cancel is not None and cancel.cancelled) {
+            break;
+        }
+        job.done.wait(min(remaining, 0.05) if cancel is not None else remaining);
+    }
     with _LOCK {
-        job.collected = job.status in _TERMINAL;
+        if cancel is not None and cancel.cancelled {
+            return json.dumps({"id": job_id, "error": "wait cancelled"});
+        }
+        if job.status not in _TERMINAL {
+            view = _job_view(job);
+            view["timed_out"] = True;
+            return json.dumps(view);
+        }
+        if job.lifecycle is not None {
+            job.lifecycle(job.id, job.status, job.result, job.error, True);
+        }
+        _PARENT_INBOX.pop(job.id, None);
         return json.dumps(_job_view(job, full=True));
     }
 }
@@ -209,6 +242,9 @@ impl shutdown_jobs {
                 job.status = "cancelled";
                 job.error = "cancelled: shutdown";
                 job.finished = time.time();
+                if job.lifecycle is not None {
+                    job.lifecycle(job.id, job.status, job.result, job.error, False);
+                }
             }
         }
     }
@@ -368,7 +404,7 @@ impl post_to_parent(job_id: str, text: str) -> str {
             return f"ERROR: unknown job {job_id}";
         }
         label = job.label;
-        _PARENT_INBOX.append({"job": job_id, "done": False, "text": f"[{job_id} {label}] {body}"});
+        _PARENT_INBOX[object()] = f"[{job_id} {label}] {body}";
         _feed("reply", job_id, body);
     }
     return "sent to parent";
@@ -376,29 +412,16 @@ impl post_to_parent(job_id: str, text: str) -> str {
 
 impl take_parent_messages -> str {
     with _LOCK {
-        texts: list[str] = [];
-        for item in _PARENT_INBOX {
-            job = _JOBS.get(item["job"]);
-            if item["done"] and (job is None or job.collected) {
-                continue;
-            }
-            texts.append(item["text"]);
-        }
+        text = "\n\n".join(_PARENT_INBOX.values());
         _PARENT_INBOX.clear();
     }
-    return "\n\n".join(texts);
+    return text;
 }
 
 impl has_parent_messages -> bool {
     with _LOCK {
-        for item in _PARENT_INBOX {
-            job = _JOBS.get(item["job"]);
-            if not item["done"] or (job is not None and not job.collected) {
-                return True;
-            }
-        }
+        return bool(_PARENT_INBOX);
     }
-    return False;
 }
 
 impl job_progress(job_id: str, text: str) -> str {

@@ -44,6 +44,7 @@ glob SLASH_BUILTINS: dict[str, str] = {
     "clone": "duplicate the current session",
     "label": "label a session entry",
     "jobs": "list jobs or inspect one (/jobs ID)",
+    "agents": "list saved agents or inspect one (/agents ID)",
     "send": "message an agent (/send ID TEXT)",
     "cancel": "cancel a background job (/cancel ID)",
     "settings": "view or change persistent defaults",

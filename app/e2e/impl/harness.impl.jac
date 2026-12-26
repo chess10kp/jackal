@@ -1,21 +1,14 @@
 impl app_dir -> str {
-    env_root: str = os.environ.get("JACKAL_ROOT", "");
-    if env_root and os.path.isfile(os.path.join(env_root, "app", "main.jac")) {
-        return os.path.join(env_root, "app");
-    }
-    cur_dir: str = os.getcwd();
+    cur_dir: str = os.environ.get("JACKAL_ROOT", "") or os.getcwd();
     for _ in range(4) {
-        if os.path.isfile(os.path.join(cur_dir, "main.jac"))
-            and os.path.isdir(os.path.join(cur_dir, "agent"))
-        {
-            return cur_dir;
-        }
-        if os.path.isfile(os.path.join(cur_dir, "app", "main.jac")) {
-            return os.path.join(cur_dir, "app");
+        for candidate in [cur_dir, os.path.join(cur_dir, "app")] {
+            if os.path.isfile(os.path.join(candidate, "tui", "shell.jac")) {
+                return os.path.abspath(candidate);
+            }
         }
         cur_dir = os.path.dirname(cur_dir);
     }
-    raise RuntimeError("e2e: cannot locate app/main.jac (set JACKAL_ROOT)");
+    raise RuntimeError("e2e: cannot locate app/tui/shell.jac (set JACKAL_ROOT)");
 }
 
 impl jac_bin -> str {
@@ -26,31 +19,22 @@ impl jac_bin -> str {
     return got;
 }
 
-impl native_bin(entry_mod: str) -> str {
-    env_key: str = "JACKAL_TUI_BIN" if entry_mod.startswith("tui") else "JACKAL_BIN";
-    pre: str = os.environ.get(env_key, "");
+impl tui_bin -> str {
+    pre: str = os.environ.get("JACKAL_TUI_BIN", "");
     if pre {
-        return pre;
+        return os.path.abspath(pre);
     }
-    out_dir: str = os.path.join(app_dir(), ".jac", "e2e");
+    project_dir: str = app_dir();
+    out_dir: str = os.path.join(project_dir, ".jac", "bin");
     os.makedirs(out_dir, exist_ok=True);
-    out: str = os.path.join(out_dir, os.path.basename(entry_mod).replace(".jac", ""));
-    if out in _built_bins {
-        return out;
-    }
-    app_name: str = "jackal_tui" if entry_mod.startswith("tui") else "jackal";
-    r = subprocess.run(
-        [jac_bin(), "build", app_name, "-o", out],
-        cwd=app_dir(),
-        capture_output=True,
-        text=True,
+    out: str = os.path.join(out_dir, "jackal");
+    subprocess.run(
+        [jac_bin(), "build", "jackal", "-o", out, "--release"],
+        cwd=project_dir,
+        check=True,
         timeout=1800,
     );
-    if r.returncode != 0 {
-        raise RuntimeError("e2e: neojac build " + app_name + " failed:\n" + r.stdout + r.stderr);
-    }
-    _built_bins.append(out);
-    os.environ[env_key] = out;
+    os.environ["JACKAL_TUI_BIN"] = out;
     return out;
 }
 
@@ -67,10 +51,6 @@ impl Sandbox.read(rel: str) -> str {
     txt: str = fh.read();
     fh.close();
     return txt;
-}
-
-impl Sandbox.exists(rel: str) -> bool {
-    return os.path.exists(os.path.join(self.project, rel));
 }
 
 impl Sandbox.script(steps: list[dict[str, any]]) {
@@ -98,10 +78,6 @@ impl Sandbox.cleanup {
     shutil.rmtree(self.base_dir, ignore_errors=True);
 }
 
-impl Sandbox.explain(r: any) -> str {
-    return r.describe() + "\n--- model calls ---\n" + json.dumps(self.calls(), indent=1)[:6000];
-}
-
 impl make_sandbox(files: dict[str, str] | None = None) -> Sandbox {
     base: str = tempfile.mkdtemp(prefix="jackal-e2e-");
     sb = Sandbox(
@@ -124,97 +100,6 @@ impl make_sandbox(files: dict[str, str] | None = None) -> Sandbox {
         }
     }
     return sb;
-}
-
-impl RunResult.events -> list[dict[str, any]] {
-    out: list[dict[str, any]] = [];
-    for line in self.stdout.splitlines() {
-        line = line.strip();
-        if not line.startswith("{") {
-            continue;
-        }
-        try {
-            ev: any = json.loads(line);
-            if isinstance(ev, dict) {
-                out.append(ev);
-            }
-        } except ValueError {}
-    }
-    return out;
-}
-
-impl RunResult.event_types -> list[str] {
-    return [str(e.get("type", "")) for e in self.events()];
-}
-
-impl RunResult.describe -> str {
-    return "exit="
-        + str(self.code)
-        + "\n--- stdout ---\n"
-        + self.stdout[-4000:]
-        + "\n--- stderr ---\n"
-        + self.stderr[-4000:];
-}
-
-impl run_jackal(
-    sb: Sandbox,
-    args: list[str],
-    stdin_text: str = "",
-    env_extra: dict[str, str] | None = None,
-    timeout_s: int = E2E_TIMEOUT_S,
-) -> RunResult {
-    env: dict[str, str] = dict(os.environ);
-    for k in [
-        "OPENROUTER_API_KEY",
-        "OPENAI_API_KEY",
-        "DEEPSEEK_API_KEY",
-        "ZAI_API_KEY",
-        "JACKAL_MODE",
-        "JAC_HANDOFF",
-    ] {
-        env.pop(k, None);
-    }
-    env["JACKAL_MODEL"] = "mock";
-    env["JACKAL_MOCK_SCRIPT"] = sb.script_path;
-    env["JACKAL_MOCK_LOG"] = sb.log_path;
-    env["JACKAL_AGENT_DIR"] = sb.agent_dir;
-    env["PI_CODING_AGENT_DIR"] = sb.pi_agent_dir;
-    env["NO_COLOR"] = "1";
-    env["JACKAL_MCP_NO_IMPORT"] = "1";
-    if env_extra is not None {
-        for (k, v) in env_extra.items() {
-            env[k] = v;
-        }
-    }
-    cmd: list[str] = [native_bin("main.jac")] + args;
-    try {
-        proc: any = subprocess.run(
-            cmd,
-            input=stdin_text,
-            capture_output=True,
-            text=True,
-            cwd=sb.project,
-            env=env,
-            timeout=timeout_s,
-        );
-    } except subprocess.TimeoutExpired as e {
-        return RunResult(
-            code=-9,
-            stdout=str(e.stdout or ""),
-            stderr="TIMEOUT after " + str(timeout_s) + "s\n" + str(e.stderr or ""),
-        );
-    }
-    return RunResult(code=int(proc.returncode), stdout=str(proc.stdout), stderr=str(proc.stderr));
-}
-
-impl jsonl(kind: str, text: str = "", extra: dict[str, any] | None = None) -> str {
-    req: dict[str, any] = {"type": kind, "text": text};
-    if extra is not None {
-        for (k, v) in extra.items() {
-            req[k] = v;
-        }
-    }
-    return json.dumps(req) + "\n";
 }
 
 impl TuiSession._read_loop {
@@ -353,6 +238,7 @@ impl spawn_tui(
     env_extra: dict[str, str] | None = None,
     boot_timeout_s: float = 240.0,
 ) -> TuiSession {
+    binary: str = tui_bin();
     (master_fd, slave_fd) = pty.openpty();
     fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0));
     env: dict[str, str] = dict(os.environ);
@@ -371,6 +257,7 @@ impl spawn_tui(
     env["JACKAL_MOCK_LOG"] = sb.log_path;
     env["JACKAL_AGENT_DIR"] = sb.agent_dir;
     env["PI_CODING_AGENT_DIR"] = sb.pi_agent_dir;
+    env["JACKAL_MCP_NO_IMPORT"] = "1";
     env["TERM"] = "xterm-256color";
     env["COLUMNS"] = str(cols);
     env["LINES"] = str(rows);
@@ -379,9 +266,8 @@ impl spawn_tui(
             env[k] = v;
         }
     }
-    cmd: list[str] = [native_bin("tui/shell.jac")];
     proc: any = subprocess.Popen(
-        cmd,
+        [binary],
         stdin=slave_fd,
         stdout=slave_fd,
         stderr=slave_fd,
@@ -401,7 +287,12 @@ impl spawn_tui(
     );
     sess.reader = threading.Thread(target=sess._read_loop, daemon=True);
     sess.reader.start();
-    sess.wait_for("\u203a", boot_timeout_s);
+    try {
+        sess.wait_for("\u203a", boot_timeout_s);
+    } except AssertionError {
+        sess.close();
+        raise;
+    }
     return sess;
 }
 
