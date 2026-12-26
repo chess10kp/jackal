@@ -81,5 +81,8 @@ obj LiveShell {
         auth_data: dict[str, any] = {},
         slash_sel: int = 0,
         slash_dismissed: str = "",
-        mention_dismissed: str = "";
+        mention_dismissed: str = "",
+        queued_steer: int = 0,
+        queued_follow: int = 0,
+        session_booted: bool = False;
 }

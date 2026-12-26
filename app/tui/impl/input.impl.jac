@@ -212,7 +212,7 @@ impl _tick_app(app: LiveShell) {
 
 impl _handle_key(app: LiveShell, key: str) {
     if key == "ctrl+c" {
-        app.running = False;
+        _interrupt_turn(app);
         return;
     }
     if key == "ctrl+l" {
@@ -416,6 +416,7 @@ impl _handle_key(app: LiveShell, key: str) {
     if key == "escape" {
         if app.phase == "streaming" {
             cancel_active_turn();
+            _clear_queued_inputs(app);
             app.dirty = True;
             return;
         }
@@ -450,12 +451,25 @@ impl _handle_key(app: LiveShell, key: str) {
         }
         return;
     }
-    if key == "enter" {
-        if app.phase == "streaming" {
-            return;
-        }
+    if key == "enter" or key == "alt+\r" or key == "alt+enter" {
         text = app.shell.prompt.draft.strip();
         if not text {
+            return;
+        }
+        if app.phase == "streaming" {
+            if text.startswith("/") {
+                _push_turn(app, "tool", "commands run after the turn ends (esc cancels it)");
+                app.dirty = True;
+                return;
+            }
+            shell_submit(app.session, app.shell);
+            queued_text: str = text;
+            try {
+                queued_text = _expand_quoted_context(os.getcwd(), text);
+            } except Exception {
+                queued_text = text;
+            }
+            _queue_turn_input(app, queued_text, key != "enter");
             return;
         }
         shell_submit(app.session, app.shell);
@@ -523,9 +537,6 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
                 }
                 continue;
             }
-            if app.phase == "streaming" {
-                continue;
-            }
             shell_insert_text(app.session, app.shell, event.text);
             app.dirty = True;
         } elif isinstance(event, KeyEvent) {
@@ -549,10 +560,8 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
                 }
                 continue;
             }
-            if app.phase != "streaming" {
-                shell_insert_text(app.session, app.shell, event.text);
-                app.dirty = True;
-            }
+            shell_insert_text(app.session, app.shell, event.text);
+            app.dirty = True;
         }
     }
 }

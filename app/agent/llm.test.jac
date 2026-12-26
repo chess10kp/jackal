@@ -897,3 +897,115 @@ test "the model catalog stays empty for a disabled route" {
         }
     }
 }
+
+import threading;
+
+obj BatchTransport(Transport) {
+    has calls: list[list[str]] = [],
+        final_text: str = "done";
+
+    override def stream(
+        messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
+    ) -> Iterator[dict[str, any]] {
+        if messages[-1].get("role") == "user" and len(messages) == 1 {
+            yield {
+                "tool_calls": [
+                    {"id": f"c{i}", "type": "function", "function": {"name": c[0], "arguments": c[1]}}
+                    for (i, c) in enumerate(self.calls)
+                ],
+            };
+        } else {
+            yield {"content": self.final_text};
+        }
+    }
+}
+
+glob _batch_ready: any = None;
+
+def _wait_peer(args: dict[str, any]) -> str {
+    _batch_ready.set();
+    return "slow:" + ("ok" if _batch_peer.wait(5) else "timeout");
+}
+
+glob _batch_peer: any = None;
+
+def _signal_peer(args: dict[str, any]) -> str {
+    _batch_ready.wait(5);
+    _batch_peer.set();
+    return "fast";
+}
+
+test "safe calls in one batch run concurrently with results in call order" {
+    _batch_ready = threading.Event();
+    _batch_peer = threading.Event();
+    specs = [ToolSpec(name="read_file", handler=_wait_peer), ToolSpec(name="grep", handler=_signal_peer)];
+    t = BatchTransport(calls=[["read_file", "{}"], ["grep", "{}"]]);
+    messages: list[dict[str, any]] = [{"role": "user", "content": "go"}];
+    _events.clear();
+    assert react_loop(messages, specs, t as Transport, _noop_event) == "done";
+    assert [(m["tool_call_id"], m["content"]) for m in messages if m["role"] == "tool"] == [
+        ("c0", "slow:ok"), ("c1", "fast")
+    ];
+    kinds = [e[0] for e in _events if e[0] in ["tool_call", "tool_result"]];
+    assert kinds == ["tool_call", "tool_call", "tool_result", "tool_result"];
+}
+
+test "side-effect tool is a barrier between parallel reads" {
+    order: list[str] = [];
+    def _rec(label: str) -> any {
+        def _h(args: dict[str, any]) -> str {
+            order.append(label);
+            return label;
+        }
+        return _h;
+    }
+    specs = [ToolSpec(name="read_file", handler=_rec("r")), ToolSpec(name="write_file", handler=_rec("w"))];
+    t = BatchTransport(calls=[["read_file", "{\"a\": 1}"], ["write_file", "{}"], ["read_file", "{\"a\": 2}"]]);
+    messages: list[dict[str, any]] = [{"role": "user", "content": "go"}];
+    react_loop(messages, specs, t as Transport, _noop_event);
+    assert order == ["r", "w", "r"];
+    assert [m["content"] for m in messages if m["role"] == "tool"] == ["r", "w", "r"];
+}
+
+test "cancel during a parallel batch fills cancelled results for unstarted calls" {
+    cancel = TurnCancel();
+    def _cancel_now(args: dict[str, any]) -> str {
+        cancel.cancelled = True;
+        return "first";
+    }
+    specs = [ToolSpec(name="read_file", handler=_cancel_now), ToolSpec(name="grep", handler=_cancel_now)];
+    t = BatchTransport(calls=[["read_file", "{}"], ["grep", "{}"]]);
+    messages: list[dict[str, any]] = [{"role": "user", "content": "go"}];
+    _events.clear();
+    react_loop(messages, specs, t as Transport, _noop_event, cancel=cancel);
+    tool_msgs = [m for m in messages if m["role"] == "tool"];
+    assert [m["tool_call_id"] for m in tool_msgs] == ["c0", "c1"];
+    assert _events[-1][0] == "cancelled";
+}
+
+test "steering text is injected after tool results before the next request" {
+    queue: list[str] = ["focus on tests"];
+    def _steer -> str {
+        return queue.pop(0) if queue else "";
+    }
+    cancel = TurnCancel(steer=_steer);
+    specs = [ToolSpec(name="echo", handler=_tool_echo)];
+    messages: list[dict[str, any]] = [{"role": "user", "content": "echo hi"}];
+    _events.clear();
+    assert react_loop(messages, specs, ScriptedTransport() as Transport, _noop_event, cancel=cancel) == "done";
+    assert [m["role"] for m in messages] == ["user", "assistant", "tool", "user", "assistant"];
+    assert messages[3]["content"] == "focus on tests";
+    assert ["steering", {"text": "focus on tests"}] in _events;
+    assert queue == [];
+}
+
+test "steering is not polled on a final answer so queued text stays for the UI" {
+    queue: list[str] = ["later"];
+    def _steer -> str {
+        return queue.pop(0) if queue else "";
+    }
+    cancel = TurnCancel(steer=_steer);
+    messages: list[dict[str, any]] = [{"role": "user", "content": "hi"}];
+    react_loop(messages, [], BatchTransport(calls=[]) as Transport, _noop_event, cancel=cancel);
+    assert queue == ["later"];
+}

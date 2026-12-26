@@ -1,0 +1,54 @@
+"""Background job runner: bounded worker pool with cancellable queued/running jobs, retention, and shell command jobs."""
+
+import os;
+import json;
+import uuid;
+import time;
+import signal;
+import queue;
+import threading;
+import functools;
+import operator;
+import subprocess;
+
+glob MAX_CONCURRENT_JOBS: int = 4,
+     MAX_RETAINED_FINISHED: int = 50,
+     MAX_COMMAND_OUTPUT: int = 64000,
+     _JOB_RESULT_PREVIEW: int = 4000,
+     _TERMINAL: set[str] = {"done", "failed", "cancelled"},
+     _LOCK: any = threading.Lock(),
+     _JOBS: dict[str, any] = {},
+     _STATE: dict[str, any] = {"queue": queue.Queue()},
+     _WORKERS: list[any] = [];
+
+obj Job {
+    has id: str,
+        label: str,
+        work: any,
+        cancel: any,
+        status: str = "queued",
+        result: str = "",
+        error: str = "",
+        created: float = 0.0,
+        started: float = 0.0,
+        finished: float = 0.0,
+        done: any = None;
+}
+
+def _new_job_id -> str;
+def _job_view(job: Job, full: bool = False) -> dict[str, any];
+def _finish(job: Job, status: str, result: str = "", error: str = "");
+def _prune_finished;
+def _ensure_workers;
+def _worker_loop(jobs_queue: any);
+def _run_job(job: Job);
+def submit_job(label: str, work: any) -> str;
+def job_status(job_id: str) -> str;
+def wait_job(job_id: str, timeout_secs: float = 0.0) -> str;
+def cancel_job(job_id: str) -> str;
+def list_jobs -> str;
+def shutdown_jobs;
+def _kill_group(proc: any);
+def _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]);
+def _run_command(cmd: str, timeout_secs: int, cancel: any) -> str;
+def submit_command(cmd: str, timeout_secs: int = 120) -> str;

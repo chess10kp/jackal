@@ -15,7 +15,13 @@ glob SUBAGENT_TOOL_ALIASES: dict[str, str] = {
          "search_file_contents": "bash",
          "find_files": "bash",
      },
-     EXCLUDED_SUBAGENT_TOOLS: list[str] = ["agent", "subagent", "compact_context"];
+     EXCLUDED_SUBAGENT_TOOLS: list[str] = [
+         "agent",
+         "subagent",
+         "compact_context",
+         "background_command",
+         "job",
+     ];
 def _abs_path(p: any) -> str;
 
 def _parse_scalar(value: str) -> any;

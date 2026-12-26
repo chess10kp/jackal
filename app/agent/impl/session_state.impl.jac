@@ -1,3 +1,39 @@
+impl enqueue_turn_input(text: str, follow_up: bool) {
+    if text.strip() {
+        if follow_up {
+            _follow_ups.put(text);
+        } else {
+            _steering.put(text);
+        }
+    }
+}
+
+impl take_steering -> str {
+    try {
+        return str(_steering.get_nowait());
+    } except queue.Empty {
+        return "";
+    }
+}
+
+impl take_next_input -> str {
+    pending = take_steering();
+    if pending {
+        return pending;
+    }
+    try {
+        return str(_follow_ups.get_nowait());
+    } except queue.Empty {
+        return "";
+    }
+}
+
+impl clear_turn_inputs {
+    while take_next_input() {
+        continue;
+    }
+}
+
 impl set_model_state(name: str) {
     model = name;
 }

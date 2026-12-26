@@ -108,6 +108,12 @@ test "load_agent_file extracts name description tools model systemPrompt" {
         assert agent3 is not None;
         assert agent3["tools"] is None;
         assert agent3["model"] is None;
+        for spec in ["tools:", "tools: []", "tools: null", "tools: ~"] {
+            p4 = _write_agent(tmp, "locked.md", "name: locked\ndescription: Locked\n" + spec, "Body.");
+            agent4 = load_agent_file(p4, "project");
+            assert agent4 is not None;
+            assert agent4["tools"] == [], spec + " -> " + str(agent4["tools"]);
+        }
     } finally {
         _cleanup(tmp);
     }
@@ -173,7 +179,7 @@ test "merge puts project overrides above package by name" {
 
 test "normalize_allowed_tool_names applies aliases mcp prefix and empty rule" {
     assert normalize_allowed_tool_names(None) is None;
-    assert normalize_allowed_tool_names([]) is None;
+    assert normalize_allowed_tool_names([]) == set();
     assert normalize_allowed_tool_names(["   ", ""]) == set();
 
     got = normalize_allowed_tool_names(["read_file", "grep", "mcp:jac_docs", "custom_tool"]);
@@ -181,7 +187,7 @@ test "normalize_allowed_tool_names applies aliases mcp prefix and empty rule" {
     assert got == {"read", "bash", "jac_docs", "custom_tool"};
 }
 
-test "filter_tools_for_subagent excludes pins bash and falls back safely" {
+test "filter_tools_for_subagent excludes blocked tools and fails closed" {
     all_tools = ["read", "write", "bash", "agent", "subagent", "compact_context", "mermaid"];
     assert filter_tools_for_subagent(all_tools, None) == ["read", "write", "bash", "mermaid"];
     got = filter_tools_for_subagent(all_tools, {"read", "bash"});
@@ -189,12 +195,9 @@ test "filter_tools_for_subagent excludes pins bash and falls back safely" {
     repinned = filter_tools_for_subagent(all_tools, {"bash", "nonexistent"});
     assert "bash" in repinned;
     assert "nonexistent" not in repinned;
-    assert filter_tools_for_subagent(all_tools, {"only_ghost"}) == [
-        "read",
-        "write",
-        "bash",
-        "mermaid",
-    ];
+    assert filter_tools_for_subagent(all_tools, {"only_ghost"}) == [];
+    assert filter_tools_for_subagent(all_tools, set()) == [];
+    assert filter_tools_for_subagent(all_tools + ["job", "background_command"], {"job", "background_command"}) == [];
     assert filter_tools_for_subagent(all_tools, {"agent", "read"}) == ["read"];
 
     assert filter_tools_for_subagent([], None) == [];

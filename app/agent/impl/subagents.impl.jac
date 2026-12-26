@@ -181,8 +181,16 @@ impl load_agent_file(file_path: str, source: str) -> dict[str, any] | None {
     if not name or not description {
         return None;
     }
-    raw_tools = frontmatter_string_list(fm.get("tools"));
-    tools = raw_tools or None;
+    tools: list[str] | None = None;
+    raw_tools: any = fm.get("tools");
+    if "tools" in fm {
+        tools = [];
+        if not (isinstance(raw_tools, str) and raw_tools.strip().lower() in ["null", "~", "none"]) {
+            tools = frontmatter_string_list(raw_tools);
+        }
+    } elif re.search(r"(?m)^tools:[ \t\r]*$", raw.split("\n---", 1)[0]) {
+        tools = [];
+    }
     raw_model = frontmatter_string(fm.get("model"));
     model = raw_model or None;
     return {
@@ -303,7 +311,7 @@ impl load_project_model_overrides(cwd: str) -> dict[str, str] {
 }
 
 impl normalize_allowed_tool_names(tools: list[str] | None) -> set[str] | None {
-    if not tools {
+    if tools is None {
         return None;
     }
     allowed: set[str] = set();
@@ -337,22 +345,7 @@ impl filter_tools_for_subagent(
         }
         filtered.append(name);
     }
-    if allowed_names and "bash" in allowed_names and "bash" not in filtered {
-        if "bash" in all_tool_names {
-            filtered.append("bash");
-        }
-    }
-    if filtered {
-        return filtered;
-    }
-    fallback: list[str] = [];
-    for t in all_tool_names {
-        name = str(t);
-        if name not in excluded {
-            fallback.append(name);
-        }
-    }
-    return fallback;
+    return filtered;
 }
 
 impl format_subagent_catalog(cwd: str, agent_dir: str = "") -> str {

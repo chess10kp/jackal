@@ -155,6 +155,33 @@ impl _warm_sidecar(base_cwd: str) {
     }
 }
 
+impl _background_command(args: dict[str, any]) -> str {
+    cmd = str(args.get("cmd", ""));
+    if not cmd.strip() {
+        return "ERROR: cmd is required";
+    }
+    return submit_command(cmd, int(args.get("timeout_secs", 120)));
+}
+
+impl _job_action(args: dict[str, any]) -> str {
+    action = str(args.get("action", "list"));
+    if action == "list" {
+        return list_jobs();
+    }
+    job_id = str(args.get("job_id", "")).strip();
+    if not job_id {
+        return "ERROR: job_id is required";
+    }
+    if action == "status" {
+        return job_status(job_id);
+    } elif action == "wait" {
+        return wait_job(job_id);
+    } elif action == "cancel" {
+        return cancel_job(job_id);
+    }
+    return "ERROR: unknown job action " + action;
+}
+
 impl session_boot(
     sid: str = "",
     cwd: str = "",
@@ -171,6 +198,7 @@ impl session_boot(
     plugins.loaded = 0;
     plugins.detail = "";
     plugins.prompt_queue.clear();
+    clear_turn_inputs();
     plugins.warm_future = None;
 
     parsed: list[ExtensionDecl] = [];
@@ -188,6 +216,24 @@ impl session_boot(
     plugins.decls = parsed;
     plugins.reg = default_registry();
     register_agent_tools(plugins.reg);
+    register_native(
+        plugins.reg, "background_command",
+        "Start a shell command in the background. Use job to collect its output before ending the session.",
+        {"type": "object", "properties": {
+            "cmd": {"type": "string"},
+            "timeout_secs": {"type": "integer", "minimum": 1},
+        }, "required": ["cmd"]},
+        _background_command,
+    );
+    register_native(
+        plugins.reg, "job",
+        "List background commands and subagents, inspect status, wait for output, or cancel. Supply job_id except for list.",
+        {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["list", "status", "wait", "cancel"]},
+            "job_id": {"type": "string"},
+        }, "required": ["action"]},
+        _job_action,
+    );
     rt = get_tool(plugins.reg, "run_command");
     if rt is not None and rt.handler is not None {
         cell: dict[str, any] = {"fn": rt.handler};
@@ -281,6 +327,8 @@ impl drain_prompt_queue -> list[str] {
 }
 
 impl session_dispose {
+    clear_turn_inputs();
+    shutdown_jobs();
     wf = plugins.warm_future;
     if wf is not None {
         try {

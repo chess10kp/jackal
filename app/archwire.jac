@@ -36,6 +36,10 @@ graph layers {
         layer plugin_routing {
             agent.session_state | agent.plugin_bridge_ctx | agent.plugin_bridge_core | agent.plugin_bridge_extensions | agent.plugin_bridge_hooks | agent.plugin_bridge_ui | agent.plugin_bridge_features | agent.plugin_bridge | agent.llm_transport | agent.plugin_hooks_events;
         }
+        """Execution controls shared by foreground turns and background workers."""
+        layer execution {
+            agent.turn_control | agent.jobs;
+        }
     }
     """LLM access and agent sessions, plus the CLI entry point and the interactive terminal shell built on them."""
     layer agent_runtime {
@@ -55,7 +59,8 @@ graph layers {
 }
 
 graph import {
-    edge From_agent_services: agent_services --> interactive_shell | llm_runtime | plugin_routing | session_shell;
+    edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
+    edge From_execution: execution --> llm_runtime | session_shell;
     edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
@@ -124,6 +129,12 @@ graph import {
     agent.json_pretty ++> agent.session_config { json_pretty }
     agent.json_pretty ++> agent.sessions_core { json_pretty }
     agent.json_pretty ++> agent.tasks { json_pretty }
+    agent.turn_control ++> agent.jobs { TurnCancel }
+    agent.tools ++> agent.jobs { _jac_child_env }
+    agent.turn_control ++> agent.agent_tools { TurnCancel }
+    include agent.turn_control ++> agent.llm_loop { TurnCancel }
+    agent.jobs ++> agent.agent_tools { submit_job }
+    agent.jobs ++> agent.session_lifecycle { submit_command, list_jobs, job_status, wait_job, cancel_job, shutdown_jobs }
     agent.llm ++> agent.agent_tools { react_loop, make_transport, credential_error }
     agent.llm ++> agent.auth_env { PROVIDER_ROUTES }
     agent.llm ++> agent.compaction { make_transport }
@@ -237,7 +248,7 @@ graph import {
     include agent.registry ++> agent.plugin_hooks_events { create_registry }
     include agent.registry ++> agent.session { ToolRegistry, register_native, get_tool }
     agent.registry ++> agent.session_config { ToolRegistry, register_native, unregister, get_tool }
-    agent.registry ++> agent.session_lifecycle { get_tool }
+    agent.registry ++> agent.session_lifecycle { get_tool, register_native }
     agent.registry ++> agent.tools { ToolRegistry, create_registry, register_native_spec }
     agent.session as _session ++> main;
     include agent.session ++> main { clear_history }
@@ -248,7 +259,8 @@ graph import {
     agent.session ++> tui.overlay { get_model, model_preferences }
     agent.session ++> tui.picker_actions { get_history, restore_history, get_model }
     agent.session ++> tui.runtime { run_turn, cancel_active_turn }
-    agent.session ++> tui.shell { session_boot, get_model, drain_mcp_notices }
+    agent.session ++> tui.shell { session_boot, get_model, drain_mcp_notices, session_dispose }
+    agent.session_state ++> tui.runtime { enqueue_turn_input, take_next_input, clear_turn_inputs }
     agent.session ++> ui.keybinding_probe { plugins, list_extension_shortcuts, run_extension_shortcut }
     include agent.session_commands ++> agent.session { get_history, restore_history, set_current_session_id, cancel_active_turn, list_commands, run_command, run_extension_shortcut, list_extension_shortcuts, list_extension_labels, json_event }
     include agent.session_config ++> agent.session { model_preferences, set_model as _set_model, set_thinking_level as _set_thinking_level, clear_history, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs, mcp_status_lines, mcp_server_specs, drain_mcp_notices }
@@ -264,8 +276,8 @@ graph import {
     include agent.session_state ++> agent.session { SessionPlugins, history, show_stats, plugins, get_model_state, get_thinking_level_state, set_model_state }
     agent.session_state ++> agent.session_commands { history, plugins }
     include agent.session_state ++> agent.session_config { history, model, thinking_level, plugins, _model_prefs, _model_prefs_loaded, set_model_state, get_model_state, set_thinking_level_state, get_thinking_level_state, adopt_model_prefs }
-    agent.session_state ++> agent.session_lifecycle { plugins }
-    agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state }
+    agent.session_state ++> agent.session_lifecycle { plugins, clear_turn_inputs }
+    agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state, take_steering }
     include agent.session_turn ++> agent.session { render_event, relay_tool_hooks, run_turn, _apply_extension_traffic, compact_now }
     include agent.sessions ++> agent.session { save_session, list_sessions, latest_session_id, get_session_record, export_session, new_session_id, is_valid_session_id }
     agent.sessions ++> agent.session_commands { new_session_id }
@@ -325,7 +337,7 @@ graph import {
     tui.core ++> tui.input { _push_turn, _scroll_transcript, _scroll_transcript_bottom, _scroll_transcript_page, _scroll_transcript_prompt, _scroll_transcript_top, _transcript_following }
     tui.core ++> tui.overlay { _header_lines, _prompt_lines, _welcome_lines }
     tui.core ++> tui.picker_actions { _push_turn, _meter }
-    tui.core ++> tui.runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout }
+    tui.core ++> tui.runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout, _commit_messages }
     tui.core ++> tui.shell { _push_turn, _install_layout }
     tui.core ++> tui.windows { _push_turn }
     tui.format ++> tui.core { format_turn }
@@ -345,7 +357,7 @@ graph import {
     tui.picker_base ++> tui.picker_actions { _open_picker, _close_picker }
     tui.preview ++> tui.runtime { tool_result_preview }
     tui.runtime ++> tui.commands { _begin_assistant_reply }
-    include tui.runtime ++> tui.input { _begin_assistant_reply, _finish_stream, _tick_stream, _interrupt_turn }
+    include tui.runtime ++> tui.input { _begin_assistant_reply, _finish_stream, _tick_stream, _interrupt_turn, _queue_turn_input, _clear_queued_inputs }
     tui.runtime ++> tui.shell { _apply_resize }
     tui.shell ++> tui.harness { boot_tui, tui_step, shutdown_tui }
     tui.shell ++> tui.launch { run_tui }

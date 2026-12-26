@@ -3,12 +3,15 @@
 import json;
 import os;
 import time;
+import from concurrent.futures { ThreadPoolExecutor }
 
-obj TurnCancel {
-    has turn_id: str = "",
-        cancelled: bool = False,
-        reason: str = "user";
-}
+glob PARALLEL_SAFE_TOOLS: set[str] = {
+    "read_file", "list_dir", "glob", "grep", "web_search", "web_fetch", "skill", "subagent"
+}, MAX_PARALLEL_TOOLS: int = 4;
+
+def _is_parallel_safe(name: str) -> bool;
+def _call_name(call: any) -> str;
+def _parallel_groups(tool_calls: list[dict[str, any]]) -> list[list[dict[str, any]]];
 
 def _tool_defs(specs: list[ToolSpec]) -> list[dict[str, any]];
 

@@ -14,3 +14,9 @@ def _finish_stream(app: LiveShell, final_body: str);
 def _tick_stream(app: LiveShell);
 
 def _interrupt_turn(app: LiveShell);
+
+def _queue_turn_input(app: LiveShell, text: str, follow_up: bool);
+
+def _clear_queued_inputs(app: LiveShell);
+
+def _start_next_queued(app: LiveShell) -> bool;

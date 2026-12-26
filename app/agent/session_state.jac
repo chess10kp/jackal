@@ -2,6 +2,7 @@
 
 import os;
 import json;
+import queue;
 
 obj SessionPlugins {
     has session_id: str = "session",
@@ -37,6 +38,14 @@ obj SessionPlugins {
         session_name: str = "",
         session_entries_sent: int = -1;
 }
+
+glob _steering: any = queue.Queue(),
+     _follow_ups: any = queue.Queue();
+
+def enqueue_turn_input(text: str, follow_up: bool);
+def take_steering -> str;
+def take_next_input -> str;
+def clear_turn_inputs;
 
 glob history: list[dict[str, any]] = [],
      show_stats: bool = True,

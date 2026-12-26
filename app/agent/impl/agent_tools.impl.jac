@@ -57,28 +57,24 @@ impl _delete_task_tool(args: dict[str, any]) -> str {
 }
 
 impl subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> list[str] {
-    wanted: set[str] = set();
-    if allowed {
-        for raw in allowed {
-            name: str = str(raw).strip();
-            if name.startswith("mcp:") {
-                name = name[4:];
-            }
-            if name {
-                wanted.add(NATIVE_TOOL_NAMES.get(name, name));
-            }
-        }
-    }
-    excluded: set[str] = set(EXCLUDED_SUBAGENT_TOOLS);
-    excluded.add("subagent");
     usable: list[str] = [];
     for n in sorted(parent.tools.keys()) {
-        if n not in excluded {
+        if n not in EXCLUDED_SUBAGENT_TOOLS {
             usable.append(n);
         }
     }
-    if not wanted {
+    if allowed is None {
         return usable;
+    }
+    wanted: set[str] = set();
+    for raw in allowed {
+        name: str = str(raw).strip();
+        if name.startswith("mcp:") {
+            name = name[4:];
+        }
+        if name {
+            wanted.add(NATIVE_TOOL_NAMES.get(name, name));
+        }
     }
     picked: list[str] = [];
     for n in usable {
@@ -86,23 +82,24 @@ impl subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> lis
             picked.append(n);
         }
     }
-    return picked or usable;
+    return picked;
 }
 
-impl _subagent_tool(args: dict[str, any]) -> str {
+impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
     agent_name: str = str(args.get("agent", "")).strip();
     task: str = str(args.get("task", "")).strip();
     if not task {
         return "ERROR: task is required";
     }
+    cwd: str = _cwd();
     system: str = SYSTEM_PROMPT;
     allowed: list[str] | None = None;
     model: str = get_model_state();
     if agent_name and agent_name != "general" {
-        agent = get_subagent(_cwd(), agent_name);
+        agent = get_subagent(cwd, agent_name);
         if agent is None {
             names: list[str] = [];
-            for a in list_subagents(_cwd()) {
+            for a in list_subagents(cwd) {
                 names.append(str(a["name"]));
             }
             return "ERROR: unknown subagent "
@@ -117,9 +114,9 @@ impl _subagent_tool(args: dict[str, any]) -> str {
         }
         raw_tools: any = agent.get("tools");
         if isinstance(raw_tools, list) {
-            allowed = raw_tools;
+            allowed = [str(t) for t in raw_tools];
         }
-        overrides = load_project_model_overrides(_cwd());
+        overrides = load_project_model_overrides(cwd);
         want: str = str(
             overrides.get(agent_name, "")
                 or agent.get("model", "")
@@ -131,30 +128,54 @@ impl _subagent_tool(args: dict[str, any]) -> str {
         }
     }
     parent: ToolRegistry = plugins.reg if plugins.reg is not None else create_registry();
+    names_ok: list[str] = subagent_tool_names(parent, allowed);
+    if allowed and not names_ok {
+        return "ERROR: subagent "
+            + agent_name
+            + " allows no available tools ("
+            + ", ".join(allowed)
+            + ")";
+    }
     child: ToolRegistry = create_registry();
-    for n in subagent_tool_names(parent, allowed) {
+    for n in names_ok {
         ent = get_tool(parent, n);
         if ent is not None {
             child.tools[n] = ent;
         }
     }
+    return {
+        "label": (agent_name or "general") + ": " + task[:60],
+        "system": system,
+        "task": task,
+        "model": model,
+        "thinking": get_thinking_level_state(),
+        "reg": child,
+    };
+}
+
+impl _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None) -> str {
     messages: list[dict[str, any]] = [
         {
             "role": "system",
-            "content": system
+            "content": str(prep["system"])
                 + "\n\nYou are a subagent. Complete the task, then reply with a concise final report; the caller sees only that report.",
         },
-        {"role": "user", "content": task},
+        {"role": "user", "content": str(prep["task"])},
     ];
     tools_used: list[int] = [0];
 
     def on_event(kind: str, data: dict[str, any]) {
+        if parent_cancel is not None and parent_cancel.cancelled and cancel is not None {
+            cancel.cancelled = True;
+            cancel.reason = parent_cancel.reason;
+        }
         if kind == "tool_call" {
             tools_used[0] = tools_used[0] + 1;
         }
     }
     try {
-        transport = make_transport(model, get_thinking_level_state());
+        on_event("start", {});
+        transport = make_transport(str(prep["model"]), prep["thinking"]);
         transport.role = "subagent";
         answer: str = react_loop(
             messages,
@@ -162,17 +183,41 @@ impl _subagent_tool(args: dict[str, any]) -> str {
             transport,
             on_event,
             max_iters=SUBAGENT_MAX_ITERS,
-            reg=child,
+            reg=prep["reg"],
             bridge=None,
-            cancel=plugins.active_cancel,
+            cancel=cancel,
         );
     } except Exception as e {
         return "ERROR: subagent failed: " + str(e);
+    }
+    if cancel is not None and cancel.cancelled {
+        return "ERROR: subagent cancelled (" + str(tools_used[0]) + " tool calls)";
     }
     if not answer {
         return "ERROR: subagent returned no answer (" + str(tools_used[0]) + " tool calls)";
     }
     return answer[:SUBAGENT_RESULT_CAP];
+}
+
+impl _subagent_tool(args: dict[str, any]) -> str {
+    prep: any = _prepare_subagent(args);
+    if isinstance(prep, str) {
+        return prep;
+    }
+    if args.get("background") is True {
+        def work(cancel: TurnCancel) -> str {
+            return _run_subagent(prep, cancel);
+        }
+        job_id: str = submit_job("subagent " + str(prep["label"]), work);
+        return "started background subagent job "
+            + job_id
+            + "; use the job tool to check status, wait, or cancel.";
+    }
+    parent_cancel: any = plugins.active_cancel;
+    child_cancel = TurnCancel(
+        turn_id=(str(parent_cancel.turn_id) if parent_cancel is not None else "") + ":subagent",
+    );
+    return _run_subagent(prep, child_cancel, parent_cancel);
 }
 
 impl agent_tool_specs -> list[ToolSpec] {
@@ -182,7 +227,8 @@ impl agent_tool_specs -> list[ToolSpec] {
             description=("Delegate a self-contained task (research, codebase search, focused edits) to a subagent "
                 "with a fresh context. It runs its own tool loop and returns only a final report, keeping "
                 "your context small. agent=\"general\" (default) or a named subagent from the project catalog. "
-                "Subagents run with full tool access and cannot ask the user questions."),
+                "Subagents run with full tool access and cannot ask the user questions. Several subagent calls in one "
+                "turn run in parallel. background=true returns a job id immediately instead of waiting."),
             parameters={
                 "type": "object",
                 "properties": {
@@ -193,6 +239,10 @@ impl agent_tool_specs -> list[ToolSpec] {
                     "task": {
                         "type": "string",
                         "description": "Complete, self-contained instructions including all context the subagent needs.",
+                    },
+                    "background": {
+                        "type": "boolean",
+                        "description": "Run as a background job and return its id immediately (default false).",
                     },
                 },
                 "required": ["task"],

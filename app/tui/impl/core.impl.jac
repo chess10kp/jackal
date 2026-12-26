@@ -73,6 +73,10 @@ impl _busy_chip(app: LiveShell) -> str {
     if not label {
         return "";
     }
+    queued = app.queued_steer + app.queued_follow;
+    if queued > 0 {
+        label = label + " • " + str(queued) + " queued";
+    }
     return spin_glyph(app.spin_i) + " " + label + " • ";
 }
 

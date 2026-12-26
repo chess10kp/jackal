@@ -34,8 +34,10 @@ impl create_live_shell(term: Terminal | None = None) -> LiveShell {
 }
 
 impl boot_tui(term: Terminal | None = None) -> LiveShell {
+    booted: bool = False;
     try {
         session_boot(interactive_ui=True);
+        booted = True;
     } except Exception {}
     _hydrate_auth_environment();
     pruned_pi: list[str] = [];
@@ -47,7 +49,15 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     try {
         import_pi_accounts();
     } except Exception {}
-    app = create_live_shell(term);
+    try {
+        app = create_live_shell(term);
+    } except Exception as e {
+        if booted {
+            session_dispose();
+        }
+        raise e;
+    }
+    app.session_booted = booted;
     app.cmd_q = queue.Queue();
     if pruned_pi {
         _push_turn(
@@ -128,6 +138,10 @@ impl shutdown_tui(app: LiveShell) {
         app.term.stop();
     } except Exception {}
     dispose_session(app.session);
+    if app.session_booted {
+        app.session_booted = False;
+        session_dispose();
+    }
 }
 
 impl run_tui {

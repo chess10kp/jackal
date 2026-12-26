@@ -197,29 +197,24 @@ impl react_loop(
         tc_msg: dict[str, any] = {"role": "assistant", "content": text, "tool_calls": tool_calls};
         _append_message(messages, tc_msg, bridge);
         _notify_message_end(bridge, tc_msg);
-        for call in tool_calls {
-            cl: any = call;
+        def _cancelled_msg(call_id: str) {
+            messages.append({"role": "tool", "tool_call_id": call_id, "content": "ERROR: cancelled by user"});
+        }
+        def _prepare(cl: any) -> dict[str, any] {
+            call_id = str(cl.get("id", ""));
+            if _is_cancelled() {
+                return {"id": call_id, "cancelled": True};
+            }
             fn: any = cl.get("function", {});
             name = str(fn.get("name", ""));
             raw: any = fn.get("arguments") or "{}";
-            if _is_cancelled() {
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": str(cl.get("id", "")),
-                    "content": "ERROR: cancelled by user",
-                });
-                continue;
-            }
             try {
                 decoded: any = json.loads(raw);
                 args: dict[str, any] = decoded if isinstance(decoded, dict) else {};
             } except ValueError {
                 args: dict[str, any] = {};
             }
-            tool_call_id: str = str(cl.get("id", ""));
-            on_event(
-                "tool_call", {"tool": name, "args": args, "tool_call_id": tool_call_id}
-            );
+            on_event("tool_call", {"tool": name, "args": args, "tool_call_id": call_id});
             gate: dict[str, any] = {"blocked": False, "reason": "", "terminate": False};
             if bridge is not None {
                 try {
@@ -238,12 +233,7 @@ impl react_loop(
                 }
             }
             if _is_cancelled() {
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": str(cl.get("id", "")),
-                    "content": "ERROR: cancelled by user",
-                });
-                continue;
+                return {"id": call_id, "cancelled": True};
             }
             call_key = name + ":" + json.dumps(args, sort_keys=True);
             seen_calls[call_key] = seen_calls.get(call_key, 0) + 1;
@@ -251,53 +241,130 @@ impl react_loop(
                 gate["blocked"] = True;
                 gate["reason"] = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
             }
+            return {"id": call_id, "cancelled": False, "name": name, "args": args, "gate": gate};
+        }
+        def _execute(p: dict[str, any]) -> any {
+            gate: any = p["gate"];
+            name: str = p["name"];
+            args: any = p["args"];
             if gate["blocked"] {
                 reason = gate["reason"];
-                if reason {
-                    result = f"ERROR: blocked by extension: {reason}";
-                } else {
-                    result = "ERROR: blocked by extension";
+                return f"ERROR: blocked by extension: {reason}" if reason else "ERROR: blocked by extension";
+            }
+            if _is_cancelled() {
+                p["skipped"] = True;
+                return None;
+            }
+            try {
+                if reg is not None {
+                    return invoke(reg, name, args, bridge);
                 }
-            } elif reg is not None {
-                result = invoke(reg, name, args, bridge);
-            } else {
                 spec = _find_spec(specs, name);
                 if spec is None or spec.handler is None {
-                    result = f"ERROR: unknown tool {name}";
-                } else {
-                    try {
-                        result = spec.handler(args);
-                    } except Exception as e {
-                        result = f"ERROR: {e}";
-                    }
+                    return f"ERROR: unknown tool {name}";
+                }
+                return spec.handler(args);
+            } except Exception as e {
+                return f"ERROR: {e}";
+            }
+        }
+        terminated = False;
+        for group in _parallel_groups(tool_calls) {
+            preps: list[dict[str, any]] = [];
+            for call in group {
+                if terminated {
+                    preps.append({"id": str(call.get("id", "")), "cancelled": True});
+                    continue;
+                }
+                prepared = _prepare(call);
+                preps.append(prepared);
+                if not prepared["cancelled"] {
+                    decision: any = prepared["gate"];
+                    terminated = bool(decision["blocked"] and decision["terminate"]);
                 }
             }
-            safe_result = _cap_tool_result(result);
-            if bridge is not None and not gate["blocked"] {
+            runnable = [p for p in preps if not p["cancelled"]];
+            if len(runnable) > 1 {
+                pool = ThreadPoolExecutor(max_workers=min(MAX_PARALLEL_TOOLS, len(runnable)));
                 try {
-                    rg = tool_result_gate(bridge as PluginBridge, name, args, safe_result);
-                    safe_result = str(rg.get("result", safe_result));
-                } except Exception {}
+                    futures = [pool.submit(_execute, p) for p in runnable];
+                    for (k, fut) in enumerate(futures) {
+                        runnable[k]["result"] = fut.result();
+                    }
+                } finally {
+                    pool.shutdown(wait=True);
+                }
+            } else {
+                for p in runnable {
+                    p["result"] = _execute(p);
+                }
             }
-            on_event(
-                "tool_result",
-                {"tool": name, "result": safe_result, "tool_call_id": tool_call_id},
-            );
-            messages.append({
-                "role": "tool",
-                "tool_call_id": str(cl.get("id", "")),
-                "content": safe_result,
-            });
-            if gate["blocked"] and gate["terminate"] {
-                on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
-                return "";
+            for p in preps {
+                if p["cancelled"] or p.get("skipped", False) {
+                    _cancelled_msg(p["id"]);
+                    continue;
+                }
+                name = p["name"];
+                gate = p["gate"];
+                safe_result = _cap_tool_result(p["result"]);
+                if bridge is not None and not gate["blocked"] {
+                    try {
+                        rg = tool_result_gate(bridge as PluginBridge, name, p["args"], safe_result);
+                        safe_result = str(rg.get("result", safe_result));
+                    } except Exception {}
+                }
+                on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": p["id"]});
+                messages.append({"role": "tool", "tool_call_id": p["id"], "content": safe_result});
+                if gate["blocked"] and gate["terminate"] {
+                    on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
+                }
             }
+        }
+        if terminated {
+            return "";
         }
         if _is_cancelled() {
             on_event("cancelled", {"phase": "tool", "text": text});
             return text;
         }
+        steer_fn: any = cancel.steer if cancel is not None else None;
+        if steer_fn is not None and turn + 1 < max_iters {
+            steer_text = str(steer_fn());
+            if steer_text {
+                messages.append({"role": "user", "content": steer_text});
+                on_event("steering", {"text": steer_text});
+            }
+        }
     }
     on_event("loop_limit", {"max_iters": max_iters, "iterations": max_iters});
     return "";
+}
+
+impl _is_parallel_safe(name: str) -> bool {
+    return name in PARALLEL_SAFE_TOOLS;
+}
+
+impl _call_name(call: any) -> str {
+    fn: any = call.get("function", {}) if isinstance(call, dict) else {};
+    return str(fn.get("name", "")) if isinstance(fn, dict) else "";
+}
+
+impl _parallel_groups(tool_calls: list[dict[str, any]]) -> list[list[dict[str, any]]] {
+    groups: list[list[dict[str, any]]] = [];
+    run: list[dict[str, any]] = [];
+    for call in tool_calls {
+        if _is_parallel_safe(_call_name(call)) {
+            run.append(call);
+            continue;
+        }
+        if run {
+            groups.append(run);
+            run = [];
+        }
+        groups.append([call]);
+    }
+    if run {
+        groups.append(run);
+    }
+    return groups;
 }

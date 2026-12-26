@@ -369,7 +369,7 @@ impl run_turn(message: str, on_event: any = render_event, max_iters: int = 30) -
         fire_hook(b, "agent_start", {"message": message});
     }
     answer = "";
-    turn_cancel = TurnCancel();
+    turn_cancel = TurnCancel(steer=take_steering);
     plugins.active_cancel = turn_cancel;
     plugins.turn_active = True;
     try {

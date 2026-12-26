@@ -32,13 +32,15 @@ test "task tools round-trip through the board" {
 
 test "subagent tool names map legacy aliases and exclude recursion" {
     reg = create_registry();
-    for n in ["read_file", "run_command", "grep", "subagent", "compact_context"] {
+    for n in ["read_file", "run_command", "grep", "subagent", "compact_context", "job", "background_command"] {
         register_native(reg, n, "", {}, _noop);
     }
     assert subagent_tool_names(reg, None) == ["grep", "read_file", "run_command"];
     assert subagent_tool_names(reg, ["read", "bash"]) == ["read_file", "run_command"];
     assert subagent_tool_names(reg, ["grep"]) == ["grep"];
-    assert subagent_tool_names(reg, ["nonexistent"]) == ["grep", "read_file", "run_command"];
+    assert subagent_tool_names(reg, ["nonexistent"]) == [];
+    assert subagent_tool_names(reg, []) == [];
+    assert subagent_tool_names(reg, ["job", "subagent", "mcp:grep"]) == ["grep"];
 }
 
 test "subagent tool validates its arguments" {
@@ -46,10 +48,35 @@ test "subagent tool validates its arguments" {
     assert "unknown subagent" in _subagent_tool({"agent": "no-such-agent-xyz", "task": "x"});
 }
 
+test "explicit subagent tool filter matching nothing fails closed" {
+    tmp_dir = tempfile.mkdtemp(prefix="jackal-agent-tools-");
+    saved_cwd = plugins.cwd;
+    saved_reg = plugins.reg;
+    try {
+        agents_dir = os.path.join(tmp_dir, "subagents");
+        os.makedirs(agents_dir);
+        with open(os.path.join(agents_dir, "ghost.md"), "w", encoding="utf-8") as f {
+            f.write("---\nname: ghost\ndescription: d\ntools: nonexistent\n---\nbody\n");
+        }
+        plugins.cwd = tmp_dir;
+        reg = create_registry();
+        register_native(reg, "read_file", "", {}, _noop);
+        plugins.reg = reg;
+        assert get_subagent(tmp_dir, "ghost") is not None;
+        out = _subagent_tool({"agent": "ghost", "task": "x", "background": True});
+        assert out.startswith("ERROR") and "allows no available tools" in out, out;
+    } finally {
+        plugins.cwd = saved_cwd;
+        plugins.reg = saved_reg;
+        shutil.rmtree(tmp_dir, ignore_errors=True);
+    }
+}
+
 test "agent tool specs register on a registry" {
     reg = create_registry();
     register_agent_tools(reg);
     assert "subagent" in reg.tools;
+    assert "background" in reg.tools["subagent"].parameters["properties"];
     for n in ["list_tasks", "create_task", "update_task", "delete_task"] {
         assert n not in reg.tools;
     }

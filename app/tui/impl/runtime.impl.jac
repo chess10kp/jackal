@@ -101,7 +101,22 @@ impl _tick_stream(app: LiveShell) {
             _push_turn(
                 app, "tool", "retry  " + note + "\n        " + str(data.get("message", ""))[:120]
             );
+        } elif kind == "steering" {
+            if app.queued_steer > 0 {
+                app.queued_steer -= 1;
+            }
+            if app.stream_full.strip() {
+                _finish_turn(app, app.stream_msg_id, "assistant", app.stream_full.rstrip());
+            } else {
+                app.messages = [m for m in app.messages if m.message_id != app.stream_msg_id];
+                _commit_messages(app);
+            }
+            _push_turn(app, "user", str(data.get("text", "")));
+            app.stream_full = "";
+            chunks_pending = False;
+            app.stream_msg_id = _push_turn(app, "assistant", "");
         } elif kind == "cancelled" {
+            _clear_queued_inputs(app);
             app.stream_full = app.stream_full + "\n[cancelled]";
             _finish_stream(app, app.stream_full);
             return;
@@ -133,9 +148,11 @@ impl _tick_stream(app: LiveShell) {
             msg = str(data.get("message", "unknown error"));
             _rewrite_turn(app, app.stream_msg_id, "assistant", "ERROR: " + msg[:400]);
             _finish_stream(app, "ERROR: " + msg[:400]);
+            _clear_queued_inputs(app);
             return;
         } elif kind == "__done__" {
             _finish_stream(app, str(data.get("answer", "")));
+            _start_next_queued(app);
             return;
         }
     }
@@ -150,8 +167,47 @@ impl _tick_stream(app: LiveShell) {
 impl _interrupt_turn(app: LiveShell) {
     if app.phase == "streaming" {
         cancel_active_turn();
+        _clear_queued_inputs(app);
         app.dirty = True;
         return;
     }
     app.running = False;
+}
+
+impl _queue_turn_input(app: LiveShell, text: str, follow_up: bool) {
+    enqueue_turn_input(text, follow_up);
+    if follow_up {
+        app.queued_follow += 1;
+    } else {
+        app.queued_steer += 1;
+    }
+    _push_turn(app, "tool", ("queued follow-up  " if follow_up else "queued steer  ") + text[:100]);
+    app.dirty = True;
+}
+
+impl _clear_queued_inputs(app: LiveShell) {
+    pending = app.queued_steer + app.queued_follow;
+    clear_turn_inputs();
+    app.queued_steer = 0;
+    app.queued_follow = 0;
+    if pending > 0 {
+        _push_turn(app, "tool", "dropped " + str(pending) + " queued message" + ("" if pending == 1 else "s"));
+        app.dirty = True;
+    }
+}
+
+impl _start_next_queued(app: LiveShell) -> bool {
+    text = take_next_input();
+    if not text {
+        app.queued_steer = 0;
+        app.queued_follow = 0;
+        return False;
+    }
+    if app.queued_steer > 0 {
+        app.queued_steer -= 1;
+    } elif app.queued_follow > 0 {
+        app.queued_follow -= 1;
+    }
+    _begin_assistant_reply(app, text);
+    return True;
 }
