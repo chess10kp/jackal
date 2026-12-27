@@ -114,3 +114,20 @@ P = pass, F = runtime or assertion failure, S = JS syntax error, I = invalid pat
 Standalone 17/21, same-family 11/18, cross-family 13/18. **Every paired outcome matched that executor alone on the same task** (24 shared passes, 12 shared failures; each standalone reused for three comparisons). The apparent cross-family advantage is entirely explained by executor mix here. Paired input averaged 65,300 tokens versus 32,194 for the four executors alone. No benefit observed from repeating the whole source for planning.
 
 Haiku's four Prompt patches all emitted the literal `"event"` instead of the start/end name. The brief used `{type:event,...}`; test more explicit wording before attributing this to capability. Luna's twelve failures included three malformed patches, three syntax errors and six runtime/assertion failures. Terra and Sonnet each passed 12/12 with and without planners. Test standalone Terra with targeted failure feedback next, rather than mandatory planning. Three related tasks cannot establish a general routing policy.
+
+## Repository trials with native Codex tools
+
+Same three Node extension-host behaviors, fresh complete historical `git archive` trees without Git history, issue briefs instead of source dumps or named files. Agents used workspace-write Codex CLI sessions to search, edit and run Node checks. No builds, API keys or paid credits. Codex weekly usage displayed 9% before and after (rounded, not evidence of zero consumption). Two trials ran concurrently. No product code from these archives was applied to Jackal.
+
+Compared Astra alone with Terra → fresh Terra repair on the same workspace with the failed assertion → Astra only if still failing. Both could iterate on their own tests during a session. Grading used external, network-disabled Node 22 process probes; all parents failed and references passed. All six final workspaces passed regrading and `check_surface.mjs`. These are targeted pass criteria, not proof of complete correctness. Terra implemented Prompt entirely in the shim; Astra's Tree workspace also retained a scratch probe.
+
+| Task | Policy | Hidden grades | Shell commands | Cached input | Uncached input | Output | CLI seconds |
+|---|---|---|---:|---:|---:|---:|---:|
+| Hooks | Terra | pass | 7 | 184887 | 17793 | 1582 | 46.22 |
+| Hooks | Astra | pass | 11 | 337447 | 22004 | 2673 | 83.62 |
+| Tree | Terra | fail → pass | 27 | 846304 | 42930 | 5399 | 152.64 |
+| Tree | Astra | pass | 11 | 351580 | 23806 | 3581 | 101.11 |
+| Prompt | Terra | pass | 7 | 175627 | 16692 | 1473 | 41.25 |
+| Prompt | Astra | pass | 16 | 497382 | 27986 | 4413 | 130.18 |
+
+Terra passed 2/3 initially. Tree emitted two unwanted prompt events; the diagnostic led to a successful repair. No escalation occurred, so this does not measure Astra recovery. Astra passed 3/3 initially. Including repair, Terra used 240.11 vs 314.91 summed CLI seconds and 8454 vs 10667 output tokens, but 1284233 vs 1260205 total input tokens. No established dollar or subscription savings. Test in-session repair versus fresh-session rediscovery next; the Tree repair reversed the speed advantage on that task. Results cover one subsystem and are not independent repetitions.
