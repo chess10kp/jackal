@@ -86,10 +86,9 @@ impl mcp_config_paths(cwd: str = "") -> list[str] {
     if agent_dir {
         paths.append(os.path.join(agent_dir, "mcp.json"));
     }
-    paths.append(os.path.join(home, ".pi", "agent", "mcp.json"));
     paths.append(os.path.join(home, ".jackal", "mcp.json"));
     base: str = os.path.abspath(cwd or os.getcwd());
-    for rel in [".mcp.json", os.path.join(".jackal", "mcp.json"), os.path.join(".pi", "mcp.json")] {
+    for rel in [".mcp.json", os.path.join(".jackal", "mcp.json")] {
         paths.append(os.path.join(base, str(rel)));
     }
     deduped: list[str] = [];
