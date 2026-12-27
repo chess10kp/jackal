@@ -18,6 +18,14 @@ glob PROVIDER_ROUTES: dict[str, dict[str, any]] = {
         "key_env": "OPENROUTER_API_KEY",
         "models": ["anthropic/claude-sonnet-5", "openai/gpt-5"],
     },
+    "anthropic": {
+        "description": "Anthropic (Claude Pro/Max)",
+        "base_url": "https://api.anthropic.com/v1",
+        "base_url_env": "",
+        "key_env": "ANTHROPIC_API_KEY",
+        "authType": "oauth",
+        "models": ["claude-sonnet-5", "claude-opus-5-6", "claude-haiku-4-5"],
+    },
     "deepseek": {
         "description": "DeepSeek API",
         "base_url": "https://api.deepseek.com/v1",

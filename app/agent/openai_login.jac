@@ -1,4 +1,4 @@
-"""ChatGPT browser sign-in with PKCE and a local callback server."""
+"""ChatGPT and Claude browser sign-in with PKCE and loopback callbacks."""
 
 import secrets;
 import base64;
@@ -22,6 +22,8 @@ obj LoginAttempt {
         client_id: str = "dynamic_agent_client",
         previous: dict[str, any] = {},
         callback: dict[str, str] = {},
+        claude: dict[str, str] = {},
+        pasted: str = "",
         new_account: bool = False,
         cancelled: bool = False,
         server: any = None;
@@ -47,6 +49,9 @@ def run_login(attempt: LoginAttempt);
 def cancel_login;
 
 def start_login(new_account: bool = False);
+def start_claude_login;
+def run_claude_login(attempt: LoginAttempt);
+def submit_claude_callback(value: str);
 
 def poll_login -> dict[str, any];
 

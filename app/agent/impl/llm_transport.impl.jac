@@ -67,8 +67,6 @@ impl Transport._record_usage(usage: dict[str, any], secs: float) {
 impl Transport._open_stream(
     url: str, headers: dict[str, str], body: dict[str, any]
 ) -> Iterator[dict[str, any]] {
-    calls: dict[int, dict[str, any]] = {};
-    usage_seen: dict[str, any] = {};
     started: float = time.time();
     req = urllib.request.Request(
         url,
@@ -77,6 +75,18 @@ impl Transport._open_stream(
         method="POST",
     );
     r: any = None;
+    def _lines(response: any) -> Iterator[str] {
+        while True {
+            raw: bytes = b"";
+            with released() {
+                raw = response.readline();
+            }
+            if not raw {
+                return;
+            }
+            yield raw.decode("utf-8", "replace").rstrip("\r\n");
+        }
+    }
     try {
         try {
             with released() {
@@ -101,67 +111,69 @@ impl Transport._open_stream(
             rhdrs[str(hk)] = str(hv);
         }
         self._notify_response(int(r.status), rhdrs);
-        while True {
-            raw: bytes = b"";
-            with released() {
-                raw = r.readline();
+        for chunk in self._parse_events(_lines(r)) {
+            if "usage" in chunk {
+                self._record_usage(chunk["usage"], time.time() - started);
             }
-            if not raw {
-                break;
-            }
-            line: str = raw.decode("utf-8", "replace").rstrip("\r\n");
-            if not line.startswith("data: ") {
-                continue;
-            }
-            payload: str = line[len("data: "):];
-            if payload == "[DONE]" {
-                break;
-            }
-            chunk: any = json.loads(payload);
-            if chunk.get("usage") {
-                usage_seen = dict(chunk["usage"]);
-            }
-            choices: any = chunk.get("choices") or [];
-            if not choices {
-                continue;
-            }
-            delta: any = choices[0].get("delta", {});
-            piece: any = delta.get("content");
-            if piece {
-                yield {"content": str(piece)};
-            }
-            for raw_tc in delta.get("tool_calls", []) {
-                tc: any = raw_tc;
-                idx = int(tc.get("index", 0));
-                acc = calls.get(idx);
-                if acc is None {
-                    acc = {
-                        "id": tc.get("id", ""),
-                        "type": "function",
-                        "function": {"name": "", "arguments": ""},
-                    };
-                    calls[idx] = acc;
-                }
-                fn: any = tc.get("function", {});
-                if fn.get("id") {
-                    acc["id"] = fn["id"];
-                }
-                if fn.get("name") {
-                    acc["function"]["name"] = str(acc["function"]["name"]) + str(fn["name"]);
-                }
-                if fn.get("arguments") {
-                    acc["function"]["arguments"] = str(acc["function"]["arguments"])
-                        + str(fn["arguments"]);
-                }
-            }
+            yield chunk;
         }
     } finally {
         if r is not None {
             r.close();
         }
     }
+}
+
+impl Transport._parse_events(lines: Iterator[str]) -> Iterator[dict[str, any]] {
+    calls: dict[int, dict[str, any]] = {};
+    usage_seen: dict[str, any] = {};
+    for line in lines {
+        if not line.startswith("data: ") {
+            continue;
+        }
+        payload: str = line[len("data: "):];
+        if payload == "[DONE]" {
+            break;
+        }
+        chunk: any = json.loads(payload);
+        if chunk.get("usage") {
+            usage_seen = dict(chunk["usage"]);
+        }
+        choices: any = chunk.get("choices") or [];
+        if not choices {
+            continue;
+        }
+        delta: any = choices[0].get("delta", {});
+        piece: any = delta.get("content");
+        if piece {
+            yield {"content": str(piece)};
+        }
+        for raw_tc in delta.get("tool_calls", []) {
+            tc: any = raw_tc;
+            idx = int(tc.get("index", 0));
+            acc = calls.get(idx);
+            if acc is None {
+                acc = {
+                    "id": tc.get("id", ""),
+                    "type": "function",
+                    "function": {"name": "", "arguments": ""},
+                };
+                calls[idx] = acc;
+            }
+            fn: any = tc.get("function", {});
+            if fn.get("id") {
+                acc["id"] = fn["id"];
+            }
+            if fn.get("name") {
+                acc["function"]["name"] = str(acc["function"]["name"]) + str(fn["name"]);
+            }
+            if fn.get("arguments") {
+                acc["function"]["arguments"] = str(acc["function"]["arguments"])
+                    + str(fn["arguments"]);
+            }
+        }
+    }
     if usage_seen {
-        self._record_usage(usage_seen, time.time() - started);
         yield {"usage": usage_seen};
     }
     if calls {
@@ -291,6 +303,9 @@ impl provider_for(model: str) -> str {
     if model.startswith("openai/") {
         return "openai";
     }
+    if model.startswith("anthropic/") {
+        return "anthropic";
+    }
     if model.startswith("openrouter/") {
         return "openrouter";
     }
@@ -321,6 +336,11 @@ impl credential_error(model: str) -> str {
         provider = provider_for(model);
         if provider == "openai" {
             return "" if configured_account() else "Use /login openai to continue with ChatGPT";
+        }
+        if provider == "anthropic" {
+            return ""
+                if provider_configured("anthropic")
+                else "Use /login anthropic (or set ANTHROPIC_API_KEY) to continue with Claude";
         }
         if provider == "ext" {
             return "";
@@ -354,18 +374,23 @@ impl make_transport(model: str = "", thinking: str = "", hook_bridge: any = None
     if provider == "ext" {
         provider = "openai_compat";
     }
-    route: dict[str, any] = PROVIDER_ROUTES[provider];
     prefix = provider + "/";
     stripped = model;
     if model.startswith(prefix) {
         stripped = model[len(prefix):];
     }
+    route: dict[str, any] = PROVIDER_ROUTES[provider];
     key_env = str(route.get("key_env", ""));
     api_key = os.environ.get(key_env, "") if key_env else "";
     base_url_env = str(route.get("base_url_env", ""));
     base_url = os.environ.get(base_url_env, str(route["base_url"]))
         if base_url_env
         else str(route["base_url"]);
+    if provider == "anthropic" {
+        return AnthropicTransport(
+            base_url=base_url, model=stripped, thinking=thinking, hook_bridge=hook_bridge
+        );
+    }
     if provider == "openai" {
         return ChatGPTTransport(
             model=stripped,
@@ -438,4 +463,246 @@ impl ChatGPTTransport.stream(
     yield from responses_stream(
         self.model, self.thinking, messages, tool_defs, self, self.account_key
     );
+}
+
+impl anthropic_messages(messages: list[dict[str, any]]) -> dict[str, any] {
+    system_parts: list[str] = [];
+    out: list[dict[str, any]] = [];
+    def _push(role: str, blocks: list[dict[str, any]]) {
+        if not blocks {
+            return;
+        }
+        if out and out[-1]["role"] == role {
+            out[-1]["content"].extend(blocks);
+        } else {
+            out.append({"role": role, "content": blocks});
+        }
+    }
+    def _blocks(content: any) -> list[dict[str, any]] {
+        if isinstance(content, str) {
+            return [{"type": "text", "text": content}] if content else [];
+        }
+        blocks: list[dict[str, any]] = [];
+        for part in (content if isinstance(content, list) else []) {
+            if not isinstance(part, dict) {
+                continue;
+            }
+            kind = str(part.get("type", ""));
+            if kind == "text" and part.get("text") {
+                blocks.append({"type": "text", "text": str(part["text"])});
+            } elif kind == "image_url" {
+                iu: any = part.get("image_url");
+                url = str(iu.get("url", "") if isinstance(iu, dict) else iu or "");
+                if url.startswith("data:") and ";base64," in url {
+                    pieces = url[5:].split(";base64,", 1);
+                    head = pieces[0];
+                    data = pieces[1];
+                    blocks.append({
+                        "type": "image",
+                        "source": {"type": "base64", "media_type": head, "data": data},
+                    });
+                } elif url {
+                    blocks.append({"type": "image", "source": {"type": "url", "url": url}});
+                }
+            }
+        }
+        return blocks;
+    }
+    for m in messages {
+        role = str(m.get("role", ""));
+        if role == "system" or role == "developer" {
+            text = " ".join([b["text"] for b in _blocks(m.get("content"))]);
+            if text {
+                system_parts.append(text);
+            }
+        } elif role == "tool" {
+            result: any = m.get("content");
+            _push("user", [{
+                "type": "tool_result",
+                "tool_use_id": str(m.get("tool_call_id", "")),
+                "content": _blocks(result) if isinstance(result, list) else str(result or ""),
+            }]);
+        } elif role == "assistant" {
+            blocks = _blocks(m.get("content"));
+            for tc in (m.get("tool_calls") or []) {
+                fn: any = tc.get("function", {}) if isinstance(tc, dict) else {};
+                args: any = {};
+                try {
+                    args = json.loads(str(fn.get("arguments") or "{}"));
+                } except Exception {
+                    args = {};
+                }
+                blocks.append({
+                    "type": "tool_use",
+                    "id": str(tc.get("id", "")),
+                    "name": str(fn.get("name", "")),
+                    "input": args if isinstance(args, dict) else {},
+                });
+            }
+            _push("assistant", blocks);
+        } else {
+            _push("user", _blocks(m.get("content")));
+        }
+    }
+    return {"system": "\n\n".join(system_parts), "messages": out};
+}
+
+impl anthropic_tools(tool_defs: list[dict[str, any]]) -> list[dict[str, any]] {
+    tools: list[dict[str, any]] = [];
+    for d in tool_defs {
+        fn: any = d.get("function", d) if isinstance(d, dict) else {};
+        if not isinstance(fn, dict) or not fn.get("name") {
+            continue;
+        }
+        tools.append({
+            "name": str(fn["name"]),
+            "description": str(fn.get("description", "") or ""),
+            "input_schema": fn.get("parameters") or {"type": "object", "properties": {}},
+        });
+    }
+    return tools;
+}
+
+impl anthropic_usage(usage: dict[str, any]) -> dict[str, any] {
+    fresh = int(usage.get("input_tokens", 0) or 0);
+    read = int(usage.get("cache_read_input_tokens", 0) or 0);
+    wrote = int(usage.get("cache_creation_input_tokens", 0) or 0);
+    return {
+        "prompt_tokens": fresh + read + wrote,
+        "completion_tokens": int(usage.get("output_tokens", 0) or 0),
+        "prompt_tokens_details": {"cached_tokens": read},
+    };
+}
+
+impl anthropic_parse(lines: Iterator[str]) -> Iterator[dict[str, any]] {
+    calls: dict[int, dict[str, any]] = {};
+    usage: dict[str, any] = {};
+    stopped: bool = False;
+    for line in lines {
+        if not line.startswith("data:") {
+            continue;
+        }
+        payload = line[5:].strip();
+        if not payload {
+            continue;
+        }
+        ev: any = json.loads(payload);
+        kind = str(ev.get("type", ""));
+        if kind == "error" {
+            err: any = ev.get("error") or {};
+            yield {
+                "error": "Claude "
+                    + str(err.get("type", "error"))
+                    + ": "
+                    + str(err.get("message", ""))
+            };
+            return;
+        } elif kind == "message_start" {
+            u: any = (ev.get("message") or {}).get("usage");
+            if isinstance(u, dict) {
+                usage.update(u as dict[str, any]);
+            }
+        } elif kind == "content_block_start" {
+            block: any = ev.get("content_block") or {};
+            if block.get("type") == "tool_use" {
+                calls[int(ev.get("index", 0))] = {
+                    "id": str(block.get("id", "")),
+                    "type": "function",
+                    "function": {"name": str(block.get("name", "")), "arguments": ""},
+                };
+            } elif block.get("type") == "text" and block.get("text") {
+                yield {"content": str(block["text"])};
+            }
+        } elif kind == "content_block_delta" {
+            delta: any = ev.get("delta") or {};
+            dkind = str(delta.get("type", ""));
+            if dkind == "text_delta" and delta.get("text") {
+                yield {"content": str(delta["text"])};
+            } elif dkind == "input_json_delta" {
+                acc = calls.get(int(ev.get("index", 0)));
+                if acc is not None {
+                    acc["function"]["arguments"] = str(acc["function"]["arguments"])
+                        + str(delta.get("partial_json", "") or "");
+                }
+            }
+        } elif kind == "message_delta" {
+            u2: any = ev.get("usage");
+            if isinstance(u2, dict) {
+                for (k, v) in u2.items() {
+                    if v is not None {
+                        usage[k] = v;
+                    }
+                }
+            }
+        } elif kind == "message_stop" {
+            stopped = True;
+            break;
+        }
+    }
+    if not stopped {
+        yield {"error": "Claude stream ended before message_stop"};
+        return;
+    }
+    if usage {
+        yield {"usage": anthropic_usage(usage)};
+    }
+    if calls {
+        ordered: list[dict[str, any]] = [];
+        for i in sorted([k for k in calls]) {
+            acc2 = calls[i];
+            if not acc2["function"]["arguments"] {
+                acc2["function"]["arguments"] = "{}";
+            }
+            ordered.append(acc2);
+        }
+        yield {"tool_calls": ordered};
+    }
+}
+
+impl AnthropicTransport._build_body(
+    messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
+) -> dict[str, any] {
+    conv = anthropic_messages(messages);
+    body: dict[str, any] = {
+        "model": self.model,
+        "max_tokens": ANTHROPIC_MAX_TOKENS,
+        "messages": conv["messages"],
+        "stream": True,
+    };
+    if conv["system"] {
+        body["system"] = conv["system"];
+    }
+    tools = anthropic_tools(tool_defs);
+    if tools {
+        body["tools"] = tools;
+    }
+    budget: int = ANTHROPIC_THINKING_BUDGETS.get(self.thinking.lower(), 0) if self.thinking else 0;
+    last: list[dict[str, any]] = conv["messages"];
+    fresh_turn = (
+        bool(last)
+        and last[-1]["role"] == "user"
+        and not any([b.get("type") == "tool_result" for b in last[-1]["content"]])
+    );
+    if budget and fresh_turn {
+        body["thinking"] = {"type": "enabled", "budget_tokens": budget};
+    }
+    return body;
+}
+
+impl AnthropicTransport.stream(
+    messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
+) -> Iterator[dict[str, any]] {
+    headers: dict[str, str] = {};
+    try {
+        headers = anthropic_headers();
+    } except ValueError as e {
+        yield {"error": str(e) or "Use /login anthropic to continue with Claude"};
+        return;
+    }
+    url = self.base_url.rstrip("/") + "/messages";
+    yield from self._open_stream(url, headers, self._build_body(messages, tool_defs));
+}
+
+impl AnthropicTransport._parse_events(lines: Iterator[str]) -> Iterator[dict[str, any]] {
+    yield from anthropic_parse(lines);
 }

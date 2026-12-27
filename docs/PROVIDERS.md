@@ -8,14 +8,20 @@ when that is unset.
 
 | File | Contents |
 |------|----------|
-| `auth.json` | API keys saved by `/login PROVIDER`. |
+| `auth.json` | Provider API keys and Claude OAuth credentials. |
 | `openai-accounts.json` | ChatGPT sign-ins made with `/login openai` (see [`OPENAI-ACCOUNT-LOGIN.md`](../OPENAI-ACCOUNT-LOGIN.md)). |
 | `models.json` | Optional. `providers.openai.baseUrl` becomes `OPENAI_COMPAT_BASE`. |
 
 ## `/login`
 
 `/login` lists providers with `✓` for the ones that already have a credential.
-`/login PROVIDER` asks for an API key and saves it, replacing any earlier one.
+`/login anthropic` opens Claude Pro/Max sign-in. Approve in the browser.
+If the browser can't reach the terminal's machine, paste the final redirect URL
+or authorization code into the masked login prompt. Press Esc to cancel.
+Choose an `anthropic/` model with `/model`. Jackal refreshes the sign-in
+automatically; if the grant expires, run `/login anthropic` again.
+
+For API-key providers, `/login PROVIDER` asks for a key and saves it.
 `/login openai` signs in with ChatGPT in the browser. `/logout PROVIDER` removes
 the stored credential.
 

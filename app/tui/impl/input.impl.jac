@@ -27,7 +27,13 @@ impl _handle_picker_key(app: LiveShell, key: str) {
     if str(p.get("mode", "select")) == "input" {
         draft = str(p.get("draft", ""));
         if key == "enter" {
-            if title == "LOGIN" {
+            if title == "LOGIN" and p.get("providerId") == "anthropic" {
+                if draft.strip() {
+                    submit_claude_callback(draft.strip());
+                    p["draft"] = "";
+                    app.dirty = True;
+                }
+            } elif title == "LOGIN" {
                 _complete_api_key_login(app, str(p.get("providerId", "")), draft.strip());
             } else {
                 _close_picker(app);

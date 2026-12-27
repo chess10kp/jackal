@@ -64,7 +64,8 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
     if str(p.get("mode", "select")) == "input" {
         draft = str(p.get("draft", ""));
         if title == "LOGIN" {
-            shown = ("*" * len(draft)) if draft else "(paste API key)";
+            hint = "(paste redirect URL or code)" if p.get("providerId") == "anthropic" else "(paste API key)";
+            shown = ("*" * len(draft)) if draft else hint;
             out.append(truncate_text("  " + str(p.get("providerId", "")), width, ellipsis="…"));
         } else {
             shown = draft or "(type a value)";
