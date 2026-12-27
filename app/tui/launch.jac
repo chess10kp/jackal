@@ -7,7 +7,7 @@ with entry:__main__ {
     if len(sys.argv) > 1 {
         arg = sys.argv[1];
         if len(sys.argv) == 2 and arg in ("--version", "-V") {
-            print("jackal 0.1.0");
+            print("jackal 0.2.1");
         } elif len(sys.argv) == 2 and arg in ("--help", "-h") {
             print("Usage: jackal [--help | --version]");
             print("Run without arguments to open the interactive terminal. Type / for commands.");
