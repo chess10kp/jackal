@@ -131,3 +131,22 @@ Compared Astra alone with Terra → fresh Terra repair on the same workspace wit
 | Prompt | Astra | pass | 16 | 497382 | 27986 | 4413 | 130.18 |
 
 Terra passed 2/3 initially. Tree emitted two unwanted prompt events; the diagnostic led to a successful repair. No escalation occurred, so this does not measure Astra recovery. Astra passed 3/3 initially. Including repair, Terra used 240.11 vs 314.91 summed CLI seconds and 8454 vs 10667 output tokens, but 1284233 vs 1260205 total input tokens. No established dollar or subscription savings. Test in-session repair versus fresh-session rediscovery next; the Tree repair reversed the speed advantage on that task. Results cover one subsystem and are not independent repetitions.
+
+## SWE-bench Lite: matched diagnostic repair
+
+Three [Django test-split issues](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Lite) selected for substantial changes, not a random sample. Used full base-commit source archives, original issue text and workspace-write Codex CLI tools. Graded only `django/` over clean base trees with upstream `test_patch` applied. Ran affected Django modules in network-disabled containers (Python 3.11, SQLite, parallelism 1). This is a local diagnostic experiment, **not a leaderboard score**: agents got hidden failure excerpts after the first pass. All three parents failed, all three gold patches passed. No test edits from agents counted.
+
+- `django__django-11019` media ordering: `forms_tests.tests.test_media`, `admin_inlines.tests`, `admin_widgets.test_autocomplete_widget` (80 tests, 6 skipped). All repairs failed. Remaining failure counts: resumed 8, fresh 3, compact 3, Astra 1. Astra's remaining failure was warning text: expected both conflicting lists, got individual items.
+- `django__django-13265` migration ordering for `_order`: `migrations.test_autodetector` (126 tests). All repairs passed.
+- `django__django-16820` squashing `index_together` into indexes: `migrations.test_optimizer` and `migrations.test_autodetector` (217 tests). All repairs passed. Some pre-fix assertions conflict with the updated expectations.
+
+Both Terra and Astra initially passed 0/3 despite running repository tests. Each Terra attempt was shared: copy identical failed workspace twice before resuming the original thread. Each arm received up to five failure excerpts (950 characters each). Fresh sessions got the issue again; compact also received changed paths and the previous final report capped together at 1,800 characters, not a model-generated summary. After the initial Astra-only control, gave Astra a matched fresh repair on its own failed patch and diagnostics. No further attempts. 18 CLI invocations, not 24 independent runs.
+
+| Policy including initial work | Passed | Uncached input | Cached input | Output | Shell commands | Summed CLI seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Terra resumed | 2/3 | 64368 | 1087892 | 9787 | 42 | 305.29 |
+| Terra fresh | 2/3 | 89751 | 995354 | 9472 | 45 | 288.36 |
+| Terra compact | 2/3 | 90660 | 1081031 | 9814 | 47 | 299.68 |
+| Astra fresh | 2/3 | 80588 | 950659 | 9751 | 43 | 359.80 |
+
+Checked resumed `turn.completed` totals against all three session logs: cumulative, so never add first-turn tokens again. CLI time and command counts are incremental. Weekly Codex usage read 9% → 11%, no credit balance. This is account-level, not per-arm pricing. Resume traded 25,383 fewer uncached tokens for 92,538 additional cached tokens versus fresh. Fresh was fastest in this sample. Compact showed no advantage. Compare with non-oracle diagnostics from agent-authored reproductions before shipping an automatic retry policy.
