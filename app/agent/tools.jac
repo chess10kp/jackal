@@ -3,12 +3,17 @@
 import from osprey.core.edit { apply_edit }
 import os;
 import subprocess;
+import signal;
+import time;
 import tempfile;
 import shutil;
 import fnmatch;
 import re;
 import hashlib;
 import threading;
+def _kill_group(proc: any);
+def _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]);
+def _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None, limit: int) -> tuple[str, int, str];
 
 glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
      _EDIT_LOCK: any = session_lock(),

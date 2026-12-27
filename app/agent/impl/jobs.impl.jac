@@ -260,71 +260,14 @@ impl shutdown_jobs {
     }
 }
 
-impl _kill_group(proc: any) {
-    try {
-        os.killpg(proc.pid, signal.SIGTERM);
-    } except OSError {}
-    try {
-        with released() {
-            proc.wait(timeout=2);
-        }
-        return;
-    } except subprocess.TimeoutExpired {}
-    try {
-        os.killpg(proc.pid, signal.SIGKILL);
-    } except OSError {}
-    try {
-        with released() {
-            proc.wait(timeout=2);
-        }
-    } except subprocess.TimeoutExpired {}
-}
-
 impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = None) -> str {
-    proc = subprocess.Popen(
-        cmd,
-        shell=True,
-        cwd=cwd,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-        env=_jac_child_env()
-    );
-    chunks: list[bytes] = [];
-    state: dict[str, int] = {"size": 0, "dropped": 0};
-    reader = start_session_thread(_drain_output, (proc.stdout, chunks, state), "jackal-output");
-    deadline = time.monotonic() + timeout_secs if timeout_secs > 0 else None;
-    outcome = "";
-    while proc.poll() is None {
-        if cancel is not None and cancel.cancelled {
-            outcome = "cancelled";
-            _kill_group(proc);
-            break;
-        }
-        if deadline is not None and time.monotonic() >= deadline {
-            outcome = "timeout";
-            _kill_group(proc);
-            break;
-        }
-        pause(0.05);
-    }
-    try {
-        os.killpg(proc.pid, signal.SIGKILL);
-    } except OSError {}
-    join_thread(reader, 2.0);
-    proc.stdout.close();
-    text = b"".join(chunks).decode("utf-8", "replace");
-    if state["dropped"] {
-        text += f"\n...[output truncated, {state['dropped']} bytes dropped]";
-    }
+    (outcome, code, text) = _capture_command(cmd, timeout_secs, cancel, cwd, MAX_COMMAND_OUTPUT);
     if outcome == "timeout" {
         raise TimeoutError(f"command timed out after {timeout_secs}s\n{text}");
     }
     if outcome == "cancelled" {
         return text;
     }
-    code = proc.returncode;
     if code != 0 {
         raise RuntimeError(f"exit code {code}\n{text}");
     }
@@ -334,23 +277,6 @@ impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = No
 impl submit_command(cmd: str, timeout_secs: int = 120) -> str {
     label = cmd if len(cmd) <= 80 else cmd[:77] + "...";
     return submit_job(label, functools.partial(_run_command, cmd, timeout_secs));
-}
-
-impl _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]) {
-    while True {
-        with released() {
-            data = stream.read1(65536);
-        }
-        if not data {
-            return;
-        }
-        room = max(0, MAX_COMMAND_OUTPUT - state["size"]);
-        if room > 0 {
-            chunks.append(data[:room]);
-            state["size"] += min(room, len(data));
-        }
-        state["dropped"] += max(0, len(data) - room);
-    }
 }
 
 impl _feed(kind: str, job_id: str, text: str) {
