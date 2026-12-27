@@ -13,7 +13,8 @@ or npm modules are linked into the executable.
 Press **Enter** to steer the current task after the current tool batch, or
 **Alt+Enter** to queue a separate follow-up. If the model finishes before it
 can take a correction, Jackal runs it before the follow-ups. Interrupting
-the turn clears queued input.
+the turn with **Esc** or **Ctrl+C** clears queued input and stops the
+foreground shell process group. Shell tools cannot read your keystrokes.
 
 Independent reads and subagents in one model response can run concurrently
 (up to four at a time). Writes and foreground shell calls run in order.

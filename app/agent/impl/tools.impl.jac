@@ -469,29 +469,96 @@ impl list_dir(path: str) -> str {
     return "\n".join(out[:500]);
 }
 
-impl run_command(cmd: str, timeout_secs: int = 120) -> str {
+impl _kill_group(proc: any) {
     try {
-        workdir = get_tool_workspace() or None;
-        child_env = _jac_child_env();
+        os.killpg(proc.pid, signal.SIGTERM);
+    } except OSError {}
+    try {
         with released() {
-            r = subprocess.run(
-                cmd,
-                shell=True,
-                cwd=workdir,
-                capture_output=True,
-                text=True,
-                timeout=timeout_secs if timeout_secs > 0 else 120,
-                env=child_env,
-            );
+            proc.wait(timeout=2);
         }
-    } except subprocess.TimeoutExpired {
-        return f"ERROR: command timed out after {timeout_secs}s";
+        return;
+    } except subprocess.TimeoutExpired {}
+    try {
+        os.killpg(proc.pid, signal.SIGKILL);
+    } except OSError {}
+    try {
+        with released() {
+            proc.wait(timeout=2);
+        }
+    } except subprocess.TimeoutExpired {}
+}
+
+impl _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None, limit: int) -> tuple[str, int, str] {
+    proc = subprocess.Popen(
+        cmd,
+        shell=True,
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        env=_jac_child_env()
+    );
+    chunks: list[bytes] = [];
+    state: dict[str, int] = {"size": 0, "dropped": 0, "limit": limit};
+    reader = start_session_thread(_drain_output, (proc.stdout, chunks, state), "jackal-output");
+    deadline = time.monotonic() + timeout_secs if timeout_secs > 0 else None;
+    outcome = "";
+    while proc.poll() is None {
+        if cancel is not None and cancel.cancelled {
+            outcome = "cancelled";
+            _kill_group(proc);
+            break;
+        }
+        if deadline is not None and time.monotonic() >= deadline {
+            outcome = "timeout";
+            _kill_group(proc);
+            break;
+        }
+        pause(0.05);
     }
-    out = (r.stdout or "") + (r.stderr or "");
-    if len(out) > MAX_TOOL_OUTPUT {
-        out = out[:MAX_TOOL_OUTPUT] + "\n... [truncated]";
+    try {
+        os.killpg(proc.pid, signal.SIGKILL);
+    } except OSError {}
+    join_thread(reader, 2.0);
+    proc.stdout.close();
+    text = b"".join(chunks).decode("utf-8", "replace");
+    if state["dropped"] {
+        text += f"\n...[output truncated, {state['dropped']} bytes dropped]";
     }
-    return f"exit={r.returncode}\n{out.strip()}";
+    return (outcome, proc.returncode, text);
+}
+
+impl _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]) {
+    while True {
+        with released() {
+            data = stream.read1(65536);
+        }
+        if not data {
+            return;
+        }
+        room = max(0, state["limit"] - state["size"]);
+        if room > 0 {
+            chunks.append(data[:room]);
+            state["size"] += min(room, len(data));
+        }
+        state["dropped"] += max(0, len(data) - room);
+    }
+}
+
+impl run_command(cmd: str, timeout_secs: int = 120) -> str {
+    seconds = timeout_secs if timeout_secs > 0 else 120;
+    (outcome, code, text) = _capture_command(
+        cmd, seconds, getattr(_TOOL_SCOPE, "cancel", None), get_tool_workspace() or None, MAX_TOOL_OUTPUT
+    );
+    if outcome == "timeout" {
+        return f"ERROR: command timed out after {seconds}s";
+    }
+    if outcome == "cancelled" {
+        return "ERROR: cancelled by user";
+    }
+    return f"exit={code}\n{text.strip()}";
 }
 
 impl _jac_child_env -> dict[str, str] {

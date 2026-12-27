@@ -83,7 +83,7 @@ graph import {
     agent.sync ++> agent.extension_packages { released }
     agent.sync ++> agent.fusion { session_lock }
     agent.sync ++> agent.interactions { session_lock }
-    agent.sync ++> agent.jobs { released, pause, start_session_thread, join_thread, session_lock, session_event }
+    agent.sync ++> agent.jobs { released, start_session_thread, join_thread, session_lock, session_event }
     agent.sync ++> agent.language_server { released, pause, start_session_thread, session_lock, session_event }
     agent.sync ++> agent.llm_loop { pause, start_session_thread, join_thread }
     agent.sync ++> agent.llm_transport { released }
@@ -103,7 +103,7 @@ graph import {
     agent.sync ++> agent.session_lifecycle { pause, start_session_thread, join_thread }
     agent.sync ++> agent.session_state { SessionThread }
     agent.sync ++> agent.sse_test_server { released, held, start_session_thread }
-    agent.sync ++> agent.tools { released, let_others_run, session_lock }
+    agent.sync ++> agent.tools { released, let_others_run, session_lock, pause, start_session_thread, join_thread }
     agent.sync ++> agent.web_tools { released }
     agent.sync ++> agent.worktrees { released }
     agent.sync ++> e2e.harness { released, pause, start_session_thread, session_lock }
@@ -120,7 +120,7 @@ graph import {
     agent.extension_packages ++> agent.session_commands { package_command }
     agent.extensions ++> agent.extension_packages { ExtensionDecl }
     include agent.extension_packages ++> agent.pi_extensions { pi_extension_entry, PI_EXTENSION_SUFFIXES, installed_package_decls }
-    agent.tools ++> agent.llm_loop { get_tool_workspace, set_tool_workspace }
+    agent.tools ++> agent.llm_loop { get_tool_workspace, set_tool_workspace, _TOOL_SCOPE }
     agent.path_guard ++> agent.tools { path_inside }
     agent.path_guard ++> agent.worktrees { path_inside }
     agent.path_guard ++> agent.selective_commit { path_inside }
@@ -194,7 +194,7 @@ graph import {
     agent.json_pretty ++> agent.sessions_core { json_pretty }
     agent.json_pretty ++> agent.tasks { json_pretty }
     agent.turn_control ++> agent.jobs { TurnCancel }
-    agent.tools ++> agent.jobs { _jac_child_env }
+    agent.tools ++> agent.jobs { _capture_command }
     agent.turn_control ++> agent.agent_tools { TurnCancel }
     include agent.turn_control ++> agent.llm_loop { TurnCancel }
     agent.jobs ++> agent.agent_tools { submit_job, send_job_message, post_to_parent, job_progress }

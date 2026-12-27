@@ -1,14 +1,11 @@
 """Background jobs: a bounded pool, cancellation, messages and commands."""
 
-import os;
 import json;
 import uuid;
 import time;
-import signal;
 import queue;
 import functools;
 import operator;
-import subprocess;
 
 glob MAX_CONCURRENT_JOBS: int = 4,
      MAX_RETAINED_FINISHED: int = 50,
@@ -67,7 +64,5 @@ def take_job_events -> list[tuple[str, str, str]];
 def jobs_summary -> str;
 def jobs_chip -> str;
 def steer_with_jobs(base: any) -> any;
-def _kill_group(proc: any);
-def _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]);
 def _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = None) -> str;
 def submit_command(cmd: str, timeout_secs: int = 120) -> str;
