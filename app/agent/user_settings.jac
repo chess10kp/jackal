@@ -1,4 +1,4 @@
-"""Persistent user and project settings for model, thinking level, and max turns with CLI and environment precedence."""
+"""User and project settings, with their order of precedence."""
 
 import os;
 import json;

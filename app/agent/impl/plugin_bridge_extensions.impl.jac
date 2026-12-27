@@ -192,7 +192,7 @@ impl load_extension_path(
 impl unload_extension(bridge: PluginBridge, reg: ToolRegistry, extension_id: str) -> int {
     removed = unregister_extension(reg, extension_id);
     dead: list[str] = [];
-    for n in list(bridge.commands.keys()) {
+    for n in [k for k in bridge.commands] {
         if bridge.commands[n].get("extension_id") == extension_id {
             dead.append(n);
         }
@@ -205,17 +205,17 @@ impl unload_extension(bridge: PluginBridge, reg: ToolRegistry, extension_id: str
         for t in bridge.md_transformers
         if t.get("extension_id") != extension_id
     ];
-    for pn in list(bridge.providers.keys()) {
+    for pn in [k for k in bridge.providers] {
         if bridge.providers[pn].get("extension_id") == extension_id {
             bridge.providers.pop(pn, None);
         }
     }
-    for sk in list(bridge.shortcuts.keys()) {
+    for sk in [k for k in bridge.shortcuts] {
         if bridge.shortcuts[sk].get("extension_id") == extension_id {
             bridge.shortcuts.pop(sk, None);
         }
     }
-    for lid in list(bridge.labels.keys()) {
+    for lid in [k for k in bridge.labels] {
         if bridge.labels[lid].get("extension_id") == extension_id {
             bridge.labels.pop(lid, None);
         }
@@ -240,20 +240,20 @@ impl unload_extension(bridge: PluginBridge, reg: ToolRegistry, extension_id: str
         }
         dead_cmds = [
             n
-            for n in list(h.command_handlers.keys())
+            for n in [k for k in h.command_handlers]
             if h.command_handlers[n].get("owner") == extension_id
         ];
         for n in dead_cmds {
             del h.command_handlers[n];
         }
         h.md_transformers = [t for t in h.md_transformers if t.get("extension_id") != extension_id];
-        for pn in list(h.providers.keys()) {
+        for pn in [k for k in h.providers] {
             if h.providers[pn].get("owner") == extension_id {
                 h.providers.pop(pn, None);
             }
         }
         for table in (h.message_renderers, h.entry_renderers) {
-            for rn in list(table.keys()) {
+            for rn in [k for k in table] {
                 r: any = table[rn];
                 if isinstance(r, dict) and r.get("owner") == extension_id {
                     table.pop(rn, None);

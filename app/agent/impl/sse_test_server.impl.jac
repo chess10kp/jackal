@@ -1,4 +1,10 @@
 impl _SSEHandler.do_POST {
+    with held() {
+        self._answer();
+    }
+}
+
+impl _SSEHandler._answer {
     length: int = int(self.headers.get("Content-Length", "0"));
     if length {
         self.rfile.read(length);
@@ -27,11 +33,16 @@ impl _SSEHandler.do_POST {
 
 impl _SSEHandler.log_message(format: str, *args: any) {}
 
+impl _serve(srv: ThreadingHTTPServer) {
+    with released() {
+        srv.serve_forever(0.01);
+    }
+}
+
 impl make_sse_server(mode: str = "ok") -> ThreadingHTTPServer {
     _sse_mode[0] = mode;
     _sse_posts[0] = 0;
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _SSEHandler);
-    t = threading.Thread(target=srv.serve_forever, args=(0.01,), daemon=True);
-    t.start();
+    start_session_thread(_serve, (srv, ), "sse-server");
     return srv;
 }

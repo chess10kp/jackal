@@ -1,4 +1,4 @@
-"""Env-configured structured JSONL logging with level filtering, safe payload truncation, and log file parsing."""
+"""Structured JSONL debug log, configured by the environment."""
 
 import os;
 import json;

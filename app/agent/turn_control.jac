@@ -1,4 +1,4 @@
-"""Cancellation shared by model turns and jobs. Only foreground turns consume steering input."""
+"""Cancellation shared by turns and jobs; only turns take steering."""
 
 obj TurnCancel {
     has turn_id: str = "",

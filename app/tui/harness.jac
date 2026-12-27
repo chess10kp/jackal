@@ -1,4 +1,4 @@
-"""Test harness that drives the Jackal TUI in an emulated terminal with mock models, temp projects, and waits."""
+"""Drives the TUI in an emulated terminal, with mock models."""
 
 import from osprey.ui.emulated_terminal { EmulatedTerminal }
 import os;

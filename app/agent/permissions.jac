@@ -1,10 +1,9 @@
-"""User-only tool permissions over final argument values, with serialized one-call approval."""
+"""The user's tool permissions, with one-call approval."""
 
 import fnmatch;
 import json;
-import threading;
 
-glob _APPROVAL_LOCK: any = threading.Lock(),
+glob _APPROVAL_LOCK: any = session_lock(),
      _ACTIONS: list[str] = ["allow", "ask", "deny"];
 
 obj ToolPolicy {

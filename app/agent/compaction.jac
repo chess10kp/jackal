@@ -1,4 +1,4 @@
-"""Auto-compaction config loading and threshold checks, plus mechanical and LLM-based conversation summarization."""
+"""Decides when to compact a conversation, and summarizes it."""
 
 import json;
 import os;

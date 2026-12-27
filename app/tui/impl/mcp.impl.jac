@@ -4,13 +4,13 @@ impl mcp_window_rows(
     rows: list[str] = [];
     ids: list[str] = [];
     declared: dict[str, bool] = {};
-    for name in sorted(specs) {
+    for name in sorted([k for k in specs]) {
         declared[str(name)] = True;
     }
-    for name in sorted(status) {
+    for name in sorted([k for k in status]) {
         declared.setdefault(str(name), True);
     }
-    for name in sorted(declared) {
+    for name in sorted([k for k in declared]) {
         sname: str = str(name);
         st: dict[str, any] = status.get(sname, {})
             if isinstance(status.get(sname, {}), dict)

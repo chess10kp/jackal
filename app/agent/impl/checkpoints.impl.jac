@@ -62,9 +62,11 @@ impl _generate_description(messages: list[dict[str, any]]) -> str {
 
 impl _git_commit_hash(cwd: str) -> str | None {
     try {
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True, timeout=5
-        );
+        with released() {
+            result = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True, timeout=5
+            );
+        }
     } except Exception as exc {
         log_debug("checkpoints.git_head", "git rev-parse failed", {"cwd": cwd, "error": str(exc)});
         return None;
@@ -78,20 +80,24 @@ impl _git_commit_hash(cwd: str) -> str | None {
 impl get_modified_files(cwd: str) -> list[str] {
     all_files: list[str] = [];
     try {
-        modified = subprocess.run(
-            ["git", "diff", "--name-only", "HEAD"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        );
-        untracked = subprocess.run(
-            ["git", "ls-files", "--others", "--exclude-standard"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        );
+        with released() {
+            modified = subprocess.run(
+                ["git", "diff", "--name-only", "HEAD"],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            );
+        }
+        with released() {
+            untracked = subprocess.run(
+                ["git", "ls-files", "--others", "--exclude-standard"],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            );
+        }
         mod_files: list[str] = [];
         if modified.returncode == 0 {
             mod_files = [f for f in modified.stdout.strip().split("\n") if f];
@@ -213,7 +219,7 @@ impl create_checkpoint(
         "name": checkpoint_name,
         "timestamp": now,
         "messageCount": len(messages),
-        "filesChanged": list(file_snapshots.keys()),
+        "filesChanged": [k for k in file_snapshots],
         "provider": {"name": provider, "model": model},
         "description": _generate_description(messages),
         "gitCommitHash": _git_commit_hash(cwd),

@@ -106,7 +106,10 @@ impl TuiSession._read_loop {
     dec: any = codecs.getincrementaldecoder("utf-8")("replace");
     while self.alive {
         try {
-            chunk: bytes = os.read(self.master_fd, 65536);
+            chunk: bytes = b"";
+            with released() {
+                chunk = os.read(self.master_fd, 65536);
+            }
         } except OSError {
             break;
         }
@@ -134,7 +137,7 @@ impl TuiSession.send(data: str) {
 impl TuiSession.type_text(text: str, delay_s: float = 0.005) {
     for ch in text {
         self.send(ch);
-        time.sleep(delay_s);
+        pause(delay_s);
     }
 }
 
@@ -170,7 +173,7 @@ impl TuiSession.wait_for(needle: str, timeout_s: float = 60.0) -> str {
         if not self.alive and self.proc.poll() is not None {
             break;
         }
-        time.sleep(0.05);
+        pause(0.05);
     }
     raise AssertionError(
         "timed out waiting for "
@@ -192,7 +195,7 @@ impl TuiSession.wait_gone(needle: str, timeout_s: float = 30.0) -> str {
         if not self.alive and self.proc.poll() is not None {
             break;
         }
-        time.sleep(0.05);
+        pause(0.05);
     }
     raise AssertionError(
         "timed out waiting for "
@@ -206,7 +209,9 @@ impl TuiSession.wait_gone(needle: str, timeout_s: float = 30.0) -> str {
 
 impl TuiSession.wait_exit(timeout_s: float = 30.0) -> int | None {
     try {
-        return int(self.proc.wait(timeout=timeout_s));
+        with released() {
+            return int(self.proc.wait(timeout=timeout_s));
+        }
     } except subprocess.TimeoutExpired {
         return None;
     }
@@ -218,7 +223,9 @@ impl TuiSession.close {
             os.killpg(int(self.proc.pid), 15);
         } except Exception {}
         try {
-            self.proc.wait(timeout=10);
+            with released() {
+                self.proc.wait(timeout=10);
+            }
         } except Exception {
             try {
                 os.killpg(int(self.proc.pid), 9);
@@ -282,11 +289,10 @@ impl spawn_tui(
         master_fd=master_fd,
         screen=EmulatedTerminal(cols, rows),
         raw=[],
-        lock=threading.Lock(),
+        lock=session_lock(),
         alive=True,
     );
-    sess.reader = threading.Thread(target=sess._read_loop, daemon=True);
-    sess.reader.start();
+    sess.reader = start_session_thread(sess._read_loop, (), "tui-reader");
     try {
         sess.wait_for("\u203a", boot_timeout_s);
     } except AssertionError {

@@ -1,4 +1,4 @@
-"""Boots, steps, renders, and shuts down the live interactive terminal shell that drives Jackal's TUI session."""
+"""Boots, steps, renders and shuts down the TUI."""
 
 import from osprey.ui.input { InputNormalizer }
 import from osprey.ui.renderer { create_renderer }
@@ -9,7 +9,6 @@ import from osprey.ui.transcript { bind_transcript, set_follow_tail }
 import sys;
 import os;
 import queue;
-import threading;
 import json;
 def create_live_shell(term: Terminal | None = None) -> LiveShell;
 def boot_tui(term: Terminal | None = None) -> LiveShell;

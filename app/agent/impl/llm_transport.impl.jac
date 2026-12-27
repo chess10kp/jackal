@@ -79,14 +79,20 @@ impl Transport._open_stream(
     r: any = None;
     try {
         try {
-            r = urllib.request.urlopen(req, timeout=300.0);
+            with released() {
+                r = urllib.request.urlopen(req, timeout=300.0);
+            }
         } except urllib.error.HTTPError as e {
             hdrs: dict[str, str] = {};
             for (hk, hv) in e.headers.items() {
                 hdrs[str(hk)] = str(hv);
             }
             self._notify_response(int(e.code), hdrs);
-            detail = e.read().decode("utf-8", "replace")[:400];
+            detail_raw: bytes = b"";
+            with released() {
+                detail_raw = e.read();
+            }
+            detail = detail_raw.decode("utf-8", "replace")[:400];
             yield {"error": f"HTTP {e.code}: {detail}"};
             return;
         }
@@ -96,7 +102,10 @@ impl Transport._open_stream(
         }
         self._notify_response(int(r.status), rhdrs);
         while True {
-            raw: bytes = r.readline();
+            raw: bytes = b"";
+            with released() {
+                raw = r.readline();
+            }
             if not raw {
                 break;
             }
@@ -157,7 +166,7 @@ impl Transport._open_stream(
     }
     if calls {
         ordered: list[dict[str, any]] = [];
-        for i in sorted(calls) {
+        for i in sorted([k for k in calls]) {
             ordered.append(calls[i]);
         }
         yield {"tool_calls": ordered};

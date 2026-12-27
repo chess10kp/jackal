@@ -1,0 +1,28 @@
+name: Setup neojac
+description: Install the pinned neojac release and ripgrep, and the app's packages
+inputs:
+  version:
+    default: "0.8.4"
+  sha256:
+    default: "2fb664d2718c0951459ccbc1e91a418afa3189eac8dc26042b5adba0f3d561de"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA256: ${{ inputs.sha256 }}
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -yq ripgrep
+        curl -fsSL --retry 3 -o /tmp/neojac.gz \
+          "https://github.com/jaseci-labs/neojac/releases/download/v$VERSION/neojac-$VERSION-linux-x86_64.gz"
+        echo "$SHA256  /tmp/neojac.gz" | sha256sum -c
+        mkdir -p "$HOME/.local/bin"
+        gzip -dc /tmp/neojac.gz > "$HOME/.local/bin/neojac"
+        chmod 755 "$HOME/.local/bin/neojac"
+        rm /tmp/neojac.gz
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    - shell: bash
+      working-directory: app
+      run: neojac install --frozen

@@ -1,4 +1,4 @@
-"""Manage Jackal's detached Git checkouts without changing the process working directory."""
+"""Detached Git checkouts, without changing the working directory."""
 
 import os;
 import re;

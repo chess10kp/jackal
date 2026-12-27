@@ -1,4 +1,4 @@
-"""Manages agent conversation sessions, including creation, persistence, and restoration of session state."""
+"""Creates, saves and restores conversation sessions."""
 
 import re;
 

@@ -150,12 +150,19 @@ impl _fetch_route_models(route: dict[str, any]) -> list[str] {
             headers["Authorization"] = "Bearer " + api_key;
         }
         req = urllib.request.Request(url, headers=headers);
-        r: any = urllib.request.urlopen(req, timeout=5.0);
+        r: any = None;
+        with released() {
+            r = urllib.request.urlopen(req, timeout=5.0);
+        }
         try {
             if int(r.status) != 200 {
                 return [];
             }
-            return _parse_models_payload(json.loads(r.read().decode("utf-8")));
+            raw: bytes = b"";
+            with released() {
+                raw = r.read();
+            }
+            return _parse_models_payload(json.loads(raw.decode("utf-8")));
         } finally {
             r.close();
         }
@@ -248,7 +255,7 @@ impl _schedule_catalog_refresh(provider: str) {
         return;
     }
     _CATALOG_REFRESHING[provider] = True;
-    flow _refresh_one(provider);
+    start_session_thread(_refresh_one, (provider, ), "jackal-catalog");
 }
 
 impl invalidate_openai_catalog {

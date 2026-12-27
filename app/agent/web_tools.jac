@@ -1,11 +1,10 @@
-"""Web search and fetch tools with SSRF-safe URL validation, redirect checks, and HTML-to-text extraction."""
+"""Web search and fetch, guarded against private hosts."""
 
 import re;
 import json;
 import html;
 import os;
 import socket;
-import threading;
 import ipaddress;
 import urllib.parse;
 import urllib.request;

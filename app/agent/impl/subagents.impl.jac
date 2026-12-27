@@ -240,7 +240,7 @@ impl _agent_sort_key(agent: dict[str, any]) -> str {
 }
 
 impl list_subagents(cwd: str, agent_dir: str = "") -> list[dict[str, any]] {
-    agents: list[dict[str, any]] = list(load_subagents(cwd, agent_dir).values());
+    agents: list[dict[str, any]] = [v for v in load_subagents(cwd, agent_dir).values()];
     return sorted(agents, key=_agent_sort_key);
 }
 

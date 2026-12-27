@@ -1,4 +1,4 @@
-"""Plugin bridge extension lifecycle: loading, capability checks, unloading, and command, shortcut, and tool dispatch."""
+"""Loads, unloads and dispatches to bridge extensions."""
 
 import os;
 

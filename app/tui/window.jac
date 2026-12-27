@@ -1,4 +1,4 @@
-"""Box-drawn popup window state and rendering, with padded framing and a scrolling selection view for list rows."""
+"""Popup window frames with a scrolling selection."""
 
 import from osprey.ui.width { display_width, truncate_text }
 

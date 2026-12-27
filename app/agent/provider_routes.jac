@@ -1,4 +1,4 @@
-"""The provider route table, and whether each route is turned on and has a credential."""
+"""The provider routes, and whether each is on and has a credential."""
 
 import os;
 

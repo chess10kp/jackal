@@ -1,4 +1,4 @@
-"""Fires plugin bridge hook events and gates tool calls, tool results, input, context, and agent start on verdicts."""
+"""Fires hook events and applies the verdicts of gating hooks."""
 
 import json;
 

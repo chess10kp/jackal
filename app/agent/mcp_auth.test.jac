@@ -1,4 +1,5 @@
 import json;
+import from .sync { pause, released, start_session_thread }
 import os;
 import shutil;
 import socket;
@@ -167,7 +168,9 @@ impl _accept_loop(fa: FakeAuthServer) {
     while not fa.stop {
         conn: any = None;
         try {
-            (conn, _addr) = fa.srv.accept();
+            with released() {
+                (conn, _addr) = fa.srv.accept();
+            }
         } except Exception {
             break;
         }
@@ -185,9 +188,7 @@ impl start_fake_auth_server -> FakeAuthServer {
     srv.listen(8);
     fa.srv = srv;
     fa.port = int(srv.getsockname()[1]);
-    thread_obj = threading.Thread(target=_accept_loop, args=(fa,), daemon=True);
-    thread_obj.start();
-    fa.thread = thread_obj;
+    fa.thread = start_session_thread(_accept_loop, (fa, ));
     return fa;
 }
 
@@ -248,9 +249,11 @@ test "oauth login stores tokens that mcp_auth_header replays" {
         assert auth_url.startswith("http://127.0.0.1:"), auth_url;
         assert "code_challenge_method=S256" in auth_url, auth_url;
 
-        resp: any = urllib.request.urlopen(auth_url, timeout=10.0);
-        resp.read();
-        resp.close();
+        with released() {
+            resp: any = urllib.request.urlopen(auth_url, timeout=10.0);
+            resp.read();
+            resp.close();
+        }
 
         deadline: float = time.time() + 15.0;
         state: str = "";
@@ -263,7 +266,7 @@ test "oauth login stores tokens that mcp_auth_header replays" {
             if state == "error" {
                 assert False, str(polled.get("message", ""));
             }
-            time.sleep(0.1);
+            pause(0.1);
         }
         assert state == "done", state;
 

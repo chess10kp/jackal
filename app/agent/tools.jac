@@ -1,4 +1,4 @@
-"""Agent file, shell, and Jac toolchain tools with sandbox-root path checks and a skill read allowlist."""
+"""File, shell and Jac tools, with path checks."""
 
 import from osprey.core.edit { apply_edit }
 import os;
@@ -11,7 +11,7 @@ import hashlib;
 import threading;
 
 glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
-     _EDIT_LOCK: any = threading.Lock(),
+     _EDIT_LOCK: any = session_lock(),
      _TOOL_SCOPE: any = threading.local(),
      _ACTIVE_WORKSPACES: dict[str, int] = {},
      JAC_CHILD_ENV_DROP: list[str] = ["JAC_HANDOFF"],

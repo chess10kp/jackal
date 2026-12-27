@@ -145,7 +145,10 @@ impl _git_package(stage: str, source: str) -> str {
         ["fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", url, revision],
         ["checkout", "--quiet", "--detach", "--no-recurse-submodules", "FETCH_HEAD"]
     ] {
-        result: any = subprocess.run(git + args, cwd=path, env=env, capture_output=True, text=True, timeout=120);
+        result: any = None;
+        with released() {
+            result = subprocess.run(git + args, cwd=path, env=env, capture_output=True, text=True, timeout=120);
+        }
         if result.returncode != 0 {
             raise ValueError("Git " + args[0] + " failed: " + str(result.stderr).strip()[:500]);
         }
@@ -168,10 +171,13 @@ impl _stage_package(stage: str, source: str) -> dict[str, any] {
         with open(os.path.join(stage, "package.json"), "w") as fh {
             fh.write("{\"private\":true}");
         }
-        result: any = subprocess.run(
-            ["npm", "install", "--prefix", stage, "--ignore-scripts", "--no-audit", "--no-fund", "--no-save", "--", spec],
-            cwd=stage, capture_output=True, text=True, timeout=120
-        );
+        result: any = None;
+        with released() {
+            result = subprocess.run(
+                ["npm", "install", "--prefix", stage, "--ignore-scripts", "--no-audit", "--no-fund", "--no-save", "--", spec],
+                cwd=stage, capture_output=True, text=True, timeout=120
+            );
+        }
         if result.returncode != 0 {
             raise ValueError("npm install failed: " + str(result.stderr).strip()[:500]);
         }

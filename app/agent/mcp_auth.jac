@@ -1,4 +1,4 @@
-"""Manages MCP server OAuth logins, token storage, refresh, and auth headers persisted in mcp-auth.json."""
+"""OAuth logins for MCP servers, with tokens kept in mcp-auth.json."""
 
 import base64;
 import hashlib;
@@ -7,7 +7,6 @@ import os;
 import re;
 import secrets;
 import socket;
-import threading;
 import time;
 import urllib.error;
 import urllib.parse;

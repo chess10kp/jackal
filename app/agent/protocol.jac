@@ -1,4 +1,4 @@
-"""Event envelope protocol with a bounded coalescing queue, cancellation tokens, and an adapter that drives the UI."""
+"""Event envelopes, a bounded queue, and an adapter that drives the UI."""
 
 import from osprey.ui.screen { ShellScreen }
 

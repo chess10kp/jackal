@@ -1,3 +1,3 @@
-"""Plugin hook event definitions and dispatch helpers for emitting agent lifecycle events to registered plugins."""
+"""Hook event names, and helpers that send them to plugins."""
 
 import os;

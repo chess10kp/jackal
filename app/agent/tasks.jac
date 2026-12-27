@@ -1,4 +1,4 @@
-"""Persistent per-project task list stored in .jackal/tasks.json, with load, save, add, remove, update and formatting."""
+"""Per-project task list, stored in .jackal/tasks.json."""
 
 import os;
 import json;

@@ -1,4 +1,4 @@
-"""Hydrates provider API key environment variables from stored credentials and models.json, and handles logout."""
+"""Exports stored provider keys to the environment and handles logout."""
 
 import os;
 import json;

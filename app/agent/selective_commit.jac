@@ -1,4 +1,4 @@
-"""Preview and commit literal files or numbered working-tree hunks using a private Git index."""
+"""Previews and commits chosen files or hunks through a private index."""
 
 import hashlib;
 import json;

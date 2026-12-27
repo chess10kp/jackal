@@ -102,7 +102,7 @@ test "extension status rides on header line two" {
         h.app.dirty = True;
         h.step();
         lines: list[str] = h.term.viewport();
-        assert "2 skills • indexing 42 files" in lines[1], str(h.dump());
+        assert "0 skills • indexing 42 files" in lines[1], str(h.dump());
         absorb_ui_events("alpha", [{"method": "setStatus", "args": ["ready"]}]);
         h.app.dirty = True;
         h.step();

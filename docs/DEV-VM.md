@@ -16,12 +16,12 @@ have not been configured on the VM; set them up there before push/pull.
 
 ## Native tools and binaries
 
-Node 22 and OpenSSL development headers are available. Neojac 0.5.3 is installed
-at `/data/workspace/neojac`, linked from `~/.local/bin/neojac`. The checksum-verified
+Node 22 and OpenSSL development headers are available. Neojac 0.8.4 is needed;
+the VM's copy is `/data/workspace/neojac`, linked from `~/.local/bin/neojac`. The checksum-verified
 0.3.2 release is installed separately under `~/.local/lib/neojac-0.3.2`, linked
 from `~/.local/bin/neojac-0.3.2`.
 
-Build the Linux x86_64 TUI with **neojac 0.7.1**:
+Build the Linux x86_64 TUI with **neojac 0.8.4**:
 
 - `/data/home/repos/jackal/app/.jac/bin/jackal`
 

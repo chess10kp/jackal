@@ -1,4 +1,4 @@
-"""Builds, persists, and reads JSONL session entry trees, resolving branches, context, labels, and session metadata."""
+"""JSONL session entry trees: branches, context, labels and metadata."""
 
 import json;
 import os;

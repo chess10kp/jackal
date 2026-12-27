@@ -1,4 +1,4 @@
-"""Boots and disposes agent sessions, loading extensions and skills, resolving project trust, and queuing prompts."""
+"""Boots and disposes sessions, with their extensions and skills."""
 
 import os;
 import time;

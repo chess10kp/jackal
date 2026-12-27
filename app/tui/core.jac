@@ -1,4 +1,4 @@
-"""Renders the live shell's header, welcome, and prompt chrome and manages transcript turns, layout, and scrolling."""
+"""Header, prompt, transcript turns, layout and scrolling."""
 
 import from osprey.ui.layout { LayoutSpec, fill_axis, fixed_axis }
 import from osprey.ui.renderer { set_node_contract }

@@ -1,4 +1,4 @@
-"""In-process fake plugin host for tests that registers commands, shortcuts, listeners, and providers on a bridge."""
+"""In-process fake plugin host for bridge tests."""
 
 import time;
 

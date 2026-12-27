@@ -1,4 +1,4 @@
-"""Parses @file mentions with line ranges and inline commands, expanding them into context for agent prompts."""
+"""Expands @file mentions and inline commands into prompt context."""
 
 import os;
 import re;

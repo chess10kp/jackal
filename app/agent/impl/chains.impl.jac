@@ -159,7 +159,7 @@ impl _chain_sort_key(chain: dict[str, any]) -> str {
 }
 
 impl list_chains(cwd: str, agent_dir: str = "") -> list[dict[str, any]] {
-    chains: list[dict[str, any]] = list(load_chains(cwd, agent_dir).values());
+    chains: list[dict[str, any]] = [v for v in load_chains(cwd, agent_dir).values()];
     return sorted(chains, key=_chain_sort_key);
 }
 

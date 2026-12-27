@@ -1,4 +1,4 @@
-"""Stores and locks OpenAI OAuth account records, refreshing access tokens and managing the active account selection."""
+"""Stores ChatGPT accounts and refreshes their access tokens."""
 
 import os;
 import json;

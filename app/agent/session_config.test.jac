@@ -30,7 +30,7 @@ test "mcp server specs parse env, cwd, enabled, and timeout" {
         },
     };
     specs = _mcp_server_specs(cfg);
-    names = sorted(list(specs.keys()));
+    names = sorted([k for k in specs]);
     assert names == ["full", "minimal", "off"];
     full: any = specs["full"];
     assert full["cmd"] == ["uvx", "some-server"];
@@ -56,6 +56,8 @@ test "user-level config merges beneath the project config" {
     os.makedirs(agent_dir);
     old_env = os.environ.get("JACKAL_AGENT_DIR", "");
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    old_home = os.environ.get("HOME", "");
+    os.environ["HOME"] = tmp_dir;
     try {
         fh: any = open(os.path.join(agent_dir, "config.json"), "w");
         fh.write(
@@ -83,7 +85,7 @@ test "user-level config merges beneath the project config" {
         );
         eff = mcp_config(proj);
         servers: any = eff["mcp"]["servers"];
-        snames = sorted(list(servers.keys()));
+        snames = sorted([k for k in servers]);
         assert snames == ["projonly", "shared", "useronly"];
         assert servers["shared"]["command"] == "proj-shared";
         assert servers["shared"].get("cwd") == "/w";
@@ -94,6 +96,7 @@ test "user-level config merges beneath the project config" {
         assert "useronly" in specs;
         assert "projonly" in specs;
     } finally {
+        os.environ["HOME"] = old_home;
         if old_env {
             os.environ["JACKAL_AGENT_DIR"] = old_env;
         } else {
@@ -109,13 +112,16 @@ test "missing user config yields project-only mcp config" {
     os.makedirs(agent_dir);
     old_env = os.environ.get("JACKAL_AGENT_DIR", "");
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    old_home = os.environ.get("HOME", "");
+    os.environ["HOME"] = tmp_dir;
     try {
         proj = os.path.join(tmp_dir, "proj");
         _write_project_cfg(proj, {"mcp": {"servers": {"p": {"command": "pcmd"}}}});
         eff = mcp_config(proj);
         servers: any = eff["mcp"]["servers"];
-        assert sorted(list(servers.keys())) == ["p"];
+        assert sorted([k for k in servers]) == ["p"];
     } finally {
+        os.environ["HOME"] = old_home;
         if old_env {
             os.environ["JACKAL_AGENT_DIR"] = old_env;
         } else {
@@ -563,6 +569,8 @@ test "pi and claude mcp conventions load from agent dir and project files" {
     os.makedirs(agent_dir);
     old_env = os.environ.get("JACKAL_AGENT_DIR", "");
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    old_home = os.environ.get("HOME", "");
+    os.environ["HOME"] = tmp_dir;
     try {
         _write_json_at(
             os.path.join(agent_dir, "mcp.json"),
@@ -582,10 +590,11 @@ test "pi and claude mcp conventions load from agent dir and project files" {
         os.makedirs(nested, exist_ok=True);
         eff = mcp_config(nested);
         servers: any = eff["mcp"]["servers"];
-        snames = sorted(list(servers.keys()));
+        snames = sorted([k for k in servers]);
         assert snames == ["agentfile", "claudefile", "pifile"], str(snames);
         assert servers["pifile"]["command"] == "pi-cmd";
     } finally {
+        os.environ["HOME"] = old_home;
         if old_env {
             os.environ["JACKAL_AGENT_DIR"] = old_env;
         } else {
@@ -601,6 +610,8 @@ test "nearest project mcp file wins and user entries merge underneath" {
     os.makedirs(agent_dir);
     old_env = os.environ.get("JACKAL_AGENT_DIR", "");
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
+    old_home = os.environ.get("HOME", "");
+    os.environ["HOME"] = tmp_dir;
     try {
         _write_json_at(
             os.path.join(agent_dir, "mcp.json"),
@@ -618,10 +629,11 @@ test "nearest project mcp file wins and user entries merge underneath" {
         );
         eff = mcp_config(inner);
         servers: any = eff["mcp"]["servers"];
-        snames = sorted(list(servers.keys()));
+        snames = sorted([k for k in servers]);
         assert snames == ["ronly", "shared", "uonly"], str(snames);
         assert servers["shared"]["command"] == "inner-cmd", str(servers["shared"]);
     } finally {
+        os.environ["HOME"] = old_home;
         if old_env {
             os.environ["JACKAL_AGENT_DIR"] = old_env;
         } else {

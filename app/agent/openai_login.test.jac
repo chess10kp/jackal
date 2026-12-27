@@ -2,7 +2,7 @@ import os;
 import json;
 import stat;
 import tempfile;
-import threading;
+import from .sync { released, start_session_thread, join_thread }
 import urllib.request;
 import urllib.error;
 import from .openai_login { LoginAttempt, LoginServer, CallbackHandler, finish_callback }
@@ -123,8 +123,12 @@ test "loopback listener rejects foreign state duplicate fields and wrong paths" 
     attempt = LoginAttempt(state="pending");
     server = LoginServer(("127.0.0.1", 0), CallbackHandler);
     server.attempt = attempt;
-    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True);
-    thread.start();
+    def serve {
+        with released() {
+            server.serve_forever(0.01);
+        }
+    }
+    thread = start_session_thread(serve);
     base = "http://127.0.0.1:" + str(server.server_address[1]);
     try {
         for path in [
@@ -134,8 +138,8 @@ test "loopback listener rejects foreign state duplicate fields and wrong paths" 
         ] {
             rejected = False;
             try {
-                with urllib.request.urlopen(base + path, timeout=3.0) as response {
-                    response.read();
+                with released() {
+                    urllib.request.urlopen(base + path, timeout=3.0).read();
                 }
             } except urllib.error.HTTPError as error {
                 rejected = error.code == 400;
@@ -143,16 +147,18 @@ test "loopback listener rejects foreign state duplicate fields and wrong paths" 
             assert rejected
                 and not attempt.callback, "invalid request cannot consume the pending login";
         }
-        with urllib.request.urlopen(
-            base + "/auth/callback?state=pending&error=access_denied", timeout=3.0
-        ) as response {
-            assert response.status == 200, "state-validated denial is delivered to the worker";
+        status = 0;
+        with released() {
+            status = int(urllib.request.urlopen(
+                base + "/auth/callback?state=pending&error=access_denied", timeout=3.0
+            ).status);
         }
+        assert status == 200, "state-validated denial is delivered to the worker";
         assert attempt.callback["error"] == "access_denied", "denial remains distinct from a code";
     } finally {
         server.shutdown();
         server.server_close();
-        thread.join(timeout=3.0);
+        join_thread(thread, 3.0);
     }
 }
 

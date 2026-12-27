@@ -1,4 +1,4 @@
-"""End-to-end test harness that builds Jackal, runs it in sandboxed projects, and drives its TUI over a PTY."""
+"""Builds Jackal and drives it over a PTY in a sandboxed project."""
 
 import from osprey.ui.emulated_terminal { EmulatedTerminal }
 import os;
@@ -7,7 +7,6 @@ import shutil;
 import tempfile;
 import subprocess;
 import time;
-import threading;
 import codecs;
 import pty;
 import fcntl;

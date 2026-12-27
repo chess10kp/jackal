@@ -1,10 +1,9 @@
-"""Bounded LSP client over JSON-RPC stdio for diagnostics, navigation, symbols, and atomic rename application."""
+"""LSP client for diagnostics, navigation, symbols and renames."""
 
 import json;
 import os;
 import shutil;
 import subprocess;
-import threading;
 import time;
 import urllib.parse;
 
@@ -73,7 +72,6 @@ obj LspClient {
         pending: dict[int, dict[str, any]] = {},
         diagnostics: dict[str, list[dict[str, any]]] = {},
         diag_seq: dict[str, int] = {},
-        diag_cond: any = None,
         docs: dict[str, dict[str, any]] = {},
         capabilities: dict[str, any] = {},
         dead: bool = False,
@@ -113,4 +111,4 @@ def diagnostics_for_edit(path: str) -> str;
 def stop_language_servers;
 
 glob _CLIENTS: dict[str, LspClient] = {},
-     _CLIENTS_LOCK: any = threading.Lock();
+     _CLIENTS_LOCK: any = session_lock();

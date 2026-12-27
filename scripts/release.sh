@@ -50,7 +50,8 @@ tar -C "$work/unpacked" -xzf "dist/$name.tar.gz"
     python3 "$repo/scripts/native-tui-smoke.py" "$work/unpacked/$name/bin/jackal" \
     hello $'\r' $'/exit\r' >"$work/smoke"
 )
-if ! grep -q 'mock: hello' "$work/smoke" || ! grep -q 'still_running: False' "$work/smoke"; then
+# The painter may move the cursor over the blank, which the smoke script strips.
+if ! grep -qE 'mock: ?hello' "$work/smoke" || ! grep -q 'still_running: False' "$work/smoke"; then
   cat "$work/smoke"
   echo "packaged binary failed the TUI smoke test" >&2
   exit 1

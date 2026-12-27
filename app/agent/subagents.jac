@@ -1,4 +1,4 @@
-"""Discovers, parses, and lists markdown subagent definitions with frontmatter, model overrides, and tool filtering."""
+"""Finds and parses markdown subagent definitions."""
 
 import os;
 import json;

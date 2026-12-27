@@ -48,7 +48,7 @@ impl _run_slash(app: LiveShell, line: str) -> str {
     }
     if line == "/help" {
         lines: list[str] = ["commands: /help NAME for details"];
-        names = sorted(SLASH_BUILTINS.keys());
+        names = sorted([k for k in SLASH_BUILTINS]);
         for i in range(0, len(names), 3) {
             lines.append("  ".join([("/" + n).ljust(14) for n in names[i:i + 3]]).rstrip());
         }
@@ -419,7 +419,7 @@ impl _run_ext_command_async(app: LiveShell, name: str, args: str) -> str {
         }
     }
 
-    threading.Thread(target=worker_main, daemon=True).start();
+    start_session_thread(worker_main, (), "jackal-command");
     _push_turn(app, "tool", "[ext] /" + name + " running\u2026");
     app.dirty = True;
     return "";

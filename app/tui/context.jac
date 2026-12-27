@@ -1,4 +1,4 @@
-"""Indexes and fuzzy-searches workspace files with frecency ranking to power @-mention completion and context pickers."""
+"""Indexes and searches workspace files for @ mentions."""
 
 import from osprey.ui.fuzzy { fuzzy_match }
 import from osprey.ui.width { truncate_text }

@@ -1,4 +1,4 @@
-"""Reads model preferences from Pi's settings and model store; never its credentials or endpoints."""
+"""Reads model preferences from Pi, never credentials or endpoints."""
 
 import os;
 import json;

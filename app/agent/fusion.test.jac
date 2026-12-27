@@ -1,4 +1,5 @@
 import shutil;
+import from .sync { session_event }
 import tempfile;
 import from .jobs { MAX_CONCURRENT_JOBS, wait_job, shutdown_jobs }
 import from .session_state { plugins, get_model_state, set_model_state }
@@ -91,7 +92,7 @@ def _exercise_fusion(gate: str, changed: bool) {
         } else {
             os.environ["JACKAL_MOCK_SCRIPT"] = str(old_script);
         }
-        for key in list(_FUSIONS.keys()) {
+        for key in [k for k in _FUSIONS] {
             if _FUSIONS[key].cwd == os.path.realpath(repo) {
                 _FUSIONS.pop(key);
             }
@@ -110,7 +111,7 @@ test "a successful check that changed the candidate cannot authorize even a numb
 
 test "cancelling queued candidates individually or together never needs a free worker" {
     repo = _fusion_repo();
-    release = threading.Event();
+    release = session_event();
     def hold(cancel: any) -> str {
         release.wait(10);
         return "released";

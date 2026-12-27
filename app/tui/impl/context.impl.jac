@@ -210,12 +210,14 @@ impl _open_explorer_picker(app: LiveShell) -> str {
 impl _git_file_list(cwd: str) -> list[str] | None {
     proc: any = None;
     try {
-        proc = subprocess.run(
-            ["git", "-C", cwd, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            capture_output=True,
-            text=True,
-            timeout=10.0,
-        );
+        with released() {
+            proc = subprocess.run(
+                ["git", "-C", cwd, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                capture_output=True,
+                text=True,
+                timeout=10.0,
+            );
+        }
     } except Exception {
         return None;
     }
@@ -358,7 +360,7 @@ impl record_file_use(cwd: str, rel: str) {
     bucket[rel] = {"uses": uses, "stamp": float(time.time())};
     if len(bucket) > 400 {
         keep: dict[str, any] = {};
-        names: list[str] = list(bucket.keys());
+        names: list[str] = [k for k in bucket];
         start = len(names) - 400;
         for i in range(start, len(names)) {
             keep[str(names[i])] = bucket[names[i]];

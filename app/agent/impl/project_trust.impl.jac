@@ -107,7 +107,7 @@ impl remember_trust(cwd: str, trusted: bool) -> bool {
         if parent and not os.path.isdir(parent) {
             os.makedirs(parent, exist_ok=True);
         }
-        ordered: list[str] = sorted(store.keys());
+        ordered: list[str] = sorted([k for k in store]);
         lines: list[str] = ["{"];
         idx: int = 0;
         for k in ordered {

@@ -4,7 +4,7 @@ import tempfile;
 
 def _sc_git(repo: str, argv: list[str]) -> str {
     env: dict[str, str] = dict(os.environ);
-    for key in list(env) {
+    for key in [k for k in env] {
         if key.startswith("GIT_") {
             env.pop(key);
         }

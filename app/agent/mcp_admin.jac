@@ -1,4 +1,4 @@
-"""Manages MCP server configs across global and project scopes: reading, writing, adding, removing, and listing servers."""
+"""Reads and edits MCP server configs in global and project scope."""
 
 import json;
 import os;

@@ -2,7 +2,7 @@ test "extension shortcut shadows navigation key and carries result" {
     (app, bridge, fired) = make_key_probe([("up", "probe result")]);
     try {
         scs = list_extension_shortcuts();
-        assert list(scs.keys()) == ["up"];
+        assert [k for k in scs] == ["up"];
         assert scs["up"]["description"] == "Probe up";
         assert scs["up"]["extension_id"] == "fake.shortcuts";
         probe_handle_key(app, "up");
@@ -19,7 +19,7 @@ test "extension shortcut shadows navigation key and carries result" {
 test "ctrl+c keeps precedence over a registered shortcut" {
     (app, bridge, fired) = make_key_probe([("ctrl+c", "never")]);
     try {
-        assert len(list(list_extension_shortcuts().keys())) == 1;
+        assert len([k for k in list_extension_shortcuts()]) == 1;
         probe_handle_key(app, "ctrl+c");
         assert app.running is False;
         assert len(fired) == 0;

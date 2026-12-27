@@ -1,4 +1,4 @@
-"""Discovers Pi-compatible JS/TS extensions across user and project directories and merges their declarations."""
+"""Finds Pi-compatible extensions in user and project folders."""
 
 import os;
 import re;

@@ -1,4 +1,4 @@
-"""Discovers, parses, and catalogs .chain.md agent chain definitions from project and user chain directories."""
+"""Finds and parses .chain.md agent chains in project and user folders."""
 
 import os;
 import re;

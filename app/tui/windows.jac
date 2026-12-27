@@ -1,4 +1,4 @@
-"""Manages the LiveShell overlay window stack: opening, closing, refreshing, key handling, and painting windows."""
+"""The stack of overlay windows: opening, keys and painting."""
 
 import from osprey.ui.screen { shell_close_approval, shell_open_approval }
 

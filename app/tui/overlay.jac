@@ -1,4 +1,4 @@
-"""Renders modal, picker, and slash-command popup overlays atop the transcript and paints each frame of the live shell."""
+"""Paints pickers, modals and popups over the transcript."""
 
 import from osprey.ui.fuzzy { fuzzy_rank }
 import from osprey.ui.layout { LayoutSpec, OverlayAnchor, fill_axis, fixed_axis }

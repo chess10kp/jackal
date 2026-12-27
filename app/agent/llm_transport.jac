@@ -1,4 +1,4 @@
-"""LLM streaming transports for OpenAI-compatible, ChatGPT, plugin, and mock providers, plus model routing helpers."""
+"""Streaming transports for each kind of provider, and model routing."""
 
 import os;
 import json;

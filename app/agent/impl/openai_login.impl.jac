@@ -6,6 +6,12 @@ impl CallbackHandler.setup {
 }
 
 impl CallbackHandler.do_GET {
+    with held() {
+        self._answer_callback();
+    }
+}
+
+impl CallbackHandler._answer_callback {
     attempt: LoginAttempt = (self.server as LoginServer).attempt;
     parsed = urllib.parse.urlparse(self.path);
     values: dict[str, list[str]] = urllib.parse.parse_qs(
@@ -108,10 +114,14 @@ impl run_login(attempt: LoginAttempt) {
         }
         url = ISSUER + "/api/accounts/authorize?" + urllib.parse.urlencode(fields);
         LOGIN_EVENTS.put({"kind": "browser", "attempt": attempt, "url": url});
-        webbrowser.open(url);
+        with released() {
+            webbrowser.open(url);
+        }
         deadline = time.monotonic() + 300.0;
         while not attempt.cancelled and not attempt.callback and time.monotonic() < deadline {
-            server.handle_request();
+            with released() {
+                server.handle_request();
+            }
         }
         if attempt.cancelled {
             return;
@@ -155,8 +165,7 @@ impl start_login(new_account: bool = False) {
     cancel_login();
     attempt = LoginAttempt(new_account=new_account);
     _attempts.append(attempt);
-    worker = threading.Thread(target=run_login, args=(attempt,), daemon=True);
-    worker.start();
+    start_session_thread(run_login, (attempt, ), "jackal-login");
 }
 
 impl poll_login -> dict[str, any] {
@@ -189,6 +198,5 @@ impl start_logout {
     cancel_login();
     attempt = LoginAttempt();
     _attempts.append(attempt);
-    worker = threading.Thread(target=run_logout, args=(attempt,), daemon=True);
-    worker.start();
+    start_session_thread(run_logout, (attempt, ), "jackal-login");
 }

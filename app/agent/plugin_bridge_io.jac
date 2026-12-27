@@ -1,8 +1,7 @@
-"""Stdio JSON-line I/O for the Node plugin host: writing envelopes, reader thread, correlation waits, and UI requests."""
+"""JSON-line I/O with the Node host, and waits for its replies."""
 
 import json;
 import queue;
-import threading;
 import time;
 
 def _node_alive(bridge: any) -> bool;

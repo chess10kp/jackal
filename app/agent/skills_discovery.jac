@@ -1,4 +1,4 @@
-"""Discovers and loads skill definitions from user, project, package, and configured directories with ignore rules."""
+"""Finds skills in user, project, package and configured folders."""
 
 import os;
 def _load_skills_from_dir(

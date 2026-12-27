@@ -38,7 +38,7 @@ impl TuiHarness.wait_for(needle: str, timeout_s: float = 30.0) -> str {
         if needle in txt {
             return txt;
         }
-        time.sleep(0.01);
+        pause(0.01);
     }
     raise AssertionError("timed out waiting for " + repr(needle) + "\n" + self.dump());
 }
@@ -50,7 +50,7 @@ impl TuiHarness.wait_gone(needle: str, timeout_s: float = 30.0) {
         if needle not in self.screen() {
             return;
         }
-        time.sleep(0.01);
+        pause(0.01);
     }
     raise AssertionError("still showing " + repr(needle) + "\n" + self.dump());
 }
@@ -62,7 +62,7 @@ impl TuiHarness.wait_idle(timeout_s: float = 30.0) {
         if self.app.phase == "ready" and self.app.worker is None {
             return;
         }
-        time.sleep(0.01);
+        pause(0.01);
     }
     raise AssertionError("turn did not settle (phase=" + self.app.phase + ")\n" + self.dump());
 }
@@ -124,6 +124,7 @@ impl TuiHarness.close {
     try {
         self.app.running = False;
         shutdown_tui(self.app);
+        join_session_threads(6.0);
     } finally {
         os.chdir(self.saved_cwd);
         for (k, v) in self.saved_env.items() {
