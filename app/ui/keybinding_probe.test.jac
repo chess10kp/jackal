@@ -54,7 +54,7 @@ test "extension-UI modal swallows keys ahead of shortcuts" {
     }
 }
 
-test "escape aborts streaming and quits an idle shell when unregistered" {
+test "escape aborts streaming and leaves an idle shell running when unregistered" {
     (app, bridge, fired) = make_key_probe([("up", "unused")]);
     try {
         app.phase = "streaming";
@@ -65,7 +65,7 @@ test "escape aborts streaming and quits an idle shell when unregistered" {
 
         app.phase = "ready";
         probe_handle_key(app, "escape");
-        assert app.running is False;
+        assert app.running is True;
     } finally {
         drop_key_probe(bridge);
     }

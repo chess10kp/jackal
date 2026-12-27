@@ -29,9 +29,7 @@ impl probe_handle_key(app: KeyProbeShell, key: str) {
         if app.phase == "streaming" {
             app.status_hint = "aborting…";
             app.dirty = True;
-            return;
         }
-        app.running = False;
         return;
     }
 }

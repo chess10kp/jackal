@@ -129,10 +129,19 @@ test "resize reflows within the new bounds" {
     }
 }
 
-test "esc quits and close restores the terminal" {
+test "esc never quits; ctrl+d does and close restores the terminal" {
     h = open_tui();
     try {
         h.press("esc");
+        h.step(3);
+        assert h.app.running, str(h.dump());
+        h.type_text("draft");
+        h.press("esc");
+        h.step(3);
+        assert h.app.running, str(h.dump());
+        assert h.app.shell.prompt.draft == "draft", str(h.dump());
+        h.press("ctrl+u");
+        h.press("ctrl+d");
         h.step(3);
         assert not h.app.running, str(h.dump());
     } finally {

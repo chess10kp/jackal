@@ -437,9 +437,7 @@ impl _handle_key(app: LiveShell, key: str) {
         }
         if not str(app.shell.prompt.draft).strip() and not _transcript_following(app) {
             _scroll_transcript_bottom(app);
-            return;
         }
-        app.running = False;
         return;
     }
     if key == "up" {
