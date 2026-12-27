@@ -35,7 +35,6 @@ glob SLASH_BUILTINS: dict[str, str] = {
     "logout": "remove a stored provider credential",
     "abort": "abort the active turn",
     "login": "configure provider authentication",
-    "connect": "reuse pi's stored connections (credentials, models, MCP)",
     "sessions": "list saved sessions",
     "resume": "resume a saved session",
     "tree": "show the session tree or switch to an entry",

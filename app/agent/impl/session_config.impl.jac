@@ -302,7 +302,6 @@ impl _mcp_project_files(cwd: str) -> list[str] {
     for _hop in range(64) {
         for rel in [
             os.path.join(".jackal", "mcp.json"),
-            os.path.join(".pi", "mcp.json"),
             ".mcp.json",
         ] {
             cand: str = os.path.join(cur, str(rel));
@@ -363,7 +362,6 @@ impl mcp_config(cwd: str) -> dict[str, any] {
     if agent_dir {
         user_files.append(os.path.join(agent_dir, "mcp.json"));
     }
-    user_files.append(os.path.join(pi_agent_dir(), "mcp.json"));
     user_files.append(os.path.join(home, ".jackal", "mcp.json"));
     for path in user_files {
         if path == user_path or not os.path.isfile(str(path)) {

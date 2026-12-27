@@ -563,7 +563,7 @@ def _write_json_at(path: str, cfg: dict[str, any]) {
     fh.close();
 }
 
-test "pi and claude mcp conventions load from agent dir and project files" {
+test "MCP loads Jackal and project servers without inheriting Pi credentials" {
     tmp_dir = tempfile.mkdtemp(prefix="jackal-mcp-conv-");
     agent_dir = os.path.join(tmp_dir, "agentdir");
     os.makedirs(agent_dir);
@@ -571,7 +571,14 @@ test "pi and claude mcp conventions load from agent dir and project files" {
     os.environ["JACKAL_AGENT_DIR"] = agent_dir;
     old_home = os.environ.get("HOME", "");
     os.environ["HOME"] = tmp_dir;
+    old_pi = os.environ.get("PI_CODING_AGENT_DIR");
+    pi_dir = os.path.join(tmp_dir, "pi-agent");
+    os.environ["PI_CODING_AGENT_DIR"] = pi_dir;
     try {
+        _write_json_at(
+            os.path.join(pi_dir, "mcp.json"),
+            {"mcpServers": {"agentfile": {"command": "other", "env": {"TOKEN": "pi-only"}}}},
+        );
         _write_json_at(
             os.path.join(agent_dir, "mcp.json"),
             {"mcpServers": {"agentfile": {"command": "agent-cmd"}}},
@@ -591,9 +598,14 @@ test "pi and claude mcp conventions load from agent dir and project files" {
         eff = mcp_config(nested);
         servers: any = eff["mcp"]["servers"];
         snames = sorted([k for k in servers]);
-        assert snames == ["agentfile", "claudefile", "pifile"], str(snames);
-        assert servers["pifile"]["command"] == "pi-cmd";
+        assert snames == ["agentfile", "claudefile"], str(snames);
+        assert servers["agentfile"]["command"] == "agent-cmd";
     } finally {
+        if old_pi is None {
+            os.environ.pop("PI_CODING_AGENT_DIR", None);
+        } else {
+            os.environ["PI_CODING_AGENT_DIR"] = str(old_pi);
+        }
         os.environ["HOME"] = old_home;
         if old_env {
             os.environ["JACKAL_AGENT_DIR"] = old_env;
@@ -624,7 +636,7 @@ test "nearest project mcp file wins and user entries merge underneath" {
         );
         inner = os.path.join(repo_root, "inner");
         _write_json_at(
-            os.path.join(inner, ".pi", "mcp.json"),
+            os.path.join(inner, ".jackal", "mcp.json"),
             {"mcpServers": {"shared": {"command": "inner-cmd"}}},
         );
         eff = mcp_config(inner);
