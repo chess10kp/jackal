@@ -8,6 +8,7 @@ import shutil;
 import tempfile;
 
 glob _HARNESS_ENV_KEYS: list[str] = [
+    "HOME",
     "JACKAL_MODEL",
     "JACKAL_MOCK_SCRIPT",
     "JACKAL_MOCK_LOG",

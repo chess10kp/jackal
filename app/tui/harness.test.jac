@@ -1,5 +1,10 @@
 test "first frame: brand header, welcome, prompt, terminal modes" {
-    h = open_tui();
+    h = open_tui(
+        files={
+            ".agents/skills/first/SKILL.md": "---\nname: first\ndescription: First skill\n---\nBody\n",
+            ".agents/skills/second/SKILL.md": "---\nname: second\ndescription: Second skill\n---\nBody\n",
+        },
+    );
     try {
         h.wait_for("›");
         h.wait_for("● jackal");

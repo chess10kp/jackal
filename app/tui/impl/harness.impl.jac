@@ -168,6 +168,7 @@ impl open_tui(
     for k in _HARNESS_ENV_KEYS {
         os.environ.pop(k, None);
     }
+    os.environ["HOME"] = base;
     os.environ["JACKAL_MODEL"] = "mock";
     os.environ["JACKAL_MOCK_SCRIPT"] = script_path;
     os.environ["JACKAL_MOCK_LOG"] = os.path.join(base, "calls.jsonl");
