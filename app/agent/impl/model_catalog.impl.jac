@@ -137,7 +137,7 @@ impl _fetch_route_models(route: dict[str, any]) -> list[str] {
     if _is_local_route(route) {
         return [];
     }
-    if route.get("authType") == "oauth" {
+    if route.get("authType") == "oauth" and route.get("key_env") != "ANTHROPIC_API_KEY" {
         return fetch_account_models();
     }
     try {
@@ -146,7 +146,9 @@ impl _fetch_route_models(route: dict[str, any]) -> list[str] {
         headers: dict[str, str] = {};
         key_env = str(route.get("key_env", ""));
         api_key = os.environ.get(key_env, "") if key_env else "";
-        if api_key {
+        if key_env == "ANTHROPIC_API_KEY" {
+            headers = anthropic_headers();
+        } elif api_key {
             headers["Authorization"] = "Bearer " + api_key;
         }
         req = urllib.request.Request(url, headers=headers);

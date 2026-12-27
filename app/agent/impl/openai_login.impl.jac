@@ -17,7 +17,7 @@ impl CallbackHandler._answer_callback {
     values: dict[str, list[str]] = urllib.parse.parse_qs(
         parsed.query, keep_blank_values=True, max_num_fields=16
     );
-    valid: bool = parsed.path == "/auth/callback";
+    valid: bool = parsed.path == ("/callback" if attempt.claude else "/auth/callback");
     result: dict[str, str] = {};
     for key in ["state", "code", "error", "client_id"] {
         items: any = values.get(key, []);
@@ -156,6 +156,9 @@ impl cancel_login {
     with _login_guard {
         for attempt in _attempts {
             attempt.cancelled = True;
+            if attempt.claude {
+                attempt.claude["cancelled"] = "1";
+            }
         }
         _attempts.clear();
     }
@@ -166,6 +169,89 @@ impl start_login(new_account: bool = False) {
     attempt = LoginAttempt(new_account=new_account);
     _attempts.append(attempt);
     start_session_thread(run_login, (attempt, ), "jackal-login");
+}
+
+impl start_claude_login {
+    cancel_login();
+    attempt = LoginAttempt(claude=anthropic_begin());
+    attempt.state = attempt.claude["state"];
+    _attempts.append(attempt);
+    start_session_thread(run_claude_login, (attempt, ), "jackal-claude-login");
+}
+
+impl submit_claude_callback(value: str) {
+    for attempt in _attempts {
+        if attempt.claude and not attempt.pasted {
+            attempt.pasted = value;
+        }
+    }
+}
+
+impl run_claude_login(attempt: LoginAttempt) {
+    try {
+        if attempt.cancelled {
+            return;
+        }
+        try {
+            port = int(urllib.parse.urlparse(attempt.claude["redirect_uri"]).port);
+            server = LoginServer(("127.0.0.1", port), CallbackHandler);
+            server.attempt = attempt;
+            server.timeout = 0.25;
+            attempt.server = server;
+        } except OSError {
+            attempt.server = None;
+        }
+        url = attempt.claude["url"];
+        LOGIN_EVENTS.put({"kind": "claude_browser", "attempt": attempt, "url": url});
+        try {
+            with released() {
+                webbrowser.open(url);
+            }
+        } except Exception {
+        }
+        deadline = time.monotonic() + 300.0;
+        while not attempt.cancelled and not attempt.callback and not attempt.pasted
+            and time.monotonic() < deadline {
+            listener: any = attempt.server;
+            if listener is None {
+                pause(0.25);
+            } else {
+                with released() {
+                    listener.handle_request();
+                }
+            }
+        }
+        if attempt.cancelled {
+            return;
+        }
+        if attempt.callback.get("error") {
+            message = "Claude authorization was declined.";
+        } elif attempt.callback.get("code") {
+            message = anthropic_finish(
+                attempt.claude, attempt.callback["code"] + "#" + attempt.callback["state"]
+            );
+        } elif attempt.pasted {
+            message = anthropic_finish(attempt.claude, attempt.pasted);
+        } else {
+            message = "Claude sign-in timed out or returned no code. Try /login anthropic again.";
+        }
+        LOGIN_EVENTS.put({
+            "kind": "error" if message else "claude_success",
+            "attempt": attempt,
+            "message": message,
+        });
+    } except Exception {
+        LOGIN_EVENTS.put({
+            "kind": "error", "attempt": attempt,
+            "message": "Claude sign-in failed. Try /login anthropic again.",
+        });
+    } finally {
+        if attempt.server is not None {
+            attempt.server.server_close();
+        }
+        attempt.pasted = "";
+        attempt.claude.clear();
+    }
 }
 
 impl poll_login -> dict[str, any] {

@@ -146,6 +146,18 @@ impl _start_login_provider(app: LiveShell, provider_id: str) {
         app.auth_flow, "set_logging_in", {"providerId": provider_id, "status": "starting"}
     );
     if auth_type == "oauth" {
+        if provider_id == "anthropic" {
+            p: any = _picker_state(app);
+            p["mode"] = "input";
+            p["providerId"] = provider_id;
+            p["draft"] = "";
+            app.auth_flow = transition_auth_flow(
+                app.auth_flow, "set_browser_auth", {"providerId": provider_id}
+            );
+            start_claude_login();
+            app.dirty = True;
+            return;
+        }
         if provider_id != "openai" {
             _login_error(app, "Account sign-in is not implemented for " + provider_id);
             return;
@@ -185,7 +197,7 @@ impl _complete_api_key_login(app: LiveShell, provider_id: str, key: str) {
         _login_error(app, "API key cannot be empty");
         return;
     }
-    next_data = credential_set(app.auth_data, provider_id, {"type": "api_key", "key": key});
+    next_data = credential_set(load_auth_file(resolve_auth_path()), provider_id, {"type": "api_key", "key": key});
     path = resolve_auth_path();
     if not save_auth_file(path, next_data) {
         _login_error(app, "could not save credentials to " + path);
@@ -443,7 +455,16 @@ impl _tick_login(app: LiveShell) {
             return;
         }
         kind = str(event.get("kind", ""));
-        if kind == "browser" {
+        if kind == "claude_browser" {
+            _push_turn(app, "tool", "Continue with Claude: " + str(event["url"]));
+        } elif kind == "claude_success" {
+            _close_picker(app);
+            app.auth_flow = transition_auth_flow(
+                app.auth_flow, "set_logged_in", {"providerId": "anthropic"}
+            );
+            warm_model_catalog();
+            _push_turn(app, "tool", "Signed in with Claude. Choose an anthropic/ model with /model.");
+        } elif kind == "browser" {
             _push_turn(app, "tool", "Continue with ChatGPT: " + str(event["url"]));
         } elif kind == "success" {
             app.auth_flow = transition_auth_flow(

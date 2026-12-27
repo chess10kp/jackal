@@ -28,6 +28,7 @@ obj Transport {
     def _open_stream(
         url: str, headers: dict[str, str], body: dict[str, any]
     ) -> Iterator[dict[str, any]];
+    def _parse_events(lines: Iterator[str]) -> Iterator[dict[str, any]];
 }
 
 glob _mock_cursor: dict[str, int] = {};
@@ -67,4 +68,24 @@ obj ChatGPTTransport(Transport) {
     override def stream(
         messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
     ) -> Iterator[dict[str, any]];
+}
+
+glob ANTHROPIC_MAX_TOKENS: int = 32000,
+     ANTHROPIC_THINKING_BUDGETS: dict[str, int] = {
+         "minimal": 1024, "low": 4096, "medium": 10000, "high": 24000, "xhigh": 30000
+     };
+
+def anthropic_messages(messages: list[dict[str, any]]) -> dict[str, any];
+def anthropic_tools(tool_defs: list[dict[str, any]]) -> list[dict[str, any]];
+def anthropic_usage(usage: dict[str, any]) -> dict[str, any];
+def anthropic_parse(lines: Iterator[str]) -> Iterator[dict[str, any]];
+
+obj AnthropicTransport(Transport) {
+    override def _build_body(
+        messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
+    ) -> dict[str, any];
+    override def stream(
+        messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
+    ) -> Iterator[dict[str, any]];
+    override def _parse_events(lines: Iterator[str]) -> Iterator[dict[str, any]];
 }

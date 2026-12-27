@@ -1047,3 +1047,91 @@ test "steering is not polled on a final answer so queued text stays for the UI" 
     react_loop(messages, [], BatchTransport(calls=[]) as Transport, _noop_event, cancel=cancel);
     assert queue == ["later"];
 }
+
+test "anthropic prefix routes to the native Claude transport" {
+    assert provider_for("anthropic/claude-sonnet-5") == "anthropic";
+    assert provider_for("openrouter/anthropic/claude-sonnet-5") == "openrouter";
+    t = make_transport("anthropic/claude-sonnet-5", "high");
+    assert isinstance(t, AnthropicTransport);
+    assert t.model == "claude-sonnet-5";
+    assert t.base_url.rstrip("/").endswith("/v1");
+}
+
+test "anthropic body converts a tool roundtrip into Claude blocks" {
+    t = AnthropicTransport(model="claude-sonnet-5", thinking="high");
+    msgs: list[dict[str, any]] = [
+        {"role": "system", "content": "be terse"},
+        {"role": "user", "content": "read two files"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {"id": "toolu_1", "type": "function", "function": {"name": "read", "arguments": "{\"path\": \"a\"}"}},
+                {"id": "toolu_2", "type": "function", "function": {"name": "read", "arguments": ""}},
+            ],
+        },
+        {"role": "tool", "tool_call_id": "toolu_1", "content": "A"},
+        {"role": "tool", "tool_call_id": "toolu_2", "content": "B"},
+    ];
+    tools = [{"type": "function", "function": {"name": "read", "description": "r", "parameters": {"type": "object"}}}];
+    body = t._build_body(msgs, tools);
+    assert body["system"] == "be terse";
+    assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user"];
+    uses = body["messages"][1]["content"];
+    assert [u["type"] for u in uses] == ["tool_use", "tool_use"];
+    assert uses[0]["input"] == {"path": "a"};
+    assert uses[1]["input"] == {};
+    results = body["messages"][2]["content"];
+    assert [(r["tool_use_id"], r["content"]) for r in results] == [("toolu_1", "A"), ("toolu_2", "B")];
+    assert body["tools"][0]["input_schema"] == {"type": "object"};
+    assert "thinking" not in body;
+    fresh = t._build_body([{"role": "user", "content": "hi"}], []);
+    assert fresh["thinking"]["budget_tokens"] < fresh["max_tokens"];
+    assert "tools" not in fresh;
+}
+
+test "anthropic stream parse yields text, usage, and interleaved tool calls" {
+    events: list[dict[str, any]] = [
+        {"type": "message_start", "message": {"usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "cache_creation_input_tokens": 5, "output_tokens": 1}}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": ""}},
+        {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "hmm"}},
+        {"type": "content_block_start", "index": 1, "content_block": {"type": "text", "text": ""}},
+        {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "ok"}},
+        {"type": "content_block_start", "index": 2, "content_block": {"type": "tool_use", "id": "toolu_x", "name": "read", "input": {}}},
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "{\"pa"}},
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "th\": \"a\"}"}},
+        {"type": "content_block_start", "index": 3, "content_block": {"type": "tool_use", "id": "toolu_y", "name": "ls", "input": {}}},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 42}},
+        {"type": "message_stop"},
+    ];
+    lines: list[str] = [];
+    for ev in events {
+        lines.append("event: " + str(ev["type"]));
+        lines.append("data: " + json.dumps(ev));
+        lines.append("");
+    }
+    out = list(anthropic_parse(iter(lines)));
+    assert [c["content"] for c in out if "content" in c] == ["ok"];
+    usage = [c["usage"] for c in out if "usage" in c][0];
+    assert usage["prompt_tokens"] == 105;
+    assert usage["completion_tokens"] == 42;
+    assert usage["prompt_tokens_details"]["cached_tokens"] == 90;
+    calls = out[-1]["tool_calls"];
+    assert [(c["id"], c["function"]["name"], c["function"]["arguments"]) for c in calls] == [
+        ("toolu_x", "read", "{\"path\": \"a\"}"),
+        ("toolu_y", "ls", "{}"),
+    ];
+}
+
+test "anthropic stream parse surfaces error events and truncated streams" {
+    err = list(anthropic_parse(iter([
+        "data: " + json.dumps({"type": "message_start", "message": {"usage": {"input_tokens": 1}}}),
+        "data: " + json.dumps({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}),
+    ])));
+    assert err == [{"error": "Claude overloaded_error: Overloaded"}];
+    cut = list(anthropic_parse(iter([
+        "data: " + json.dumps({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "par"}}),
+    ])));
+    assert cut[0] == {"content": "par"};
+    assert "error" in cut[-1];
+}

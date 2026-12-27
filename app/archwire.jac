@@ -26,7 +26,7 @@ graph layers {
     layer runtime_services {
         """Tools, session storage, skill lookup, tasks, web access, e2e tests."""
         layer services_and_tests {
-            agent.registry | agent.sessions_core | agent.skills_discovery | agent.tasks | agent.web_tools | e2e.integrations | e2e.tui;
+            agent.anthropic_login | agent.registry | agent.sessions_core | agent.skills_discovery | agent.tasks | agent.web_tools | e2e.integrations | e2e.tui;
         }
         """Shell state, MCP panels, demos, OpenAI clients and plugin bridge I/O."""
         layer shell_integrations {
@@ -73,10 +73,10 @@ graph import {
     edge From_llm_runtime: llm_runtime --> interactive_shell | session_shell;
     edge From_plugin_routing: plugin_routing --> execution | interactive_shell | llm_runtime | session_shell;
     edge From_runtime_services: runtime_services --> agent_runtime;
-    edge From_services_and_tests: services_and_tests --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
+    edge From_services_and_tests: services_and_tests --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
     edge From_session_shell: session_shell --> interactive_shell;
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
-    edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
+    edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
     agent.sync ++> agent.checkpoints { released }
     agent.sync ++> agent.context_input { released }
@@ -91,7 +91,9 @@ graph import {
     agent.sync ++> agent.mcp_auth { released, pause, start_session_thread }
     agent.sync ++> agent.model_catalog { released, start_session_thread }
     agent.sync ++> agent.openai_accounts { released }
-    agent.sync ++> agent.openai_login { released, held, start_session_thread, session_lock }
+    agent.sync ++> agent.openai_login { released, held, start_session_thread, session_lock, pause }
+    agent.sync ++> agent.anthropic_login { released, session_lock }
+    agent.auth_credentials ++> agent.anthropic_login { resolve_auth_path, load_auth_file, save_auth_file, credential_get, credential_set, now_ms }
     agent.sync ++> agent.openai_responses { released }
     agent.sync ++> agent.permissions { session_lock }
     agent.sync ++> agent.plugin_bridge_host { released }
@@ -213,7 +215,7 @@ graph import {
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
     include agent.llm_loop ++> agent.llm { ToolSpec, MAX_TOOL_RESULT, ToolRegistry, TurnCancel, react_loop, _tool_defs, _find_spec, _is_transient_error, _cap_tool_result, _notify_message_end }
-    include agent.llm_transport ++> agent.llm { Transport, ProviderTransport, PluginBridge, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport, make_ext_transport }
+    include agent.llm_transport ++> agent.llm { Transport, AnthropicTransport, anthropic_parse, anthropic_messages, anthropic_tools, anthropic_usage, ProviderTransport, PluginBridge, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport, make_ext_transport }
     agent.llm_transport ++> agent.llm_loop { Transport }
     agent.llm_transport ++> agent.model_catalog { PROVIDER_ROUTES, route_available }
     agent.logging ++> agent.agent_sessions { log_warn }
@@ -238,7 +240,11 @@ graph import {
     agent.openai_accounts ++> tui.picker_actions { configured_account, read_accounts, select_account }
     agent.openai_identity ++> agent.openai_accounts { validate_identity }
     agent.openai_login ++> tui.commands { start_logout }
-    agent.openai_login ++> tui.picker_actions { start_login, cancel_login, poll_login }
+    agent.anthropic_login ++> agent.openai_login { anthropic_begin, anthropic_finish }
+    agent.anthropic_login ++> agent.llm_transport { anthropic_headers }
+    agent.anthropic_login ++> agent.model_catalog { anthropic_headers }
+    agent.openai_login ++> tui.input { submit_claude_callback }
+    agent.openai_login ++> tui.picker_actions { start_login, start_claude_login, cancel_login, poll_login }
     agent.openai_responses ++> agent.llm_transport { responses_stream }
     agent.pi_extensions ++> agent.session_lifecycle { all_extension_decls }
     agent.pi_settings ++> agent.model_catalog { pi_provider_models }

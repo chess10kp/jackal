@@ -187,6 +187,28 @@ test "tui login api-key input accepts a bracketed paste" {
     }
 }
 
+test "Claude login masks a pasted callback and cancels without storing it" {
+    sb = make_sandbox();
+    tui: TuiSession | None = None;
+    try {
+        tui = spawn_tui(sb, env_extra={"BROWSER": "/bin/true"});
+        tui.type_text("/login anthropic");
+        tui.press("enter");
+        tui.wait_for("paste redirect URL or code", 20.0);
+        tui.send("\x1b[200~fixture#state\x1b[201~");
+        tui.wait_for("*************", 10.0);
+        tui.press("esc");
+        tui.wait_for("login cancelled", 20.0);
+        assert not os.path.exists(os.path.join(sb.agent_dir, "auth.json"));
+        assert sb.calls() == [];
+    } finally {
+        if tui is not None {
+            tui.close();
+        }
+        sb.cleanup();
+    }
+}
+
 test "tui picker is owned by the window stack and closes cleanly" {
     sb = make_sandbox();
     tui: TuiSession | None = None;
