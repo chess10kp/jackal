@@ -1,4 +1,4 @@
-"""Live shell state for the TUI, holding transcript, streaming, window, slash-command and file-explorer settings."""
+"""State of the live shell."""
 
 import from osprey.ui.input { InputNormalizer }
 import from osprey.ui.renderer { Renderer }

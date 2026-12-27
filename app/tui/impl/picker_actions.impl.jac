@@ -1,6 +1,5 @@
 impl _login_provider_entries -> dict[str, any] {
     stored = load_auth_file(resolve_auth_path());
-    merged = load_auth_merged(resolve_auth_path());
     rows: list[str] = [];
     ids: list[str] = [];
     for prov in PROVIDER_ROUTES {
@@ -16,7 +15,7 @@ impl _login_provider_entries -> dict[str, any] {
             continue;
         }
         status = get_auth_status(
-            provider_id, merged, env_api_key=os.environ.get(key_env, "") if key_env else ""
+            provider_id, stored, env_api_key=os.environ.get(key_env, "") if key_env else ""
         );
         item = {
             "id": provider_id,
@@ -142,24 +141,6 @@ impl _start_login_provider(app: LiveShell, provider_id: str) {
     }
     key_env = str(found.get("key_env", "") or "");
     auth_type = str(found.get("authType", "api_key" if key_env else "env"));
-    if auth_type != "oauth" and pi_connected(provider_id) {
-        if _picker_state(app) is not None {
-            _close_picker(app);
-        }
-        _push_turn(
-            app,
-            "tool",
-            "already connected to "
-                + provider_id
-                + " through pi ("
-                + pi_agent_auth_path()
-                + "); /connect refreshes it, /login "
-                + provider_id
-                + " again only if you want a jackal-local key",
-        );
-        app.dirty = True;
-        return;
-    }
     app.auth_data = stored;
     app.auth_flow = transition_auth_flow(
         app.auth_flow, "set_logging_in", {"providerId": provider_id, "status": "starting"}
@@ -245,9 +226,8 @@ impl _open_login_picker(app: LiveShell, provider_arg: str = "") -> str {
     }
     entries = _login_provider_entries();
     rows: list[str] = list(entries.get("rows", []));
-    ids: list[str] = list(entries.get("ids", []));
     if provider_arg {
-        if provider_arg not in ids {
+        if provider_arg not in PROVIDER_ROUTES {
             return "unknown login provider: " + provider_arg;
         }
         app.auth_flow = initial_auth_flow_state();
@@ -259,6 +239,7 @@ impl _open_login_picker(app: LiveShell, provider_arg: str = "") -> str {
         _start_login_provider(app, provider_arg);
         return "";
     }
+    ids: list[str] = list(entries.get("ids", []));
     if not rows {
         return "no interactive providers available";
     }

@@ -1,4 +1,4 @@
-"""Helpers for loading agent skill files: path utilities, YAML frontmatter parsing, ignore rules, and validation."""
+"""Skill file helpers: paths, frontmatter, ignore rules, validation."""
 
 import os;
 import re;

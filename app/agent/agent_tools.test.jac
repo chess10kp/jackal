@@ -1,4 +1,5 @@
 import tempfile;
+import from .sync { pause }
 import shutil;
 import os;
 import time;
@@ -109,7 +110,7 @@ test "worktree agents use only fresh builtins available to the parent" {
         plugins.reg = reg;
         prep: any = _prepare_subagent({"task": "search", "worktree": True});
         child = prep["reg"];
-        assert sorted(child.tools.keys()) == ["grep", "read_file"];
+        assert sorted([k for k in child.tools]) == ["grep", "read_file"];
         assert child.tools["read_file"].handler != _noop;
     } finally {
         plugins.reg = saved;
@@ -163,7 +164,7 @@ test "agent tool specs register on a registry" {
 test "skill tool spec is registered with name and file parameters" {
     reg = create_registry();
     register_agent_tools(reg);
-    assert "skill" in reg.tools, str(list(reg.tools.keys()));
+    assert "skill" in reg.tools, str([k for k in reg.tools]);
     spec = reg.tools["skill"];
     props: any = spec.parameters.get("properties", {});
     assert isinstance(props, dict), str(props);
@@ -227,7 +228,7 @@ test "child messaging tools route to parent and peers but not self" {
     shutdown_jobs();
     def hold(cancel: any) -> str {
         while not cancel.cancelled {
-            time.sleep(0.01);
+            pause(0.01);
         }
         return "";
     }

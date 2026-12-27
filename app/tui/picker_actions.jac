@@ -1,4 +1,4 @@
-"""Picker actions for the live shell covering provider login, session resume, skills, tasks, and checkpoints."""
+"""What pickers do: login, resume, skills, tasks and checkpoints."""
 
 import from osprey.ui.transcript { apply_transcript_revision }
 import os;

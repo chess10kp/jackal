@@ -1,4 +1,4 @@
-"""Redacts credentials, validates provider and model entries, and filters and formats them for auth and model pickers."""
+"""Redacts, validates, filters and formats provider and model entries."""
 
 def redact_secret(secret: any, visible: int = 4) -> str;
 def redact_credential(cred: any) -> dict[str, any] | None;

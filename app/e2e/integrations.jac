@@ -1,3 +1,3 @@
-"""End-to-end integration tests exercising Jackal's external service and tool integrations."""
+"""End-to-end tests of Jackal's integrations."""
 
 

@@ -1,3 +1,3 @@
-"""Popup picker widget for selecting an item from a filterable list in the terminal UI."""
+"""Popup that picks an item from a filterable list."""
 
 

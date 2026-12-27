@@ -201,13 +201,15 @@ impl _load_file_slice(cwd: str, mention: str, line_range: any = None) -> tuple[s
 
 impl _run_inline_command(cwd: str, command: str) -> str {
     try {
-        proc = subprocess.run(
-            ["bash", "-lc", command],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=_COMMAND_TIMEOUT_SECS,
-        );
+        with released() {
+            proc = subprocess.run(
+                ["bash", "-lc", command],
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                timeout=_COMMAND_TIMEOUT_SECS,
+            );
+        }
     } except subprocess.TimeoutExpired {
         return "Command timed out after 60 seconds";
     } except OSError as exc {

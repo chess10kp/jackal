@@ -1,5 +1,5 @@
 impl new_ui_queue -> UiInteractionQueue {
-    return UiInteractionQueue(lock=threading.Lock());
+    return UiInteractionQueue(lock=session_lock());
 }
 
 impl UiInteractionQueue.enqueue(req: dict[str, any]) -> list[any] {
@@ -11,7 +11,7 @@ impl UiInteractionQueue.enqueue(req: dict[str, any]) -> list[any] {
         return [False, "parent_correlation_id required"];
     }
     if self.lock is None {
-        self.lock = threading.Lock();
+        self.lock = session_lock();
     }
     self.lock.acquire();
     try {

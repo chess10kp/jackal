@@ -1,4 +1,4 @@
-"""Interactive TTY demo of the live shell UI with simulated assistant streaming, approval prompts, and resize handling."""
+"""Interactive demo of the live shell with simulated streaming."""
 
 import from osprey.ui.demo_live_shell_model { LiveShell, make_live_shell }
 import from osprey.ui.editor { editor_backspace, editor_history_next, editor_history_prev }

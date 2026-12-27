@@ -328,7 +328,9 @@ impl session_boot(
     plugins.ready = False;
     plugins.phase = "starting";
     warm_cwd: str = plugins.cwd;
-    plugins.warm_future = flow _warm_sidecar(warm_cwd);
+    plugins.warm_future = start_session_thread(
+        _warm_sidecar, (warm_cwd, ), "jackal-warm"
+    );
     return extensions_status();
 }
 
@@ -341,11 +343,11 @@ impl wait_extensions_ready(timeout_s: float = -1.0) -> ExtensionStatus {
     if wf is not None {
         try {
             if budget <= 0.0 {
-                wait wf;
+                join_thread(wf);
             } else {
                 deadline = time.monotonic() + budget;
                 while not plugins.ready and time.monotonic() < deadline {
-                    time.sleep(0.02);
+                    pause(0.02);
                 }
             }
         } except Exception as e {
@@ -388,7 +390,7 @@ impl session_dispose {
     wf = plugins.warm_future;
     if wf is not None {
         try {
-            wait wf;
+            join_thread(wf);
         } except Exception {}
         plugins.warm_future = None;
     }

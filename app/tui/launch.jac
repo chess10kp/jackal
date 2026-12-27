@@ -1,5 +1,6 @@
 """Starts the Jackal terminal UI after checking that it runs on a real TTY."""
 
+import os;
 import sys;
 
 with entry:__main__ {
@@ -8,4 +9,6 @@ with entry:__main__ {
         raise SystemExit(1);
     }
     run_tui();
+    sys.stdout.flush();
+    os._exit(0);
 }

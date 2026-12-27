@@ -1,3 +1,5 @@
+import from .sync { pause }
+
 glob FAKE_SERVER_SRC: str = """
 import shutil;
 import sys, json, time, os
@@ -296,7 +298,7 @@ test "server death fails in-flight calls fast and marks the client dead" {
     try {
         cmd = _write_mode_server(tmp, "dieafter");
         assert mcp_start(client, cmd, timeout_s=10.0)["ok"] is True;
-        time.sleep(0.3);
+        pause(0.3);
         t0 = time.time();
         res = mcp_list_tools(client, timeout_s=10.0);
         elapsed = time.time() - t0;

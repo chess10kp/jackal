@@ -1,12 +1,11 @@
-"""Session configuration for MCP server loading, health, and tool registration plus model and thinking-level preferences."""
+"""MCP servers, their tools, and model and thinking preferences."""
 
 import os;
 import json;
 import time;
 import fnmatch;
-import threading;
 
-glob _MCP_REVIVE_LOCK: any = threading.Lock();
+glob _MCP_REVIVE_LOCK: any = session_lock();
 
 def _mcp_name_chunk(raw: any) -> str;
 def _mcp_server_specs(cfg: dict[str, any]) -> dict[str, dict[str, any]];

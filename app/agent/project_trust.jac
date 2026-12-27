@@ -1,4 +1,4 @@
-"""Manages per-project trust decisions stored in trust.json, gating loading of project-local settings and resources."""
+"""Per-project trust decisions for project-local resources."""
 
 import json;
 import os;

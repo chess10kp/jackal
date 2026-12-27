@@ -1,9 +1,7 @@
-"""Runs the ReAct tool-calling loop over an LLM transport with retries, cancellation, result capping, and plugin hooks."""
+"""The tool-calling loop: retries, cancellation, result caps and hooks."""
 
 import json;
 import os;
-import time;
-import from concurrent.futures { ThreadPoolExecutor }
 
 glob PARALLEL_SAFE_TOOLS: set[str] = {
     "read_file", "list_dir", "glob", "grep", "web_search", "web_fetch", "skill", "subagent"

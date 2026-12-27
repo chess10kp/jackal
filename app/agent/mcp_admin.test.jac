@@ -3,7 +3,6 @@ import os;
 import shutil;
 import socket;
 import tempfile;
-import threading;
 import time;
 import urllib.parse;
 import urllib.request;
@@ -30,6 +29,7 @@ obj _Env {
     has agent_dir: str = "",
         cwd: str = "",
         old_agent: any = None,
+        old_home: str = "",
         old_cwd: str = "";
 }
 
@@ -40,6 +40,8 @@ def _enter_env -> _Env {
     os.makedirs(env.cwd, exist_ok=True);
     env.old_agent = os.environ.get("JACKAL_AGENT_DIR");
     env.old_cwd = os.getcwd();
+    env.old_home = os.environ.get("HOME", "");
+    os.environ["HOME"] = base;
     os.environ["JACKAL_AGENT_DIR"] = env.agent_dir;
     os.chdir(env.cwd);
     return env;
@@ -51,6 +53,7 @@ def _leave_env(env: _Env) {
     } else {
         os.environ["JACKAL_AGENT_DIR"] = str(env.old_agent);
     }
+    os.environ["HOME"] = str(env.old_home);
     os.chdir(env.old_cwd);
     shutil.rmtree(os.path.dirname(env.agent_dir), ignore_errors=True);
 }

@@ -1,4 +1,4 @@
-"""Prunes stale or excess saved sessions, finds the latest session id, and exports session transcripts to files."""
+"""Prunes and exports saved sessions, and finds the latest."""
 
 import os;
 import time;

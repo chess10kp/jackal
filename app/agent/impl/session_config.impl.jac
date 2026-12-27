@@ -695,7 +695,7 @@ impl _refresh_server_tools(server_name: str) {
         }
     }
     removed: int = 0;
-    for tname in list(reg.tools.keys()) {
+    for tname in [k for k in reg.tools] {
         n: str = str(tname);
         mine: bool = plugins.mcp_owned.get(n, "") == server_name;
         if n.startswith(prefix) and mine and (n not in wanted_full) {
@@ -1027,7 +1027,7 @@ impl _attach_mcp_servers {
             continue;
         }
         _mcp_set_status(name, "connecting", cmd=cmd);
-        flow _attach_one_mcp_server(name, json.dumps(spec));
+        start_session_thread(_attach_one_mcp_server, (name, json.dumps(spec)), "jackal-mcp");
     }
 }
 
@@ -1069,7 +1069,7 @@ impl mcp_restart(server_name: str) -> str {
     if reg is not None {
         prefix: str = "mcp_" + _mcp_name_chunk(server_name) + "_";
         removed: int = 0;
-        for tname in list(reg.tools.keys()) {
+        for tname in [k for k in reg.tools] {
             if str(tname).startswith(prefix) and unregister(reg, str(tname)) {
                 removed += 1;
                 plugins.mcp_owned.pop(str(tname), None);
@@ -1082,7 +1082,7 @@ impl mcp_restart(server_name: str) -> str {
     );
     _mcp_set_status(server_name, "connecting", cmd=restart_cmd);
     spec_wire: str = json.dumps(spec);
-    flow _attach_one_mcp_server(server_name, spec_wire);
+    start_session_thread(_attach_one_mcp_server, (server_name, spec_wire), "jackal-mcp");
     return "restarting mcp server " + server_name;
 }
 
@@ -1105,7 +1105,7 @@ impl mcp_resources(server_name: str, uri: str) -> str {
         }
         names.append(server_name);
     } else {
-        for name in sorted(plugins.mcp_clients.keys()) {
+        for name in sorted([k for k in plugins.mcp_clients]) {
             names.append(str(name));
         }
     }
@@ -1186,7 +1186,7 @@ impl mcp_prompt(server_name: str, prompt_name: str, args_json: str) -> str {
 
 impl mcp_restart_failed -> str {
     doomed: list[str] = [];
-    for name in sorted(plugins.mcp_status.keys()) {
+    for name in sorted([k for k in plugins.mcp_status]) {
         if str(plugins.mcp_status[name].get("state", "")) == "failed" {
             doomed.append(str(name));
         }
@@ -1213,7 +1213,7 @@ impl wait_mcp_ready(timeout_s: float = -1.0) -> bool {
     deadline: float = time.time() + budget;
     while True {
         pending: bool = False;
-        for st in list(plugins.mcp_status.values()) {
+        for st in [v for v in plugins.mcp_status.values()] {
             if str(st.get("state", "")) == "connecting" {
                 pending = True;
                 break;
@@ -1225,14 +1225,14 @@ impl wait_mcp_ready(timeout_s: float = -1.0) -> bool {
         if time.time() >= deadline {
             return False;
         }
-        time.sleep(0.05);
+        pause(0.05);
     }
     return False;
 }
 
 impl mcp_status_lines -> list[str] {
     lines: list[str] = [];
-    for name in sorted(plugins.mcp_status.keys()) {
+    for name in sorted([k for k in plugins.mcp_status]) {
         st = plugins.mcp_status[name];
         state: str = str(st.get("state", ""));
         line: str = "  " + str(name) + " — " + state;

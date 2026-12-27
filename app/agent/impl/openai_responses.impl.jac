@@ -159,7 +159,15 @@ impl consume_responses(lines: any) -> Iterator[dict[str, any]] {
     state: dict[str, any] = {"calls": [], "completed": False, "failed": False};
     data: list[str] = [];
     try {
-        for raw in lines {
+        source: any = iter(lines);
+        while True {
+            raw: any = None;
+            with released() {
+                raw = next(source, None);
+            }
+            if raw is None {
+                break;
+            }
             line = raw.decode("utf-8").rstrip("\r\n");
             if line.startswith("data:") {
                 data.append(line[5:].lstrip(" "));
@@ -228,15 +236,21 @@ impl responses_stream(
             data=json.dumps(body).encode("utf-8"),
             headers=headers,
         );
-        with urllib.request.urlopen(req, timeout=90.0) as response {
+        response: any = None;
+        with released() {
+            response = urllib.request.urlopen(req, timeout=90.0);
+        }
+        try {
             transport._notify_response(int(response.status), dict(response.headers));
             yield from consume_responses(response);
+        } finally {
+            response.close();
         }
     } except urllib.error.HTTPError as error {
         transport._notify_response(int(error.code), dict(error.headers));
         hint: str = "check authorization and account usage";
         if int(error.code) in (401, 403) {
-            hint = "sign in again with `pi` (or /login openai) and rerun /connect";
+            hint = "sign in again with /login openai";
         }
         yield {
             "error": "ChatGPT request failed (HTTP " + str(error.code) + "); " + hint,

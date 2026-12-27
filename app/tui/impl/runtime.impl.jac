@@ -46,8 +46,7 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
         }
     }
 
-    app.worker = threading.Thread(target=worker_main, daemon=True);
-    app.worker.start();
+    app.worker = start_session_thread(worker_main, (), "jackal-turn");
 }
 
 impl _finish_stream(app: LiveShell, final_body: str) {

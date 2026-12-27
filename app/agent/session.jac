@@ -1,4 +1,4 @@
-"""Session-level model and thinking-level state, with setters that update globals only when changes are accepted."""
+"""Session model and thinking level, changed only by accepted values."""
 
 glob model: str = get_model_state(),
      thinking_level: str = get_thinking_level_state();

@@ -5,7 +5,7 @@ Jac-native terminal coding agent.
 > **Native-first (current truth):** the all-Jac harness under `app/` **is**
 > Jackal — a native agent loop, a custom differential TUI (`app/tui/` LiveShell
 > + the Osprey OSP framework, a NeoJac package), and a Pi-compatible Node sidecar for JavaScript
-> extensions (`app/plugin_host/`). It is compiled with **neojac 0.5.3** in the
+> extensions (`app/plugin_host/`). It is compiled with **neojac 0.8.4** in the
 > neojac 0.5 project format: declarations in `*.jac`, bodies in
 > `impl/*.impl.jac`, cross-module imports in `app/archwire.jac`. The old
 > TypeScript runtime is gone; `tui/js2jac/` is an active conversion workstream.
@@ -21,7 +21,7 @@ Jac-native terminal coding agent.
 - Machine: 4 vCPU / 8 GiB (facts in `~/MACHINE.md`). Cap parallel builds and
   tests; run `app/e2e/` serially.
 - Persistent scratch space: `/data/workspace`.
-- Installed: Node 22, OpenSSL headers, neojac 0.5.3 at `~/.local/bin/neojac`.
+- Installed: Node 22, OpenSSL headers, neojac 0.8.4 at `~/.local/bin/neojac`.
   **No** `jac`, `./jac`, `vendor/jac`, or Zig — the vendored-compiler workflow
   is historical (`docs/VENDOR-JAC.md`).
 - GitHub credentials may not be configured on a fresh box; check before
@@ -33,12 +33,11 @@ Jac-native terminal coding agent.
 
 1. **Commit** after each feature or bugfix (unless the user says otherwise).
    Add explicit paths; this tree has carried unrelated working-tree changes.
-2. **Use neojac 0.7.1** (verified; Osprey, the UI framework, needs 0.6+ layer rules). `neojac build`, `neojac test`, `neojac check`,
-   `neojac fmt` — from `app/` (the neojac project root). Do not run
-   `scripts/setup-vendor-jac.sh`, `scripts/setup-macos.sh`, `scripts/test.sh`,
-   or `jac build`: they target the retired `jac` toolchain and cannot run here.
-   Do **not** build with `neojac-0.3.2`; it rewrites sources into a different
-   layout and the next build fails with E1141/E2097.
+2. **Use neojac 0.8.4**, the version CI and releases pin
+   (`.github/actions/setup-neojac`). `neojac build`, `neojac test`,
+   `neojac check`, `neojac fmt` — from `app/` (the neojac project root). Do not
+   run `scripts/setup-vendor-jac.sh`, `scripts/setup-macos.sh`,
+   `scripts/test.sh`, or `jac build`: they target the retired `jac` toolchain.
 3. **Respect the 0.6 project layout.** Put function bodies in
    `impl/X.impl.jac`, not back into `X.jac`; put cross-module wires in
    `app/archwire.jac`, and place each new module in a layer there. Every module
@@ -57,8 +56,7 @@ Jac-native terminal coding agent.
    a compiler here.
 7. **Delivery:** for user-visible changes build a fresh binary. Target this
    VM's platform (`linux-x86_64`) unless told otherwise, leave it in the
-   normal output path — `app/.jac/bin/jackal-tui` (TUI) and
-   `app/.jac/bin/jackal` (CLI/REPL) — and report that exact path. Run the
+   normal output path, `app/.jac/bin/jackal`, and report that exact path. Run the
    affected `neojac test` modules; if the full suite cannot run, state the
    specific blocker and what was verified.
 
@@ -67,12 +65,10 @@ Jac-native terminal coding agent.
 ## Build and run
 
 ```bash
-(cd app && neojac build jackal_tui -o .jac/bin/jackal-tui --release)   # build once
-./bin/jackal-tui                          # pre-built TUI (no neojac)
-./bin/jackal -p "hello"                   # pre-built CLI/REPL
+(cd app && neojac build jackal -o .jac/bin/jackal --release)   # build once
+./bin/jackal                              # pre-built TUI (no neojac)
 
 cd app
-neojac build jackal_tui -o .jac/bin/jackal-tui --release
 neojac build jackal     -o .jac/bin/jackal     --release
 neojac test agent/auth.jac                # one module
 neojac test agent tui                  # several trees (run in parallel by the runner)
@@ -140,7 +136,7 @@ osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
-| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
+| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings` (Pi model preferences, never credentials); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
 | `app/ui/` | Jackal's own demo shells and probes on top of Osprey (`demo_live_shell*`, `demo_complex_shell*`, `keybinding_probe`, `n1_acceptance`). The framework itself (model, terminal, `vt_screen`, renderer, layout, `fuzzy`, `paint_style`, ...) is the Osprey package: chess10kp/osprey |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
@@ -173,7 +169,7 @@ in the adjacent `impl/` directory.
 | `JACKAL_CATALOG_TTL_MS` | `model_catalog` | Model catalog cache TTL |
 | `JACKAL_MOCK_SCRIPT` / `JACKAL_MOCK_LOG` | `llm_transport` | Offline mock provider script / call log (see `docs/TESTING.md`) |
 | `JACKAL_TUI_BIN` / `JACKAL_BIN` | `e2e/harness` | Override the binary under test in process-level suites |
-| `PI_CODING_AGENT_DIR` | `pi_settings`, `pi_connect`, auth | Pi's agent directory to reuse (default `~/.pi/agent`); see [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
+| `PI_CODING_AGENT_DIR` | `pi_settings`, MCP config, skills, extensions | Pi's agent directory (default `~/.pi/agent`); never read for provider credentials. See [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
 | `JACKAL_ENABLE_OPENROUTER` | `llm_transport` | `1` enables the OpenRouter gateway route, `0` forces it off; it is off unless a key/credential opts in |
 | `JACKAL_SKIP_NET_TESTS` | `web_tools.test.jac` | Skip network-dependent assertions |
 
@@ -188,19 +184,15 @@ account sign-in stores tokens in `openai-accounts.json` (see
 - **Local (authority):** `cd app && neojac test <module.jac>`, or
   `neojac test agent ui tui`. Use `-k <text>` for a single test. On this box,
   cap processes with the wrappers above and run `app/e2e/` serially.
-- **Status (2026-11-28):** `neojac test agent ui tui` → 781 passed, 83 of 83
-  modules green (plus every `e2e/` suite run serially), including
-  `tui/harness` (unquarantined after the pi-style chrome landed) and `e2e/*`
-  run serially.
-- **CI is stale after the 0.5 migration.** `.github/workflows/app-tests.yml`
-  still installs `jac` 0.38.2 and runs `jac check .` plus `scripts/test.sh`;
-  that compiler cannot parse `app/archwire.jac` (E0005/E0013), so the run is
-  red. The `seal-pins` job (`scripts/seal-pin-guard.py`) still passes and is
-  useful. Do not treat a green CI run as coverage for 0.5 changes; migrate the
-  workflow before relying on it.
+- **Status (2026-12-26, neojac 0.8.4):** `neojac test agent tui ui` → 593
+  passed in 65 of 65 modules; `e2e/tui` 9 and `e2e/integrations` 15 passed.
+- **CI:** `.github/workflows/app-tests.yml` runs the guard scripts, `neojac
+  check`, the release build and every suite on the pinned neojac.
 - **Mock provider:** `JACKAL_MODEL=mock` with `JACKAL_MOCK_SCRIPT` /
   `JACKAL_MOCK_LOG`; deterministic, keyless, offline. Details in
   [`docs/TESTING.md`](docs/TESTING.md) (the runner sections predate neojac).
+- **Thread and snapshot check:** `python3 scripts/session-lock-guard.py` after
+  adding a thread, a wait, or a copy of a dict's keys or values.
 - **Seal static check:** `python3 scripts/seal-pin-guard.py` after moving code
   across the native/server boundary.
 
@@ -213,7 +205,6 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | Native lowering gaps in `app/` | jaseci-labs/jac (neojac) | Work around in `app/` (annotate types), report upstream; no vendored checkout here |
 | JS plugin-host / Pi compatibility gaps | `app/plugin_host/` | Sidecar must not block the first frame (D21) |
 | `js2jac` converter gaps | jac_llm_data fork | Sync contract in `tui/js2jac/SYNC.md` |
-| CI migration to neojac 0.5 | repo human | `.github/workflows/app-tests.yml` still pins `jac` 0.38.2 and fails on `archwire.jac` |
 | ChatGPT account consent / live refresh / revocation | user | Automated fixtures do not prove live authorization (`OPENAI-ACCOUNT-LOGIN.md`) |
 
 ---
@@ -228,7 +219,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
 | [`docs/EXTENSION-UI-STATE.md`](docs/EXTENSION-UI-STATE.md) | `ctx.ui.setStatus`/`setFooter`/`setTitle` from a Pi extension: where each lands in the chrome and how the state travels from the sidecar |
 | [`docs/PI-EXTENSIONS.md`](docs/PI-EXTENSIONS.md) | Pi extension discovery (agent-dir and project roots, entry resolution, id/override rules) and how a `.ts` extension loads through the node sidecar |
-| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credentials and pi reuse: `PI_CODING_AGENT_DIR` files, `/connect`, duplicate pruning, OpenRouter opt-in, startup model resolution |
+| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credential storage, `/login`, the Pi settings still read, OpenRouter opt-in, startup model resolution |
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
 | [`docs/PLUGIN-UI-ROUNDTRIP-PLAN.md`](docs/PLUGIN-UI-ROUNDTRIP-PLAN.md) | Extension `ctx.ui` round-trip design |
@@ -244,13 +235,34 @@ account sign-in stores tokens in `openai-accounts.json` (see
 
 ## Practical gotchas (lessons from working in this repo)
 
-### neojac 0.5 layout
+### Threads and shared state (neojac 0.8)
+
+neojac 0.8 runs threads in parallel, with no runtime lock. Jackal's shared state
+is guarded by one lock in `app/agent/sync.jac`: a thread holds it whenever
+Jackal code runs, and gives it up while it waits.
+
+- Start threads with `start_session_thread`, never `threading.Thread` or `flow`.
+- Put every blocking call inside `with released() { ... }`, or use `pause`,
+  `join_thread`, `session_lock` and `session_event`, which do it themselves.
+- Inside `with released()`, touch only locals. Read shared fields before it.
+- The compiler does not check any of this; `scripts/session-lock-guard.py` does.
+
+**Copies of dicts and sets.** In a threaded program, neojac 0.8.0–0.8.4 return
+items that the new list does not own from `list(d)`, `list(d.keys())`,
+`list(d.values())`, `sorted(d)`, and the same calls on a set, once `d` has had a
+removal. If `d` then drops them they are freed while in use. Write
+`[k for k in d]` or `sorted([k for k in d])`.
+
+**Exit.** Leaving the program while a thread is in a TLS handshake can crash, so
+`tui/launch.jac` ends with `os._exit` after the session is disposed.
+
+### neojac project layout
 
 - `neojac fmt` moves bodies into `impl/*.impl.jac` and imports into
   `app/archwire.jac`. Edit those files, not duplicate declarations in `X.jac`.
 - Building with `neojac-0.3.2` rewrites project sources and generates
   conflicting `implementation`/`archwire` files; the next build fails with
-  E1141/E2097. Stick to 0.5.3.
+  E1141/E2097.
 - Build caching is content-hash based: if you need compiler diagnostics, touch
   the source first or the build exits instantly with the old binary.
 

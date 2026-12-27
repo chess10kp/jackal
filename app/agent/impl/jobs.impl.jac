@@ -75,17 +75,15 @@ impl _ensure_workers {
     _WORKERS.clear();
     _WORKERS.extend(alive);
     while len(_WORKERS) < MAX_CONCURRENT_JOBS {
-        t = threading.Thread(
-            target=_worker_loop, args=(_STATE["queue"], ), daemon=True, name="jackal-job"
-        );
-        t.start();
-        _WORKERS.append(t);
+        _WORKERS.append(start_session_thread(_worker_loop, (_STATE["queue"], ), "jackal-job"));
     }
 }
 
 impl _worker_loop(jobs_queue: any) {
     while True {
-        job = jobs_queue.get();
+        with released() {
+            job = jobs_queue.get();
+        }
         if job is None {
             return;
         }
@@ -130,7 +128,7 @@ impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle
                 steer=functools.partial(take_job_messages, job_id) if accepts_messages else None
             ),
             created=time.time(),
-            done=threading.Event(),
+            done=session_event(),
             accepts_messages=accepts_messages,
             lifecycle=lifecycle,
             inbox=[]
@@ -220,14 +218,14 @@ impl cancel_job(job_id: str) -> str {
 
 impl list_jobs -> str {
     with _LOCK {
-        jobs = sorted(_JOBS.values(), key=operator.attrgetter("created"));
+        jobs = sorted([v for v in _JOBS.values()], key=operator.attrgetter("created"));
         return json.dumps([_job_view(j) for j in jobs]);
     }
 }
 
 impl shutdown_jobs {
     with _LOCK {
-        pending = list(_JOBS.values());
+        pending = [v for v in _JOBS.values()];
         old_queue = _STATE["queue"];
         workers = list(_WORKERS);
         _STATE["queue"] = queue.Queue();
@@ -258,7 +256,7 @@ impl shutdown_jobs {
     }
     deadline = time.monotonic() + 6;
     for t in workers {
-        t.join(max(0.0, deadline - time.monotonic()));
+        join_thread(t, max(0.0, deadline - time.monotonic()));
     }
 }
 
@@ -267,14 +265,18 @@ impl _kill_group(proc: any) {
         os.killpg(proc.pid, signal.SIGTERM);
     } except OSError {}
     try {
-        proc.wait(timeout=2);
+        with released() {
+            proc.wait(timeout=2);
+        }
         return;
     } except subprocess.TimeoutExpired {}
     try {
         os.killpg(proc.pid, signal.SIGKILL);
     } except OSError {}
     try {
-        proc.wait(timeout=2);
+        with released() {
+            proc.wait(timeout=2);
+        }
     } except subprocess.TimeoutExpired {}
 }
 
@@ -291,10 +293,7 @@ impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = No
     );
     chunks: list[bytes] = [];
     state: dict[str, int] = {"size": 0, "dropped": 0};
-    reader = threading.Thread(
-        target=_drain_output, args=(proc.stdout, chunks, state), daemon=True
-    );
-    reader.start();
+    reader = start_session_thread(_drain_output, (proc.stdout, chunks, state), "jackal-output");
     deadline = time.monotonic() + timeout_secs if timeout_secs > 0 else None;
     outcome = "";
     while proc.poll() is None {
@@ -308,12 +307,12 @@ impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = No
             _kill_group(proc);
             break;
         }
-        time.sleep(0.05);
+        pause(0.05);
     }
     try {
         os.killpg(proc.pid, signal.SIGKILL);
     } except OSError {}
-    reader.join(2);
+    join_thread(reader, 2.0);
     proc.stdout.close();
     text = b"".join(chunks).decode("utf-8", "replace");
     if state["dropped"] {
@@ -339,7 +338,9 @@ impl submit_command(cmd: str, timeout_secs: int = 120) -> str {
 
 impl _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]) {
     while True {
-        data = stream.read1(65536);
+        with released() {
+            data = stream.read1(65536);
+        }
         if not data {
             return;
         }
@@ -451,7 +452,7 @@ impl take_job_events -> list[tuple[str, str, str]] {
 
 impl jobs_summary -> str {
     with _LOCK {
-        jobs = sorted(_JOBS.values(), key=operator.attrgetter("created"));
+        jobs = sorted([v for v in _JOBS.values()], key=operator.attrgetter("created"));
         if not jobs {
             return "no background jobs";
         }

@@ -1,4 +1,4 @@
-"""Collects and resolves skill, prompt, and theme paths declared by extensions, tracking warnings for unsupported ones."""
+"""Collects the skill, prompt and theme paths extensions declare."""
 
 import os;
 

@@ -70,10 +70,13 @@ impl _commit_git(repo: str, argv: list[str], idx: str = "", data: str = "") -> s
     if idx {
         env["GIT_INDEX_FILE"] = idx;
     }
-    proc: any = subprocess.run(
-        ["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.splitIndex=false"] + argv,
-        cwd=repo, env=env, input=data.encode("utf-8", "surrogateescape"), capture_output=True, timeout=30
-    );
+    proc: any = None;
+    with released() {
+        proc = subprocess.run(
+            ["git", "--literal-pathspecs", "-c", "core.fsmonitor=false", "-c", "core.splitIndex=false"] + argv,
+            cwd=repo, env=env, input=data.encode("utf-8", "surrogateescape"), capture_output=True, timeout=30
+        );
+    }
     if proc.returncode != 0 {
         if argv == ["rev-parse", "--verify", "--quiet", "HEAD"] and proc.returncode == 1 {
             return "";

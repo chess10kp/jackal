@@ -26,7 +26,9 @@ impl codepoint_col(line_text: str, col16: int) -> int {
 impl read_message(stream: any) -> dict[str, any] | None {
     length = -1;
     while True {
-        line = stream.readline();
+        with released() {
+            line = stream.readline();
+        }
         if not line {
             return None;
         }
@@ -44,7 +46,9 @@ impl read_message(stream: any) -> dict[str, any] | None {
     }
     body = b"";
     while len(body) < length {
-        chunk = stream.read(length - len(body));
+        with released() {
+            chunk = stream.read(length - len(body));
+        }
         if not chunk {
             return None;
         }
@@ -145,7 +149,7 @@ impl server_specs -> dict[str, dict[str, any]] {
         }
         specs[name] = spec;
     }
-    for name in list(specs.keys()) {
+    for name in [k for k in specs] {
         if name in cfg["disabled"] or specs[name].get("disabled") is True {
             del specs[name];
         }
@@ -561,7 +565,7 @@ impl diagnostics_for_edit(path: str) -> str {
 
 impl stop_language_servers {
     with _CLIENTS_LOCK {
-        clients = list(_CLIENTS.values());
+        clients = [v for v in _CLIENTS.values()];
         _CLIENTS.clear();
     }
     for c in clients {
@@ -570,8 +574,7 @@ impl stop_language_servers {
 }
 
 impl LspClient.start(command: list[str], workspace: str, init_options: any, timeout_s: float) -> str {
-    self.lock = threading.Lock();
-    self.diag_cond = threading.Condition();
+    self.lock = session_lock();
     self.command = list(command);
     env = _jac_child_env();
     try {
@@ -588,7 +591,7 @@ impl LspClient.start(command: list[str], workspace: str, init_options: any, time
         self.dead = True;
         return str(e);
     }
-    threading.Thread(target=self.reader, daemon=True).start();
+    start_session_thread(self.reader, (), "jackal-lsp");
     params: dict[str, any] = {
         "processId": os.getpid(),
         "clientInfo": {"name": "jackal"},
@@ -629,10 +632,13 @@ impl LspClient.send(msg: dict[str, any]) -> bool {
     }
     msg["jsonrpc"] = "2.0";
     body = json.dumps(msg).encode("utf-8");
+    pipe: any = self.proc.stdin;
     try {
         with self.lock {
-            self.proc.stdin.write(f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body);
-            self.proc.stdin.flush();
+            with released() {
+                pipe.write(f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body);
+                pipe.flush();
+            }
         }
     } except Exception {
         self.dead = True;
@@ -649,7 +655,7 @@ impl LspClient.request(method: str, params: any, timeout_s: float) -> dict[str, 
     with self.lock {
         rid = self.next_id;
         self.next_id += 1;
-        slot: dict[str, any] = {"event": threading.Event(), "response": None};
+        slot: dict[str, any] = {"event": session_event(), "response": None};
         self.pending[rid] = slot;
     }
     if not self.send({"id": rid, "method": method, "params": params}) {
@@ -683,13 +689,11 @@ impl LspClient.reader {
         self.handle(msg);
     }
     self.dead = True;
-    for slot in list(self.pending.values()) {
+    for slot in [v for v in self.pending.values()] {
         slot["response"] = {"error": {"message": f"{self.name} language server exited"}};
         slot["event"].set();
     }
-    with self.diag_cond {
-        self.diag_cond.notify_all();
-    }
+
 }
 
 impl LspClient.handle(msg: dict[str, any]) {
@@ -719,11 +723,8 @@ impl LspClient.handle(msg: dict[str, any]) {
     if method == "textDocument/publishDiagnostics" {
         params = msg.get("params") or {};
         uri = str(params.get("uri", ""));
-        with self.diag_cond {
-            self.diagnostics[uri] = [d for d in params.get("diagnostics") or [] if isinstance(d, dict)];
-            self.diag_seq[uri] = self.diag_seq.get(uri, 0) + 1;
-            self.diag_cond.notify_all();
-        }
+        self.diagnostics[uri] = [d for d in params.get("diagnostics") or [] if isinstance(d, dict)];
+        self.diag_seq[uri] = self.diag_seq.get(uri, 0) + 1;
     }
 }
 
@@ -733,9 +734,7 @@ impl LspClient.sync(path: str, text: str, language_id: str) -> int {
     if doc is not None and doc["text"] == text {
         return -1;
     }
-    with self.diag_cond {
-        seq = self.diag_seq.get(uri, 0);
-    }
+    seq = self.diag_seq.get(uri, 0);
     if doc is None {
         self.docs[uri] = {"version": 1, "text": text, "languageId": language_id};
         self.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": language_id, "version": 1, "text": text}});
@@ -751,24 +750,23 @@ impl LspClient.sync(path: str, text: str, language_id: str) -> int {
 impl LspClient.wait_diagnostics(uri: str, since: int, timeout_s: float) -> bool {
     target = max(since, 0) + 1;
     deadline = time.monotonic() + timeout_s;
-    with self.diag_cond {
-        while self.diag_seq.get(uri, 0) < target and not self.dead {
-            remaining = deadline - time.monotonic();
-            if remaining <= 0 {
-                return False;
-            }
-            self.diag_cond.wait(remaining);
-        }
-        if self.dead and self.diag_seq.get(uri, 0) < target {
+    while self.diag_seq.get(uri, 0) < target and not self.dead {
+        remaining = deadline - time.monotonic();
+        if remaining <= 0 {
             return False;
         }
-        settle_until = min(deadline, time.monotonic() + DIAG_SETTLE_MS / 1000.0);
-        while time.monotonic() < settle_until and not self.dead {
-            seen = self.diag_seq.get(uri, 0);
-            self.diag_cond.wait(settle_until - time.monotonic());
-            if self.diag_seq.get(uri, 0) == seen {
-                break;
-            }
+        pause(min(remaining, 0.01));
+    }
+    if self.dead and self.diag_seq.get(uri, 0) < target {
+        return False;
+    }
+    settle_until = min(deadline, time.monotonic() + DIAG_SETTLE_MS / 1000.0);
+    seen = self.diag_seq.get(uri, 0);
+    while time.monotonic() < settle_until and not self.dead {
+        pause(0.01);
+        latest = self.diag_seq.get(uri, 0);
+        if latest != seen {
+            seen = latest;
             settle_until = min(deadline, time.monotonic() + DIAG_SETTLE_MS / 1000.0);
         }
     }
@@ -785,12 +783,17 @@ impl LspClient.stop {
         self.notify("exit", None);
     }
     self.dead = True;
+    server: any = self.proc;
     try {
-        self.proc.wait(timeout=1.0);
+        with released() {
+            server.wait(timeout=1.0);
+        }
     } except Exception {
-        self.proc.kill();
+        server.kill();
         try {
-            self.proc.wait(timeout=1.0);
+            with released() {
+                server.wait(timeout=1.0);
+            }
         } except Exception {}
     }
 }

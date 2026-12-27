@@ -1,4 +1,4 @@
-"""MCP server status window rows, per-server action menus, and add-server form fields and summaries for the TUI."""
+"""Rows, menus and forms of the MCP server window."""
 
 def mcp_window_rows(
     specs: dict[str, list[str]], status: dict[str, dict[str, any]]

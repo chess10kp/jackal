@@ -1,6 +1,6 @@
 import os;
 import tempfile;
-import threading;
+import from .sync { start_session_thread, join_thread, pause }
 import from .turn_control { TurnCancel }
 
 def _candidate(patch: bytes, status: str = "done", passed: bool = True) -> dict[str, any] {
@@ -65,12 +65,12 @@ test "fusion does not treat partial output from a cancelled verifier as a pass" 
     with tempfile.TemporaryDirectory() as workspace {
         token = TurnCancel();
         def interrupt {
+            pause(0.2);
             token.cancelled = True;
         }
-        timer = threading.Timer(0.2, interrupt);
-        timer.start();
+        timer = start_session_thread(interrupt);
         result = verify_candidate(workspace, "echo ok; sleep 5 & wait", token);
-        timer.join();
+        join_thread(timer);
         assert not result["passed"] and "cancelled" in result["detail"];
     }
 }

@@ -11,3 +11,7 @@ version = "0.1.0"
 commit = "66c958250e6b8b747351921c092af3173885f76c"
 git = "https://github.com/chess10kp/osprey.git"
 rev = "66c958250e6b8b747351921c092af3173885f76c"
+
+[pypi]
+resolved = []
+inputs = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

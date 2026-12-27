@@ -471,15 +471,19 @@ impl list_dir(path: str) -> str {
 
 impl run_command(cmd: str, timeout_secs: int = 120) -> str {
     try {
-        r = subprocess.run(
-            cmd,
-            shell=True,
-            cwd=get_tool_workspace() or None,
-            capture_output=True,
-            text=True,
-            timeout=timeout_secs if timeout_secs > 0 else 120,
-            env=_jac_child_env(),
-        );
+        workdir = get_tool_workspace() or None;
+        child_env = _jac_child_env();
+        with released() {
+            r = subprocess.run(
+                cmd,
+                shell=True,
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+                timeout=timeout_secs if timeout_secs > 0 else 120,
+                env=child_env,
+            );
+        }
     } except subprocess.TimeoutExpired {
         return f"ERROR: command timed out after {timeout_secs}s";
     }
@@ -508,7 +512,7 @@ impl _child_env(strip_git: bool, strict: bool) -> dict[str, str] {
         env["PWD"] = scope;
     }
     if strict {
-        for key in list(env) {
+        for key in [k for k in env] {
             if key.startswith("GIT_") {
                 env.pop(key);
             }
@@ -528,15 +532,19 @@ impl _run_jac_cli(args: list[str], timeout_secs: int = 120) -> str {
         argv = ["neojac"] + [("fmt" if a == "format" else a) for a in args];
     }
     try {
-        r = subprocess.run(
-            argv,
-            cwd=get_tool_workspace() or None,
-            capture_output=True,
-            text=True,
-            timeout=effective,
-            env=_jac_child_env(),
-            stdin=subprocess.DEVNULL,
-        );
+        workdir = get_tool_workspace() or None;
+        child_env = _jac_child_env();
+        with released() {
+            r = subprocess.run(
+                argv,
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+                timeout=effective,
+                env=child_env,
+                stdin=subprocess.DEVNULL,
+            );
+        }
     } except FileNotFoundError {
         return "ERROR: jac CLI not found on PATH";
     } except subprocess.TimeoutExpired {
@@ -603,6 +611,7 @@ impl file_glob(pattern: str, base_dir: str = ".", max_results: int = MAX_SEARCH_
                 matches.append(rel);
             }
         }
+        let_others_run();
     }
     matches.sort();
     truncated = len(matches) > cap;
@@ -650,8 +659,10 @@ impl content_grep(
             }
             rel: str = str(os.path.relpath(str(full), str(base_path))).replace(os.sep, "/");
             try {
-                with open(full, "r", errors="replace") as f {
-                    lines = f.readlines();
+                with released() {
+                    with open(full, "r", errors="replace") as f {
+                        lines = f.readlines();
+                    }
                 }
             } except (OSError, UnicodeError) {
                 continue;

@@ -187,8 +187,12 @@ impl mcp_http_post_json(
     }
     req = urllib.request.Request(url, data=data, headers=req_headers, method="POST");
     try {
-        resp: any = urllib.request.urlopen(req, timeout=timeout_s);
-        raw: bytes = resp.read();
+        resp: any = None;
+        raw: bytes = b"";
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=timeout_s);
+            raw = resp.read();
+        }
         out["status"] = int(resp.status);
         hdrs: dict[str, str] = {};
         for (hk, hv) in resp.headers.items() {
@@ -233,8 +237,12 @@ impl mcp_http_get_json(url: str, headers: dict[str, str], timeout_s: float) -> d
     }
     req = urllib.request.Request(url, headers=req_headers, method="GET");
     try {
-        resp: any = urllib.request.urlopen(req, timeout=timeout_s);
-        raw: bytes = resp.read();
+        resp: any = None;
+        raw: bytes = b"";
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=timeout_s);
+            raw = resp.read();
+        }
         out["status"] = int(resp.status);
         hdrs: dict[str, str] = {};
         for (hk, hv) in resp.headers.items() {
@@ -415,8 +423,12 @@ impl _mcp_token_exchange(endpoint: str, form: dict[str, str]) -> dict[str, any] 
         method="POST",
     );
     try {
-        resp: any = urllib.request.urlopen(req, timeout=MCP_OAUTH_TIMEOUT_S);
-        raw: bytes = resp.read();
+        resp: any = None;
+        raw: bytes = b"";
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=MCP_OAUTH_TIMEOUT_S);
+            raw = resp.read();
+        }
         parsed: any = json.loads(raw.decode("utf-8", "replace"));
         if not isinstance(parsed, dict) or not parsed.get("access_token") {
             out["error"] = "token endpoint returned no access_token";
@@ -492,8 +504,12 @@ impl mcp_auth_refresh(name: str, url: str = "") -> str {
         method="POST",
     );
     try {
-        resp: any = urllib.request.urlopen(req, timeout=MCP_OAUTH_TIMEOUT_S);
-        raw: bytes = resp.read();
+        resp: any = None;
+        raw: bytes = b"";
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=MCP_OAUTH_TIMEOUT_S);
+            raw = resp.read();
+        }
         parsed: any = json.loads(raw.decode("utf-8", "replace"));
         if not isinstance(parsed, dict) {
             return "token refresh returned no json";
@@ -587,7 +603,9 @@ impl mcp_login_begin(
             srv.settimeout(timeout_s);
             conn: any = None;
             try {
-                (conn, _addr) = srv.accept();
+                with released() {
+                    (conn, _addr) = srv.accept();
+                }
             } except Exception as exc {
                 info["message"] = "sign-in timed out or was cancelled (" + str(exc) + ")";
                 MCP_LOGIN_STATE[name] = info;
@@ -598,7 +616,9 @@ impl mcp_login_begin(
             }
             raw: bytes = b"";
             try {
-                raw = conn.recv(65536);
+                with released() {
+                    raw = conn.recv(65536);
+                }
             } except Exception {}
             text: str = raw.decode("utf-8", "replace");
             line: str = text.split("\n")[0];
@@ -698,11 +718,13 @@ impl mcp_login_begin(
         }
     }
 
-    thread = threading.Thread(target=finish, daemon=True);
-    thread.start();
+    start_session_thread(finish, (), "jackal-mcp-login");
     if open_browser {
         try {
-            opened: bool = webbrowser.open(auth_url);
+            opened: bool = False;
+            with released() {
+                opened = bool(webbrowser.open(auth_url));
+            }
             if not opened {
                 out["callback"] = redirect_uri;
             }
@@ -753,7 +775,7 @@ impl mcp_login_blocking(
         if state == "error" {
             return "! mcp: " + str(polled.get("message", "sign-in failed"));
         }
-        time.sleep(0.2);
+        pause(0.2);
     }
     MCP_LOGIN_STATE.pop(name, None);
     return "! mcp: sign-in for " + name + " timed out";

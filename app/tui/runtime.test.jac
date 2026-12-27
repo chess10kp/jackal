@@ -1,4 +1,5 @@
 import queue;
+import from agent.sync { pause }
 import time;
 
 import from tui.harness { open_tui }
@@ -141,7 +142,7 @@ test "background job events render live without starting a turn while streaming"
         q = _fake_turn(h);
         def hold(cancel: any) -> str {
             while not cancel.cancelled {
-                time.sleep(0.01);
+                pause(0.01);
             }
             return "";
         }

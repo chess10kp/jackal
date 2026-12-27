@@ -1,6 +1,4 @@
-"""Thread-safe queue of extension UI prompts (select, confirm, input) with correlation IDs, timeouts, and cancellation."""
-
-import threading;
+"""Queue of extension UI prompts, with timeouts and cancellation."""
 
 obj UiInteraction {
     has corr: str = "",

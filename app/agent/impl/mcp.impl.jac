@@ -32,10 +32,10 @@ impl _alive(client: McpClient) -> bool {
 
 impl _ensure_io(client: McpClient) {
     if client.write_lock is None {
-        client.write_lock = threading.Lock();
+        client.write_lock = session_lock();
     }
     if client.reader_stop is None {
-        client.reader_stop = threading.Event();
+        client.reader_stop = session_event();
     }
 }
 
@@ -47,7 +47,10 @@ impl _reader_loop(client: McpClient) {
     }
     while stop is None or not stop.is_set() {
         try {
-            line_raw: any = proc.stdout.readline();
+            line_raw: any = None;
+            with released() {
+                line_raw = proc.stdout.readline();
+            }
         } except Exception {
             break;
         }
@@ -73,13 +76,9 @@ impl _reader_loop(client: McpClient) {
             if handler is not None {
                 raw_params: any = parsed.get("params");
                 p_in: dict[str, any] = raw_params if isinstance(raw_params, dict) else {};
-                t = threading.Thread(
-                    target=_serve_inbound,
-                    args=(client, rid, str(method), p_in),
-                    daemon=True,
-                    name="mcp-inbound",
+                start_session_thread(
+                    _serve_inbound, (client, rid, str(method), p_in), "mcp-inbound"
                 );
-                t.start();
             } else {
                 reply: dict[str, any] = {
                     "jsonrpc": "2.0",
@@ -111,10 +110,11 @@ impl _reader_loop(client: McpClient) {
             client.notifications.append(parsed);
         }
     }
-    if stop is None or not stop.is_set() {
-        client.dead = True;
+    if stop is not None and stop.is_set() {
+        return;
     }
-    for leftover in list(client.pending.values()) {
+    client.dead = True;
+    for leftover in [v for v in client.pending.values()] {
         if isinstance(leftover, dict) and leftover.get("msg") is None {
             leftover["eof"] = True;
             ev2: any = leftover.get("event");
@@ -128,7 +128,9 @@ impl _reader_loop(client: McpClient) {
 impl _http_error_response(client: McpClient, he: any) -> dict[str, any] {
     raw: bytes = b"";
     try {
-        raw = he.read();
+        with released() {
+            raw = he.read();
+        }
     } except Exception {}
     parsed: any = None;
     try {
@@ -160,7 +162,9 @@ impl _http_exchange(
     req = urllib.request.Request(client.url, data=body, headers=hdrs, method="POST");
     resp: any = None;
     try {
-        resp = urllib.request.urlopen(req, timeout=timeout_s);
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=timeout_s);
+        }
     } except urllib.error.HTTPError as he {
         return _http_error_response(client, he);
     } except urllib.error.URLError as ue {
@@ -183,7 +187,10 @@ impl _http_exchange(
         ctype: str = str(resp.headers.get("Content-Type", "") or "");
         if ctype.startswith("text/event-stream") {
             while True {
-                line_raw: any = resp.readline();
+                line_raw: any = None;
+                with released() {
+                    line_raw = resp.readline();
+                }
                 if not line_raw {
                     break;
                 }
@@ -220,7 +227,10 @@ impl _http_exchange(
                 "error": {"code": -32000, "message": "sse stream ended without a response"},
             };
         }
-        raw2: bytes = resp.read();
+        raw2: bytes = b"";
+        with released() {
+            raw2 = resp.read();
+        }
         parsed2: any = json.loads(raw2.decode("utf-8", "replace"));
         if isinstance(parsed2, dict) {
             return parsed2;
@@ -238,10 +248,8 @@ impl _start_reader(client: McpClient) {
     if client.reader_thread is not None and client.reader_thread.is_alive() {
         return;
     }
-    client.reader_stop.clear();
-    t = threading.Thread(target=_reader_loop, args=(client,), daemon=True, name="mcp-reader");
-    client.reader_thread = t;
-    t.start();
+    client.reader_stop = session_event();
+    client.reader_thread = start_session_thread(_reader_loop, (client, ), "mcp-reader");
 }
 
 impl _stop_reader(client: McpClient) {
@@ -260,12 +268,15 @@ impl _write_line(client: McpClient, msg: dict[str, any]) {
         raise RuntimeError("mcp server not running");
     }
     line = json.dumps(msg) + "\n";
+    pipe: any = client.proc.stdin;
     lock: any = client.write_lock;
     if lock is not None {
         lock.acquire();
         try {
-            client.proc.stdin.write(line);
-            client.proc.stdin.flush();
+            with released() {
+                pipe.write(line);
+                pipe.flush();
+            }
         } finally {
             lock.release();
         }
@@ -306,7 +317,7 @@ impl _request(
     rid = client.next_id;
     client.next_id += 1;
     key = str(rid);
-    client.pending[key] = {"event": threading.Event(), "msg": None};
+    client.pending[key] = {"event": session_event(), "msg": None};
     req: dict[str, any] = {"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}};
     try {
         _write_line(client, req);
@@ -655,7 +666,10 @@ impl mcp_stop(client: McpClient) -> dict[str, any] {
                 hdrs: dict[str, str] = dict(client.headers);
                 hdrs["Mcp-Session-Id"] = client.session_id;
                 req = urllib.request.Request(client.url, data=b"", headers=hdrs, method="DELETE");
-                resp: any = urllib.request.urlopen(req, timeout=2.0);
+                resp: any = None;
+                with released() {
+                    resp = urllib.request.urlopen(req, timeout=2.0);
+                }
                 try {
                     resp.close();
                 } except Exception {}
@@ -677,11 +691,15 @@ impl mcp_stop(client: McpClient) -> dict[str, any] {
                 }
                 proc.terminate();
                 try {
-                    proc.wait(timeout=2.0);
+                    with released() {
+                        proc.wait(timeout=2.0);
+                    }
                 } except Exception {
                     try {
                         proc.kill();
-                        proc.wait(timeout=2.0);
+                        with released() {
+                            proc.wait(timeout=2.0);
+                        }
                     } except Exception {}
                 }
             }

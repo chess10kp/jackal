@@ -40,15 +40,6 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         booted = True;
     } except Exception {}
     _hydrate_auth_environment();
-    pruned_pi: list[str] = [];
-    try {
-        pruned_pi = prune_duplicate_credentials();
-    } except Exception {
-        pruned_pi = [];
-    }
-    try {
-        import_pi_accounts();
-    } except Exception {}
     try {
         app = create_live_shell(term);
     } except Exception as e {
@@ -62,7 +53,7 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     if booted {
         plugins.tree_updates = app.cmd_q;
         def approve_once(name: str, args: dict[str, any]) -> bool {
-            done = threading.Event();
+            done = session_event();
             request: dict[str, any] = {
                 "method": "permission", "title": "Allow once?",
                 "message": json.dumps(name) + " " + json.dumps(args),
@@ -82,13 +73,6 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
             }
         }
         plugins.reg.approve = approve_once;
-    }
-    if pruned_pi {
-        _push_turn(
-            app,
-            "tool",
-            "using pi credentials; dropped duplicate jackal copies: " + ", ".join(pruned_pi),
-        );
     }
     try {
         for diag in skills_diagnostics() {
@@ -134,7 +118,10 @@ impl tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool {
     if cols != app.columns or rows != app.rows {
         _apply_resize(app, cols, rows);
     }
-    raw = app.term.poll_input(poll_timeout_s);
+    raw: any = None;
+    with released() {
+        raw = app.term.poll_input(poll_timeout_s);
+    }
     if app.term.eof {
         app.running = False;
         return False;

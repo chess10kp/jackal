@@ -1,8 +1,7 @@
-"""Live shell runtime handling terminal resizes and streaming assistant replies from background worker threads."""
+"""Resizes the shell and streams replies from a turn's thread."""
 
 import from osprey.ui.renderer { create_renderer }
 import from osprey.ui.screen { shell_resize }
-import threading;
 import queue;
 import time;
 

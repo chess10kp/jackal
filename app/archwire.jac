@@ -1,42 +1,42 @@
 graph layers {
-    """Base utilities, stores, MCP and session integrations, and UI primitives that the rest of Jackal builds on."""
+    """Base utilities, stores, integrations and UI primitives others build on."""
     layer foundation {
-        """User preferences, permission rules and path boundaries."""
+        """The session lock, preferences, permissions and path boundaries."""
         layer preferences {
-            agent.user_settings | agent.path_guard | agent.permissions;
+            agent.sync | agent.user_settings | agent.path_guard | agent.permissions;
         }
-        """Foundational utilities: auth stubs, context input, extension config, interactions, and logging."""
+        """Auth stubs, context input, extension config, interactions, logging."""
         layer core_services {
             agent.auth_network | agent.context_input | agent.context_usage | agent.ext_resources | agent.extensions | agent.extension_packages | agent.fake_host_types | agent.interactions | agent.json_pretty | agent.logging;
         }
-        """MCP clients and auth, identity and trust checks, session persistence, skill loading, and test servers."""
+        """MCP clients, identity and trust checks, session entries, skills."""
         layer integration_services {
             agent.mcp | agent.mcp_admin | agent.mcp_auth | agent.openai_identity | agent.pi_compat | agent.project_trust | agent.protocol | agent.session_entries | agent.skills_support | agent.sse_test_server;
         }
-        """Leaf modules: prompts, tool specs, display formatting, theme, overlays, pickers, launcher and test harness."""
+        """Leaf modules: prompts, tool specs, formatting, theme and pickers."""
         layer core_primitives {
             agent.system | agent.tool_spec | e2e.harness | run | tui.format | tui.model_picker_ids | tui.overlays | tui.popup_pick | tui.preview | tui.theme;
         }
-        """Credential, checkpoint, and extension stores, plugin host support, and popup and demo shell rendering."""
+        """Credential, checkpoint and extension stores, plugin host support."""
         layer support_services {
             tui.window | ui.demo_complex_shell_render | ui.demo_live_shell_render | agent.auth_credentials | agent.checkpoints | agent.ext_ui_state | agent.fake_host | agent.openai_accounts | agent.pi_extensions | agent.plugin_bridge_support;
         }
     }
-    """Agent services, sessions, provider auth, LLM transports, plugin bridge, shell integrations and e2e tests."""
+    """Agent services, sessions, auth, transports, plugin bridge and e2e tests."""
     layer runtime_services {
-        """Agent services for tools, sessions, skills, tasks and web access, plus end-to-end tests of Jackal's interfaces."""
+        """Tools, session storage, skill lookup, tasks, web access, e2e tests."""
         layer services_and_tests {
             agent.registry | agent.sessions_core | agent.skills_discovery | agent.tasks | agent.web_tools | e2e.integrations | e2e.tui;
         }
-        """Shell state, MCP panels and demos, plus provider auth, OpenAI login and Responses client, and plugin bridge I/O."""
+        """Shell state, MCP panels, demos, OpenAI clients and plugin bridge I/O."""
         layer shell_integrations {
             tui.mcp | tui.state | ui.demo_complex_shell | ui.demo_live_shell_messages | ui.n1_acceptance | agent.auth_display | agent.openai_login | agent.openai_responses | agent.plugin_bridge_io | agent.plugin_bridge_traffic;
         }
-        """Core agent services: auth, provider routes, sessions, skills, tools, settings, and the plugin sidecar host."""
+        """Auth, provider routes, sessions, skills, tools and the plugin host."""
         layer agent_services {
             agent.provider_routes | agent.sessions_maintenance | agent.tools | ui.demo_live_shell | agent.auth_flow | agent.pi_settings | agent.plugin_bridge_host | agent.sessions | agent.skills | agent.auth;
         }
-        """Session state, LLM transports, and the plugin bridge that routes tools, hooks, UI, and events to plugins."""
+        """Session state, LLM transports and the plugin bridge's routing."""
         layer plugin_routing {
             agent.session_state | agent.plugin_bridge_ctx | agent.plugin_bridge_core | agent.plugin_bridge_extensions | agent.plugin_bridge_hooks | agent.plugin_bridge_ui | agent.plugin_bridge_features | agent.plugin_bridge | agent.llm_transport | agent.plugin_hooks_events;
         }
@@ -47,15 +47,15 @@ graph layers {
     }
     """LLM access, agent sessions and the interactive terminal shell built on them."""
     layer agent_runtime {
-        """LLM access, auth, model catalogs, compaction, session config, and subagent/chain definitions for the loop."""
+        """LLM loop, model catalogs, compaction, session config and subagents."""
         layer llm_runtime {
-            agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.pi_connect | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
+            agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
         }
-        """Agent session lifecycle and turns, live shell runtime, windows and pickers."""
+        """Session lifecycle and turns, live shell runtime, windows, pickers."""
         layer session_shell {
             agent.fusion | agent.session_commands | agent.session_lifecycle | agent.session_turn | agent.session | tui.core | ui.keybinding_probe | tui.runtime | tui.windows | tui.picker_base;
         }
-        """Live terminal shell: input routing, overlays, pickers, slash commands, file context, and its test harness."""
+        """Live terminal shell: input, overlays, slash commands and harness."""
         layer interactive_shell {
             tui.context | tui.overlay | tui.picker_actions | tui.commands | tui.input | tui.shell | tui.harness | tui.launch;
         }
@@ -65,7 +65,7 @@ graph layers {
 graph import {
     edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
     edge From_execution: execution --> llm_runtime | session_shell;
-    edge From_preferences: preferences --> core_services | agent_services | execution | llm_runtime | services_and_tests | session_shell;
+    edge From_preferences: preferences --> core_services | integration_services | core_primitives | support_services | services_and_tests | shell_integrations | agent_services | plugin_routing | execution | llm_runtime | session_shell | interactive_shell;
     edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
@@ -78,6 +78,38 @@ graph import {
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
 
+    agent.sync ++> agent.checkpoints { released }
+    agent.sync ++> agent.context_input { released }
+    agent.sync ++> agent.extension_packages { released }
+    agent.sync ++> agent.fusion { session_lock }
+    agent.sync ++> agent.interactions { session_lock }
+    agent.sync ++> agent.jobs { released, pause, start_session_thread, join_thread, session_lock, session_event }
+    agent.sync ++> agent.language_server { released, pause, start_session_thread, session_lock, session_event }
+    agent.sync ++> agent.llm_loop { pause, start_session_thread, join_thread }
+    agent.sync ++> agent.llm_transport { released }
+    agent.sync ++> agent.mcp { released, start_session_thread, session_lock, session_event }
+    agent.sync ++> agent.mcp_auth { released, pause, start_session_thread }
+    agent.sync ++> agent.model_catalog { released, start_session_thread }
+    agent.sync ++> agent.openai_accounts { released }
+    agent.sync ++> agent.openai_login { released, held, start_session_thread, session_lock }
+    agent.sync ++> agent.openai_responses { released }
+    agent.sync ++> agent.permissions { session_lock }
+    agent.sync ++> agent.plugin_bridge_host { released }
+    agent.sync ++> agent.plugin_bridge_io { released, pause, start_session_thread, session_lock, session_event }
+    agent.sync ++> agent.selective_commit { released }
+    agent.sync ++> agent.session_config { pause, start_session_thread, session_lock }
+    agent.sync ++> agent.session_lifecycle { pause, start_session_thread, join_thread }
+    agent.sync ++> agent.session_state { SessionThread }
+    agent.sync ++> agent.sse_test_server { released, held, start_session_thread }
+    agent.sync ++> agent.tools { released, let_others_run, session_lock }
+    agent.sync ++> agent.web_tools { released }
+    agent.sync ++> agent.worktrees { released }
+    agent.sync ++> e2e.harness { released, pause, start_session_thread, session_lock }
+    agent.sync ++> tui.commands { start_session_thread }
+    agent.sync ++> tui.context { released }
+    agent.sync ++> tui.harness { pause, join_session_threads }
+    agent.sync ++> tui.runtime { start_session_thread }
+    agent.sync ++> tui.shell { released, session_event }
     agent.agent_tools ++> agent.session_lifecycle { register_agent_tools }
     agent.user_settings ++> agent.permissions { user_settings_path }
     agent.permissions ++> agent.registry { ToolPolicy, load_permissions, permission_error }
@@ -109,19 +141,16 @@ graph import {
     agent.fusion ++> agent.session_commands { fusion_command }
     agent.selective_commit ++> agent.session_commands { commit_command }
     agent.selective_commit ++> agent.session_lifecycle { commit_tool, commit_parameters }
-    agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, load_auth_merged, pi_agent_dir, stored_api_key, credential_remove, has_credential }
-    include agent.auth ++> tui.picker_actions { load_auth_file, load_auth_merged, save_auth_file, resolve_auth_path, credential_set, stored_api_key, get_auth_status, transition_auth_flow, initial_auth_flow_state, format_provider_label, oauth_start_login }
-    include agent.auth_credentials ++> agent.auth { AUTH_FILE_NAME, DEFAULT_AGENT_DIR_NAME, KNOWN_AUTH_TYPES, OAUTH_REQUIRED_KEYS, _path_abspath, _path_expanduser, _path_dirname, _file_chmod, resolve_auth_path, pi_agent_dir, pi_agent_auth_path, load_auth_merged, load_auth_file, save_auth_file, validate_credential, credential_get, credential_set, credential_remove, has_credential, now_ms, is_expired, stored_api_key, get_auth_status }
+    agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, stored_api_key, credential_remove, has_credential }
+    include agent.auth ++> tui.picker_actions { load_auth_file, save_auth_file, resolve_auth_path, credential_set, stored_api_key, get_auth_status, transition_auth_flow, initial_auth_flow_state, format_provider_label, oauth_start_login }
+    include agent.auth_credentials ++> agent.auth { AUTH_FILE_NAME, DEFAULT_AGENT_DIR_NAME, KNOWN_AUTH_TYPES, OAUTH_REQUIRED_KEYS, _path_abspath, _path_expanduser, _path_dirname, _file_chmod, resolve_auth_path, load_auth_file, save_auth_file, validate_credential, credential_get, credential_set, credential_remove, has_credential, now_ms, is_expired, stored_api_key, get_auth_status }
     agent.auth_credentials ++> agent.auth_display { KNOWN_AUTH_TYPES }
     include agent.auth_credentials ++> agent.auth_flow { KNOWN_AUTH_TYPES }
-    agent.auth_credentials ++> agent.pi_connect { credential_remove, has_credential, load_auth_file, pi_agent_auth_path, pi_agent_dir, resolve_auth_path, save_auth_file }
     agent.auth_credentials ++> agent.pi_settings { pi_agent_dir }
-    agent.auth_credentials ++> agent.provider_routes { has_credential, load_auth_merged, resolve_auth_path }
+    agent.auth_credentials ++> agent.provider_routes { has_credential, load_auth_file, resolve_auth_path }
     agent.auth_credentials ++> agent.session_config { pi_agent_dir }
-    agent.auth_credentials ++> tui.picker_actions { pi_agent_auth_path }
     include agent.auth_display ++> agent.auth { redact_secret, redact_credential, validate_provider_entry, login_kind, needs_oauth, validate_model_entry, filter_providers_by_query, filter_models_by_query, format_provider_label, format_model_label }
     agent.auth_display ++> agent.auth_flow { validate_provider_entry, validate_model_entry }
-    agent.auth_env ++> agent.pi_connect { hydrate_auth_environment }
     agent.auth_env ++> tui.commands { logout_provider, stored_providers }
     agent.auth_env ++> tui.picker_actions { hydrate_auth_environment, note_hydrated }
     include agent.auth_flow ++> agent.auth { initial_auth_flow_state, step_is_pending, transition_auth_flow }
@@ -188,7 +217,6 @@ graph import {
     include agent.llm_transport ++> agent.llm { Transport, ProviderTransport, PluginBridge, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport, make_ext_transport }
     agent.llm_transport ++> agent.llm_loop { Transport }
     agent.llm_transport ++> agent.model_catalog { PROVIDER_ROUTES, route_available }
-    agent.llm_transport ++> agent.pi_connect { PROVIDER_ROUTES }
     agent.logging ++> agent.agent_sessions { log_warn }
     agent.logging ++> agent.checkpoints { log_debug, log_warn, log_exception }
     agent.logging ++> agent.registry { log_exception }
@@ -200,7 +228,6 @@ graph import {
     agent.mcp_auth ++> agent.session_config { mcp_auth_header, mcp_probe_auth }
     agent.mcp_auth ++> tui.commands { mcp_auth_clear, mcp_auth_state, mcp_login_begin, mcp_login_pending, mcp_login_poll, mcp_logout }
     include agent.model_catalog ++> agent.llm { catalog_models, warm_model_catalog, refresh_model_catalog }
-    agent.model_catalog ++> tui.commands { warm_model_catalog }
     agent.model_catalog ++> tui.overlay { account_model_label }
     agent.model_catalog ++> tui.picker_actions { invalidate_openai_catalog, warm_model_catalog }
     agent.openai_accounts ++> agent.auth_env { logout_account, configured_account }
@@ -208,19 +235,14 @@ graph import {
     agent.openai_accounts ++> agent.model_catalog { configured_account, request_json, access_token, account_revision }
     agent.openai_accounts ++> agent.openai_login { ISSUER, RESOURCE, host_identity, selected_account, request_json, token_record, save_account, logout_account }
     agent.openai_accounts ++> agent.openai_responses { access_token }
-    agent.openai_accounts ++> agent.pi_connect { access_token, configured_account, host_identity, read_accounts, save_account }
     agent.openai_accounts ++> agent.provider_routes { configured_account }
     agent.openai_accounts ++> tui.picker_actions { configured_account, read_accounts, select_account }
     agent.openai_identity ++> agent.openai_accounts { validate_identity }
     agent.openai_login ++> tui.commands { start_logout }
     agent.openai_login ++> tui.picker_actions { start_login, cancel_login, poll_login }
     agent.openai_responses ++> agent.llm_transport { responses_stream }
-    agent.pi_connect ++> tui.commands { connect_from_pi, format_connect_report }
-    agent.pi_connect ++> tui.picker_actions { pi_connected }
-    agent.pi_connect ++> tui.shell { prune_duplicate_credentials, import_pi_accounts }
     agent.pi_extensions ++> agent.session_lifecycle { all_extension_decls }
     agent.pi_settings ++> agent.model_catalog { pi_provider_models }
-    agent.pi_settings ++> agent.pi_connect { pi_default_model, pi_models_json_path, pi_models_openai_base, pi_settings_path }
     agent.pi_settings ++> agent.session_state { pi_suggested_model }
     agent.plugin_bridge ++> agent.llm_loop { PluginBridge, context_gate, fire_hook, tool_call_gate, tool_result_gate }
     include agent.plugin_bridge ++> agent.llm_transport { PluginBridge, context_gate, fire_hook, prepare_provider_request, resolve_ext_model, tool_call_gate, tool_result_gate }

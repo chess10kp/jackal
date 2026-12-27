@@ -1,9 +1,8 @@
-"""Race isolated subagents against one snapshot and keep their verified patches for explicit review and application."""
+"""Races isolated subagents and keeps their verified patches for review."""
 
 import os;
 import re;
 import shlex;
-import threading;
 import uuid;
 
 obj _Fusion {
@@ -16,7 +15,7 @@ obj _Fusion {
 }
 
 glob _FUSIONS: dict[str, _Fusion] = {},
-     _FUSION_LOCK: any = threading.Lock(),
+     _FUSION_LOCK: any = session_lock(),
      _FUSION_USAGE: str = "Usage: /fuse N \"check command\" task... (N = 2..4) | /fuse status|diff|apply|cancel ID [candidate] | /fuse";
 
 def start_fusion(cwd: str, count: int, gate: str, task: str) -> str;

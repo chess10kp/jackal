@@ -1,4 +1,6 @@
 
+import from .sync { start_session_thread, join_thread }
+
 test "glob finds files and skips generated directories" {
     tmp = tempfile.mkdtemp();
     try {
@@ -375,9 +377,7 @@ test "tool workspace scopes files and child cwd without changing other threads" 
         def observe {
             observed.append(get_tool_workspace());
         }
-        worker = threading.Thread(target=observe);
-        worker.start();
-        worker.join();
+        join_thread(start_session_thread(observe));
         assert observed == [""];
     } finally {
         set_tool_workspace(previous);

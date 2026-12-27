@@ -1,3 +1,5 @@
+import from .sync { released, start_session_thread }
+
 def _canned_page -> str {
     parts: list[str] = [];
     parts.append("<html><head><title>Canned Page</title>");
@@ -28,14 +30,19 @@ def _start_server(body_text: str) -> int {
         served = 0;
         while served < 8 {
             try {
-                accepted = srv.accept();
+                accepted: any = None;
+                with released() {
+                    accepted = srv.accept();
+                }
                 conn = accepted[0];
             } except Exception {
                 break;
             }
             try {
                 conn.settimeout(5);
-                conn.recv(65536);
+                with released() {
+                    conn.recv(65536);
+                }
                 conn.sendall(head + body);
                 conn.close();
             } except Exception {}
@@ -46,7 +53,7 @@ def _start_server(body_text: str) -> int {
         } except Exception {}
     }
 
-    threading.Thread(target=runner, daemon=True).start();
+    start_session_thread(runner);
     return port;
 }
 

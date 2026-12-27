@@ -1,4 +1,4 @@
-"""N1 acceptance scenarios for the TUI shell covering first paint, resize, cancel, escape timeout and terminal restore."""
+"""First paint, resize, cancel, escape and restore scenarios."""
 
 import from osprey.ui.host { create_host_loop, host_events_to_effects, note_interrupt, run_host_tick }
 import from osprey.ui.input { InputNormalizer, KeyEvent }

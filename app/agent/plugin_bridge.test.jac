@@ -16,7 +16,7 @@ import from .fake_host {
     set_fake_active_tools,
     fake_session_name,
 }
-import threading;
+import from .sync { start_session_thread, join_thread, pause }
 import json;
 
 def _echo(text: str) -> str {
@@ -262,12 +262,11 @@ test "tool_cancel aborts slow Pi tool" {
         box["result"] = invoke(reg, "slow_echo", {"text": "x", "ms": 2000}, bridge);
     }
 
-    t = threading.Thread(target=_run, daemon=True);
-    t.start();
-    time.sleep(0.15);
+    t = start_session_thread(_run);
+    pause(0.15);
     corr = "corr-" + str(bridge.next_corr - 1);
     cancel_tool(bridge, corr);
-    t.join(timeout=5.0);
+    join_thread(t, 5.0);
     assert "cancel" in box["result"] or "ERROR" in box["result"];
     dispose_bridge(bridge);
 }

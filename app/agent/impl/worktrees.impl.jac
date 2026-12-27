@@ -4,10 +4,13 @@ impl _worktree_bytes(cwd: str, args: list[str], idx: str = "", data: bytes = b""
         env["GIT_INDEX_FILE"] = idx;
     }
     try {
-        result: any = subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", "-c", "core.splitIndex=false"] + args,
-            cwd=cwd, env=env, input=data, capture_output=True, timeout=120
-        );
+        result: any = None;
+        with released() {
+            result = subprocess.run(
+                ["git", "-c", "core.fsmonitor=false", "-c", "core.splitIndex=false"] + args,
+                cwd=cwd, env=env, input=data, capture_output=True, timeout=120
+            );
+        }
     } except (OSError, subprocess.TimeoutExpired) as exc {
         raise ValueError(f"Git worktree operation failed: {exc}");
     }

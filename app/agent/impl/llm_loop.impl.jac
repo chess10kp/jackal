@@ -183,7 +183,7 @@ impl react_loop(
                     "retry",
                     {"attempt": retries, "max_retries": max_retries, "message": stream_error},
                 );
-                time.sleep(0.1 * retries);
+                pause(0.1 * retries);
                 continue;
             }
             on_event("error", {"message": stream_error});
@@ -301,14 +301,27 @@ impl react_loop(
                         set_tool_workspace(previous);
                     }
                 }
-                pool = ThreadPoolExecutor(max_workers=min(MAX_PARALLEL_TOOLS, len(runnable)));
-                try {
-                    futures = [pool.submit(_worker, p) for p in runnable];
-                    for (k, fut) in enumerate(futures) {
-                        runnable[k]["result"] = fut.result();
+                waiting: list[dict[str, any]] = list(runnable);
+                failures: list[Exception] = [];
+                def _drain {
+                    while waiting {
+                        p = waiting.pop(0);
+                        try {
+                            p["result"] = _worker(p);
+                        } except Exception as e {
+                            failures.append(e);
+                        }
                     }
-                } finally {
-                    pool.shutdown(wait=True);
+                }
+                helpers = [
+                    start_session_thread(_drain, (), "jackal-tool")
+                    for _ in range(min(MAX_PARALLEL_TOOLS, len(runnable)))
+                ];
+                for helper in helpers {
+                    join_thread(helper);
+                }
+                if failures {
+                    raise failures[0];
                 }
             } else {
                 for p in runnable {

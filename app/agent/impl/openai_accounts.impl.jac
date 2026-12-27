@@ -42,7 +42,9 @@ impl account_lock -> any {
     os.makedirs(directory, mode=448, exist_ok=True);
     fd = os.open(account_path() + ".lock", os.O_CREAT | os.O_RDWR, 384);
     lock = os.fdopen(fd, "a+");
-    fcntl.flock(lock.fileno(), fcntl.LOCK_EX);
+    with released() {
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX);
+    }
     return lock;
 }
 
@@ -59,13 +61,17 @@ impl request_json(
         body = urllib.parse.urlencode(fields).encode("ascii");
     }
     req = urllib.request.Request(url, data=body, headers=headers);
-    with urllib.request.urlopen(req, timeout=20.0) as response {
-        data: any = json.loads(response.read(1048576).decode("utf-8"));
-        if not isinstance(data, dict) {
-            raise ValueError("Invalid OpenAI response");
+    raw: bytes = b"";
+    with released() {
+        with urllib.request.urlopen(req, timeout=20.0) as response {
+            raw = response.read(1048576);
         }
-        return data;
     }
+    data: any = json.loads(raw.decode("utf-8"));
+    if not isinstance(data, dict) {
+        raise ValueError("Invalid OpenAI response");
+    }
+    return data;
 }
 
 impl selected_account -> dict[str, any] {
@@ -220,8 +226,10 @@ impl logout_account -> str {
                 data=urllib.parse.urlencode(fields).encode("ascii"),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
             );
-            with urllib.request.urlopen(req, timeout=20.0) as response {
-                response.read(4096);
+            with released() {
+                with urllib.request.urlopen(req, timeout=20.0) as response {
+                    response.read(4096);
+                }
             }
             return "Signed out of ChatGPT";
         } except Exception {

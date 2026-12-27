@@ -1,4 +1,4 @@
-"""Defines the system prompt giving Jackal its identity, current working directory, and file-editing rules."""
+"""The system prompt."""
 
 import os;
 

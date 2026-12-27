@@ -141,12 +141,17 @@ impl dispose_bridge(bridge: any) {
                     _write_node(bridge, bye);
                     _read_node_until(bridge, "host_goodbye", timeout=2.0);
                 } except Exception {}
-                bridge.proc.terminate();
+                child: any = bridge.proc;
+                child.terminate();
                 try {
-                    bridge.proc.wait(timeout=2.0);
+                    with released() {
+                        child.wait(timeout=2.0);
+                    }
                 } except subprocess.TimeoutExpired {
-                    bridge.proc.kill();
-                    bridge.proc.wait(timeout=2.0);
+                    child.kill();
+                    with released() {
+                        child.wait(timeout=2.0);
+                    }
                 }
             }
         } except Exception {}

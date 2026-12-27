@@ -1,4 +1,4 @@
-"""Runs an end-to-end demo of the main shell UI, exercising transcript, streaming, and rendering, and reports results."""
+"""Checks the main shell UI from end to end, and reports."""
 
 import from osprey.ui.bindings { is_empty }
 import from osprey.ui.inspect { dump_bindings, dump_graph, dump_lifetimes, validate_invariants }

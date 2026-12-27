@@ -1,6 +1,7 @@
 import json;
 import time;
 import threading;
+import from .sync { released, pause }
 import from .session_state { plugins }
 import from .session_lifecycle { _job_action }
 
@@ -18,7 +19,7 @@ obj _Gate {
         }
         self.started.release();
         while not self.event.is_set() and not cancel.cancelled {
-            time.sleep(0.01);
+            pause(0.01);
         }
         with self.lock {
             self.active[0] -= 1;
@@ -29,12 +30,18 @@ obj _Gate {
 
 def _gate -> _Gate {
     return _Gate(
-        event=threading.Event(),
+        event=session_event(),
         started=threading.Semaphore(0),
         active=[0],
         peak=[0],
-        lock=threading.Lock()
+        lock=session_lock()
     );
+}
+
+def _started(gate: _Gate) -> bool {
+    with released() {
+        return bool(gate.started.acquire(timeout=5));
+    }
 }
 
 def _ok(cancel: any) -> str {
@@ -79,10 +86,10 @@ test "concurrency is bounded and queued jobs can be cancelled" {
     gate = _gate();
     ids = [submit_job(f"g{i}", gate.work) for i in range(MAX_CONCURRENT_JOBS)];
     for _ in ids {
-        assert gate.started.acquire(timeout=5);
+        assert _started(gate);
     }
     queued = submit_job("queued", _ok);
-    time.sleep(0.1);
+    pause(0.1);
     assert json.loads(job_status(queued))["status"] == "queued";
     assert json.loads(cancel_job(queued))["status"] == "cancelled";
     running = json.loads(cancel_job(ids[0]));
@@ -134,15 +141,15 @@ test "job tool timeout and foreground cancellation leave the background result d
     plugins.active_cancel = token;
     try {
         jid = submit_job("agent", gate.work, True);
-        assert gate.started.acquire(timeout=5);
+        assert _started(gate);
         args: dict[str, any] = {"action": "wait", "job_id": jid, "timeout_secs": 0.01};
         view = json.loads(_job_action(args));
         assert view["timed_out"] and view["status"] == "running";
         def interrupt {
+            pause(0.05);
             token.cancelled = True;
         }
-        timer = threading.Timer(0.05, interrupt);
-        timer.start();
+        start_session_thread(interrupt);
         args["timeout_secs"] = 3;
         start = time.monotonic();
         assert json.loads(_job_action(args))["error"] == "wait cancelled";
@@ -162,12 +169,12 @@ test "shutdown cancels running work and clears registry" {
     shutdown_jobs();
     gate = _gate();
     jid = submit_job("long", gate.work);
-    assert gate.started.acquire(timeout=5);
+    assert _started(gate);
     shutdown_jobs();
     assert json.loads(list_jobs()) == [];
     deadline = time.time() + 5;
     while gate.active[0] and time.time() < deadline {
-        time.sleep(0.01);
+        pause(0.01);
     }
     assert gate.active[0] == 0;
     assert json.loads(wait_job(submit_job("after", _ok), 5))["status"] == "done";
@@ -197,7 +204,7 @@ test "command job output is capped and cancel kills process group" {
     assert "output truncated" in big["result"];
     assert big["result"].startswith("a" * MAX_COMMAND_OUTPUT + "\n...[output truncated");
     jid = submit_command("sleep 30 & sleep 30; wait");
-    time.sleep(0.3);
+    pause(0.3);
     t0 = time.time();
     cancel_job(jid);
     res = json.loads(wait_job(jid, 10));
@@ -218,7 +225,7 @@ test "job messages are delivered in order through the steer callback" {
         return "ok";
     }
     jid = submit_job("agent", work, True);
-    assert gate.started.acquire(timeout=5);
+    assert _started(gate);
     assert "1 pending" in send_job_message(jid, "first");
     assert "2 pending" in send_job_message(jid, "second", "job-peer");
     assert json.loads(job_status(jid))["pending_messages"] == 2;
@@ -244,7 +251,7 @@ test "parent inbox keeps replies and drops completion notices already collected"
     shutdown_jobs();
     gate = _gate();
     jid = submit_job("agent", gate.work, True);
-    assert gate.started.acquire(timeout=5);
+    assert _started(gate);
     assert job_progress(jid, "reading\n  files") == "progress recorded";
     assert "reading files" in jobs_chip();
     assert "↳ reading files" in jobs_summary();

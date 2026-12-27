@@ -10,12 +10,15 @@ impl _write_node(bridge: any, env: Envelope) {
         raise RuntimeError("plugin node host not running");
     }
     line = json.dumps(envelope_to_dict(env)) + "\n";
+    pipe: any = bridge.proc.stdin;
     lock: any = bridge.write_lock;
     if lock is not None {
         lock.acquire();
         try {
-            bridge.proc.stdin.write(line);
-            bridge.proc.stdin.flush();
+            with released() {
+                pipe.write(line);
+                pipe.flush();
+            }
         } finally {
             lock.release();
         }
@@ -106,7 +109,10 @@ impl _reader_loop(bridge: any) {
     stdout = proc.stdout;
     while stop is None or not stop.is_set() {
         try {
-            line_raw: any = stdout.readline();
+            line_raw: any = None;
+            with released() {
+                line_raw = stdout.readline();
+            }
         } except Exception {
             break;
         }
@@ -142,10 +148,10 @@ impl _ensure_io(bridge: any) {
         bridge.reply_q = queue.Queue();
     }
     if bridge.write_lock is None {
-        bridge.write_lock = threading.Lock();
+        bridge.write_lock = session_lock();
     }
     if bridge.reader_stop is None {
-        bridge.reader_stop = threading.Event();
+        bridge.reader_stop = session_event();
     }
     if bridge.pending is None {
         bridge.pending = {};
@@ -157,12 +163,8 @@ impl _start_reader(bridge: any) {
     if bridge.reader_thread is not None and bridge.reader_thread.is_alive() {
         return;
     }
-    bridge.reader_stop.clear();
-    t = threading.Thread(
-        target=_reader_loop, args=(bridge,), daemon=True, name="plugin-host-reader"
-    );
-    bridge.reader_thread = t;
-    t.start();
+    bridge.reader_stop = session_event();
+    bridge.reader_thread = start_session_thread(_reader_loop, (bridge, ), "plugin-host-reader");
 }
 
 impl _stop_reader(bridge: any) {
@@ -176,7 +178,7 @@ impl _prepare_corr(bridge: any, correlation_id: str, expect_kind: str = "") {
     _ensure_io(bridge);
     if correlation_id and correlation_id not in bridge.pending {
         bridge.pending[correlation_id] = {
-            "event": threading.Event(),
+            "event": session_event(),
             "env": None,
             "expect": expect_kind,
             "tree_requests": queue.SimpleQueue() if expect_kind == "cmd_result" else None,
@@ -241,7 +243,7 @@ impl _wait_corr(
                 return env;
             }
         }
-        time.sleep(0.02);
+        pause(0.02);
     }
     raise TimeoutError(f"timed out waiting for {kind}");
 }

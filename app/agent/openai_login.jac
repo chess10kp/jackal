@@ -1,4 +1,4 @@
-"""Runs the ChatGPT OAuth browser sign-in and logout flow with PKCE, a local callback server, and pollable status events."""
+"""ChatGPT browser sign-in with PKCE and a local callback server."""
 
 import secrets;
 import base64;
@@ -7,12 +7,11 @@ import time;
 import http.server;
 import urllib.parse;
 import webbrowser;
-import threading;
 import queue;
 
 glob LOGIN_EVENTS: any = queue.Queue(),
      _attempts: list[any] = [],
-     _login_guard: any = threading.Lock();
+     _login_guard: any = session_lock();
 
 obj LoginAttempt {
     has state: str = "",
@@ -38,6 +37,7 @@ class CallbackHandler(http.server.BaseHTTPRequestHandler) {
     override def setup;
 
     def do_GET;
+    def _answer_callback;
 }
 
 def finish_callback(attempt: LoginAttempt) -> dict[str, any];

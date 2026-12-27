@@ -1,4 +1,4 @@
-"""Core plugin bridge state and tool invocation routing to a Node.js or fake JS plugin host for a session."""
+"""Bridge state, and tool calls routed to the plugin host."""
 
 import json;
 

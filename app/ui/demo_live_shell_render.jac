@@ -1,4 +1,4 @@
-"""Renders the demo live shell's layout, header, status spinner, prompt, approval, and transcript into terminal frames."""
+"""Paints the demo live shell into terminal frames."""
 
 import from osprey.ui.demo_live_shell_model { LiveShell }
 import from osprey.ui.layout_types { LayoutSpec, fill_axis, fixed_axis, grow_axis }

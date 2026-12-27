@@ -1,8 +1,7 @@
-"""Slash command dispatch, session resume, extension UI modals, and the interactive MCP server manager window."""
+"""Slash commands, extension prompts and the MCP window."""
 
 import from osprey.ui.transcript { apply_transcript_revision }
 import os;
-import threading;
 import queue;
 def _show_history(app: LiveShell, msgs: list[dict[str, any]]);
 def _show_tree_action(app: LiveShell, action: dict[str, any]);

@@ -1,4 +1,4 @@
-"""Reads pi agent settings and models.json to resolve the default model, OpenAI base URL, and provider model lists."""
+"""Reads model preferences from Pi, never credentials or endpoints."""
 
 import os;
 import json;
@@ -6,10 +6,6 @@ import json;
 def pi_settings_path -> str;
 
 def pi_settings -> dict[str, any];
-
-def pi_models_json_path -> str;
-
-def pi_models_openai_base -> str;
 
 def pi_models_store_path -> str;
 

@@ -1,4 +1,4 @@
-"""Process-wide session state: conversation history, model and thinking settings, turn stats, and plugin/MCP status."""
+"""Process-wide session state: history, model settings and plugins."""
 
 import os;
 import json;
@@ -18,7 +18,7 @@ obj SessionPlugins {
         t_interactive: float = 0.0,
         t_ext_ready: float = 0.0,
         prompt_queue: list[str] = [],
-        warm_future: Task[None] | None = None,
+        warm_future: SessionThread | None = None,
         wait_budget_s: float = 5.0,
         commands: dict[str, any] = {},
         interactive_ui: bool = False,

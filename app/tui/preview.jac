@@ -1,4 +1,4 @@
-"""Truncates tool results into a short preview for the TUI, capping line count and line width with overflow markers."""
+"""Shortens tool results to a preview for the TUI."""
 
 glob TOOL_RESULT_PREVIEW_LINES: int = 6,
      TOOL_RESULT_PREVIEW_LINE_CHARS: int = 200;

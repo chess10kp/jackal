@@ -340,6 +340,6 @@ impl load_jackal_skills(
         }
     }
 
-    ordered = sorted(list(skill_map.values()), key=_skill_sort_key);
+    ordered = sorted([v for v in skill_map.values()], key=_skill_sort_key);
     return {"skills": ordered, "diagnostics": all_diags + collision_diags};
 }

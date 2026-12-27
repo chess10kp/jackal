@@ -1,4 +1,4 @@
-"""Loads, merges, validates, and saves provider credentials in auth.json, including expiry checks and auth status."""
+"""Loads, validates and saves auth.json, with expiry and status checks."""
 
 import os;
 import json;
@@ -29,8 +29,6 @@ def resolve_auth_path(agent_dir: str = "") -> str;
 
 def pi_agent_dir -> str;
 
-def pi_agent_auth_path -> str;
-def load_auth_merged(primary_path: str) -> dict[str, any];
 def load_auth_file(path: str) -> dict[str, any];
 
 def save_auth_file(path: str, data: dict[str, any]) -> bool;

@@ -1,4 +1,4 @@
-"""Background job runner: bounded worker pool with cancellable queued/running jobs, retention, and shell command jobs."""
+"""Background jobs: a bounded pool, cancellation, messages and commands."""
 
 import os;
 import json;
@@ -6,7 +6,6 @@ import uuid;
 import time;
 import signal;
 import queue;
-import threading;
 import functools;
 import operator;
 import subprocess;
@@ -17,7 +16,7 @@ glob MAX_CONCURRENT_JOBS: int = 4,
      MAX_COMMAND_OUTPUT: int = 64000,
      _JOB_RESULT_PREVIEW: int = 4000,
      _TERMINAL: set[str] = {"done", "failed", "cancelled"},
-     _LOCK: any = threading.Lock(),
+     _LOCK: any = session_lock(),
      _JOBS: dict[str, any] = {},
      _PROGRESS_CAP: int = 200,
      _FEED_CAP: int = 200,

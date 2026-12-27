@@ -61,7 +61,10 @@ impl assert_host_resolves_public(host: str) {
     }
     infos: any = None;
     try {
-        infos = socket.getaddrinfo(h, None);
+        infos: any = None;
+        with released() {
+            infos = socket.getaddrinfo(h, None);
+        }
     } except Exception {
         raise ValueError("could not resolve host '" + h + "'");
     }
@@ -119,7 +122,9 @@ impl _open_checked(url: str) -> any {
         assert_host_resolves_public(str(hop.hostname or ""));
         req: any = urllib.request.Request(current, headers={"User-Agent": SEARCH_USER_AGENT});
         try {
-            return opener.open(req, timeout=WEB_TIMEOUT_SECS);
+            with released() {
+                return opener.open(req, timeout=WEB_TIMEOUT_SECS);
+            }
         } except urllib.error.HTTPError as exc {
             code: int = int(exc.code);
             if not (code in REDIRECT_CODES) or hops >= MAX_REDIRECT_HOPS {
@@ -200,9 +205,13 @@ impl web_search(query: str, num_results: int = DEFAULT_SEARCH_RESULTS) -> str {
     try {
         endpoint = "https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({"q": q});
         req = urllib.request.Request(endpoint, headers={"User-Agent": SEARCH_USER_AGENT});
-        resp = urllib.request.urlopen(req, timeout=WEB_TIMEOUT_SECS);
-        page = resp.read(FETCH_BODY_CAP * 4).decode("utf-8", "replace");
-        resp.close();
+        page_raw: bytes = b"";
+        with released() {
+            resp = urllib.request.urlopen(req, timeout=WEB_TIMEOUT_SECS);
+            page_raw = resp.read(FETCH_BODY_CAP * 4);
+            resp.close();
+        }
+        page = page_raw.decode("utf-8", "replace");
         anchors = re.findall(r'(?is)<a\s([^>]*class="result__a"[^>]*)>(.*?)</a>', page);
         snippets = re.findall(
             r'(?is)<(?:a|td|div)[^>]*class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</(?:a|td|div)>',
@@ -257,8 +266,12 @@ impl web_fetch(url: str) -> str {
         return json.dumps({"ok": False, "error": err});
     }
     try {
+        resp: any = None;
+        raw: bytes = b"";
         resp = _open_checked(target);
-        raw = resp.read(FETCH_BODY_CAP * 4);
+        with released() {
+            raw = resp.read(FETCH_BODY_CAP * 4);
+        }
         ctype = str(resp.headers.get("Content-Type", ""));
         resp.close();
         text = raw.decode("utf-8", "replace");

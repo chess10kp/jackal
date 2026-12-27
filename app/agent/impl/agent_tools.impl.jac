@@ -58,7 +58,7 @@ impl _delete_task_tool(args: dict[str, any]) -> str {
 
 impl subagent_tool_names(parent: ToolRegistry, allowed: list[str] | None) -> list[str] {
     usable: list[str] = [];
-    for n in sorted(parent.tools.keys()) {
+    for n in sorted([k for k in parent.tools]) {
         if n not in EXCLUDED_SUBAGENT_TOOLS {
             usable.append(n);
         }

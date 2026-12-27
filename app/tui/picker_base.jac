@@ -1,4 +1,4 @@
-"""Opens and closes picker windows in the live shell and filters their options by fuzzy-ranked search text."""
+"""Opens, closes and filters picker windows."""
 
 import from osprey.ui.fuzzy { fuzzy_rank }
 

@@ -1,4 +1,4 @@
-"""Path resolution for the plugin host script, test fixtures, and Node binary, plus envelope dict conversion helpers."""
+"""Finds the host script, fixtures and Node, and converts envelopes."""
 
 import os;
 import shutil;

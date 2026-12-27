@@ -155,6 +155,9 @@ test "tui login api-key input accepts a bracketed paste" {
     sb = make_sandbox();
     tui: TuiSession | None = None;
     try {
+        with open(os.path.join(sb.pi_agent_dir, "auth.json"), "w") as target {
+            target.write('{"deepseek":{"type":"api_key","key":"sk-from-pi"}}');
+        }
         tui = spawn_tui(sb);
         tui.type_text("/login");
         tui.press("enter");
@@ -172,6 +175,10 @@ test "tui login api-key input accepts a bracketed paste" {
         stored: str = fh.read();
         fh.close();
         assert key in stored, str(stored);
+        assert "sk-from-pi" not in stored, "pi's credential is not imported";
+        tui.type_text("/login openrouter");
+        tui.press("enter");
+        tui.wait_for("paste API key", 15.0);
     } finally {
         if tui is not None {
             tui.close();

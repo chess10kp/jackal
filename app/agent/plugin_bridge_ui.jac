@@ -1,4 +1,4 @@
-"""Polls, answers, and cancels pending plugin UI interaction requests on the bridge, expiring timed-out ones."""
+"""Polls, answers and cancels plugin UI requests."""
 
 import time;
 

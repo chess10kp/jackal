@@ -1,4 +1,4 @@
-"""Builds the static, session, and live context payloads sent to plugins, including mode, theme, and session state."""
+"""Builds the context payloads sent to plugins."""
 
 import os;
 

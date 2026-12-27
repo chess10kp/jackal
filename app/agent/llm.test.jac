@@ -898,7 +898,7 @@ test "the model catalog stays empty for a disabled route" {
     }
 }
 
-import threading;
+import from .sync { session_event }
 import from .tools { get_tool_workspace, set_tool_workspace }
 
 obj BatchTransport(Transport) {
@@ -937,8 +937,8 @@ def _signal_peer(args: dict[str, any]) -> str {
 }
 
 test "safe calls in one batch run concurrently with results in call order" {
-    _batch_ready = threading.Event();
-    _batch_peer = threading.Event();
+    _batch_ready = session_event();
+    _batch_peer = session_event();
     specs = [ToolSpec(name="read_file", handler=_wait_peer), ToolSpec(name="grep", handler=_signal_peer)];
     t = BatchTransport(calls=[["read_file", "{}"], ["grep", "{}"]]);
     messages: list[dict[str, any]] = [{"role": "user", "content": "go"}];

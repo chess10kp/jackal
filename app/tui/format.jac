@@ -1,4 +1,4 @@
-"""Plain-text formatting of conversation turns, tool calls, and tool results for display in the terminal transcript."""
+"""Plain-text formatting of turns, tool calls and results."""
 
 def format_turn(role: str, body: str) -> str;
 def format_tool_call(tool: str, args: dict[str, any]) -> str;

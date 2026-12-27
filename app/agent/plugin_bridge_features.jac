@@ -1,4 +1,4 @@
-"""Plugin bridge feature calls for markdown transforms, extension traffic, session naming, models, and rendering."""
+"""Bridge calls for markdown, traffic, models and rendering."""
 
 import json;
 
