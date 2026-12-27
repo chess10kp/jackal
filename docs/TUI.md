@@ -16,7 +16,8 @@ below is what a user sees; `app/tui/` is the driver, `app/ui/` the framework.
   chip — `⠹ working 12s • 3 skills` — accent glyph, muted label.
 - Left of the header row 2: the skill count. There is no mode badge: jackal has
   a single mode, full access, so tools run without prompting. Interrupt with
-  `ctrl+c` (or `esc` to cancel the active turn)..
+  `ctrl+c` (or `esc` to cancel the active turn). `esc` never exits; quit with
+  `/exit`, `ctrl+d` on an empty prompt, or `ctrl+c` while idle.
 - Right: the cwd shortened to its last two segments (`/home/u/p` → `u/p`,
   `$HOME` → `~`), then the key hints.
 - While the transcript is scrolled away from the tail, the hints are replaced by

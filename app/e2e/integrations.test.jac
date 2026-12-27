@@ -22,7 +22,7 @@ def _drive(
             }
         }
         screen = tui.screen_text();
-        tui.press("esc");
+        tui.press("ctrl+d");
         code = tui.wait_exit();
         assert code == 0, "exit " + str(code) + "\n" + tui.screen_text();
         return screen;

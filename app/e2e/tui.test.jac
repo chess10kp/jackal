@@ -1,4 +1,4 @@
-test "tui boots, streams a reply, and quits cleanly on esc" {
+test "tui boots, streams a reply, and quits cleanly on ctrl+d" {
     sb = make_sandbox();
     tui: TuiSession | None = None;
     try {
@@ -9,7 +9,7 @@ test "tui boots, streams a reply, and quits cleanly on esc" {
         tui.press("enter");
         tui.wait_for("hello from the tui mock", 60.0);
         assert sb.calls()[0]["last"]["content"] == "hi there";
-        tui.press("esc");
+        tui.press("ctrl+d");
         code = tui.wait_exit(30.0);
         assert code == 0, "exit " + str(code) + "\n" + tui.screen_text();
         raw = tui.raw_output();
@@ -80,7 +80,7 @@ test "tui streams a 20 KB answer without stalling" {
         tui.type_text("long answer please");
         tui.press("enter");
         tui.wait_for(tail, 90.0);
-        tui.press("esc");
+        tui.press("ctrl+d");
         code = tui.wait_exit(30.0);
         assert code == 0, "exit " + str(code) + "\n" + tui.screen_text();
     } finally {
@@ -114,7 +114,7 @@ test "tui previews long tool results at six lines with a more-lines footer" {
         calls = sb.calls();
         assert len(calls) >= 2, str(calls)[:2000];
         assert "fixture line 7" in calls[1]["last"]["content"], str(calls[1])[:2000];
-        tui.press("esc");
+        tui.press("ctrl+d");
         code = tui.wait_exit(30.0);
         assert code == 0, "exit " + str(code) + "\n" + tui.screen_text();
     } finally {
@@ -140,7 +140,7 @@ test "tui mcp window opens, closes, and restart feedback flows" {
         tui.type_text("/mcp restart ghost");
         tui.press("enter");
         tui.wait_for("unknown mcp server: ghost", 20.0);
-        tui.press("esc");
+        tui.press("ctrl+d");
         code = tui.wait_exit(30.0);
         assert code == 0, "exit " + str(code) + "\n" + tui.screen_text();
     } finally {
