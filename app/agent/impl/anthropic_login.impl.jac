@@ -1,5 +1,5 @@
 impl anthropic_redirect_uri -> str {
-    port = os.environ.get("PI_ANTHROPIC_OAUTH_CALLBACK_PORT", "").strip();
+    port = os.environ.get("JACKAL_ANTHROPIC_OAUTH_CALLBACK_PORT", "").strip();
     if not port.isdigit() or not (0 < int(port) < 65536) {
         port = str(ANTHROPIC_CALLBACK_PORT);
     }
