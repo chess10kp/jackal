@@ -84,10 +84,7 @@ impl pi_suggested_model -> str {
     if route_available("openrouter") {
         return "openrouter/anthropic/claude-sonnet-5";
     }
-    if provider_configured("openai") {
-        return "openai/gpt-5";
-    }
-    return "openai/gpt-5";
+    return "openai/gpt-6-sol";
 }
 
 impl pi_models_store_path -> str {
