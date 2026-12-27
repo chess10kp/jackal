@@ -1,0 +1,70 @@
+name: Release
+
+# Push a v<version> tag to publish. A manual run builds the same archive as a
+# workflow artifact without publishing anything.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  NEOJAC_VERSION: "0.7.1"
+  NEOJAC_SHA256: "ed96901271f861a47b24f4bc99961c88ac1e1fd41a3cc10bdf2a7746c3bb0b3b"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install neojac and ripgrep
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ripgrep
+          curl -fsSL --retry 3 -o /tmp/neojac.gz \
+            "https://github.com/jaseci-labs/neojac/releases/download/v$NEOJAC_VERSION/neojac-$NEOJAC_VERSION-linux-x86_64.gz"
+          echo "$NEOJAC_SHA256  /tmp/neojac.gz" | sha256sum -c
+          mkdir -p "$HOME/.local/bin"
+          gzip -dc /tmp/neojac.gz > "$HOME/.local/bin/neojac"
+          chmod 755 "$HOME/.local/bin/neojac"
+          rm /tmp/neojac.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Test, build and package
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: scripts/release.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=(--verify-tag --generate-notes --title "Jackal $TAG")
+          if [[ $TAG == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/* "${flags[@]}"

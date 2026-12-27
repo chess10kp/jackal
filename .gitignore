@@ -54,3 +54,4 @@ app/.jac-test-home/
 # CI log downloads (scripts/ci-failures.sh)
 .ci-logs/
 .testlogs/
+/dist/

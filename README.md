@@ -154,6 +154,21 @@ individual replacements.
 
 - [Pi](https://pi.dev): For inspiring the TUI implementation
 
+### Releasing
+
+Set `version` in `app/jac.toml`, commit, then push a matching tag:
+
+```bash
+git tag v0.1.0
+git push origin main v0.1.0
+```
+
+The Release workflow tests and builds the TUI, smoke-tests the packaged
+archive, and publishes `jackal-<version>-linux-x86_64.tar.gz` with its SHA-256
+checksum. A tag containing `-` (such as `v0.2.0-rc1`) becomes a prerelease.
+Running the workflow manually builds the archive without publishing it.
+`scripts/release.sh` runs the same steps outside CI.
+
 ## Development VM
 
 Use the shared `jackal-extra-1` Instabox VM for builds and development work. The CLI's saved login can change independently; when needed, set the `INSTABOX_API_KEY` environment variable to the Jackal-specific key stored in your private credential store. Do not put the key in this README, another tracked file, or shell history.
