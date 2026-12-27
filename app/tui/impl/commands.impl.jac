@@ -125,17 +125,6 @@ impl _run_slash(app: LiveShell, line: str) -> str {
     if line == "/abort" {
         return "turn aborted" if cancel_active_turn() else "no active turn";
     }
-    if line == "/connect" or line.startswith("/connect ") {
-        arg = line[len("/connect"):].strip();
-        result = connect_from_pi(arg);
-        adopted: list[str] = list(result.get("adopted", []));
-        if adopted and app.phase == "ready" {
-            try {
-                warm_model_catalog();
-            } except Exception {}
-        }
-        return format_connect_report(result);
-    }
     if line == "/login" or line.startswith("/login ") {
         arg = line[len("/login"):].strip();
         return _open_login_picker(app, arg);

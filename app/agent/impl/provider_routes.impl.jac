@@ -18,7 +18,7 @@ impl route_available(provider: str) -> bool {
         return True;
     }
     try {
-        stored = load_auth_merged(resolve_auth_path());
+        stored = load_auth_file(resolve_auth_path());
         if has_credential(stored, provider) {
             return True;
         }
@@ -46,7 +46,7 @@ impl provider_configured(provider: str) -> bool {
         return True;
     }
     try {
-        stored = load_auth_merged(resolve_auth_path());
+        stored = load_auth_file(resolve_auth_path());
         return has_credential(stored, provider);
     } except Exception {
         return False;

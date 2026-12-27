@@ -49,7 +49,7 @@ graph layers {
     layer agent_runtime {
         """LLM access, auth, model catalogs, compaction, session config, and subagent/chain definitions for the loop."""
         layer llm_runtime {
-            agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.pi_connect | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
+            agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
         }
         """Agent session lifecycle and turns, live shell runtime, windows and pickers."""
         layer session_shell {
@@ -109,19 +109,16 @@ graph import {
     agent.fusion ++> agent.session_commands { fusion_command }
     agent.selective_commit ++> agent.session_commands { commit_command }
     agent.selective_commit ++> agent.session_lifecycle { commit_tool, commit_parameters }
-    agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, load_auth_merged, pi_agent_dir, stored_api_key, credential_remove, has_credential }
-    include agent.auth ++> tui.picker_actions { load_auth_file, load_auth_merged, save_auth_file, resolve_auth_path, credential_set, stored_api_key, get_auth_status, transition_auth_flow, initial_auth_flow_state, format_provider_label, oauth_start_login }
-    include agent.auth_credentials ++> agent.auth { AUTH_FILE_NAME, DEFAULT_AGENT_DIR_NAME, KNOWN_AUTH_TYPES, OAUTH_REQUIRED_KEYS, _path_abspath, _path_expanduser, _path_dirname, _file_chmod, resolve_auth_path, pi_agent_dir, pi_agent_auth_path, load_auth_merged, load_auth_file, save_auth_file, validate_credential, credential_get, credential_set, credential_remove, has_credential, now_ms, is_expired, stored_api_key, get_auth_status }
+    agent.auth ++> agent.auth_env { load_auth_file, save_auth_file, resolve_auth_path, stored_api_key, credential_remove, has_credential }
+    include agent.auth ++> tui.picker_actions { load_auth_file, save_auth_file, resolve_auth_path, credential_set, stored_api_key, get_auth_status, transition_auth_flow, initial_auth_flow_state, format_provider_label, oauth_start_login }
+    include agent.auth_credentials ++> agent.auth { AUTH_FILE_NAME, DEFAULT_AGENT_DIR_NAME, KNOWN_AUTH_TYPES, OAUTH_REQUIRED_KEYS, _path_abspath, _path_expanduser, _path_dirname, _file_chmod, resolve_auth_path, load_auth_file, save_auth_file, validate_credential, credential_get, credential_set, credential_remove, has_credential, now_ms, is_expired, stored_api_key, get_auth_status }
     agent.auth_credentials ++> agent.auth_display { KNOWN_AUTH_TYPES }
     include agent.auth_credentials ++> agent.auth_flow { KNOWN_AUTH_TYPES }
-    agent.auth_credentials ++> agent.pi_connect { credential_remove, has_credential, load_auth_file, pi_agent_auth_path, pi_agent_dir, resolve_auth_path, save_auth_file }
     agent.auth_credentials ++> agent.pi_settings { pi_agent_dir }
-    agent.auth_credentials ++> agent.provider_routes { has_credential, load_auth_merged, resolve_auth_path }
+    agent.auth_credentials ++> agent.provider_routes { has_credential, load_auth_file, resolve_auth_path }
     agent.auth_credentials ++> agent.session_config { pi_agent_dir }
-    agent.auth_credentials ++> tui.picker_actions { pi_agent_auth_path }
     include agent.auth_display ++> agent.auth { redact_secret, redact_credential, validate_provider_entry, login_kind, needs_oauth, validate_model_entry, filter_providers_by_query, filter_models_by_query, format_provider_label, format_model_label }
     agent.auth_display ++> agent.auth_flow { validate_provider_entry, validate_model_entry }
-    agent.auth_env ++> agent.pi_connect { hydrate_auth_environment }
     agent.auth_env ++> tui.commands { logout_provider, stored_providers }
     agent.auth_env ++> tui.picker_actions { hydrate_auth_environment, note_hydrated }
     include agent.auth_flow ++> agent.auth { initial_auth_flow_state, step_is_pending, transition_auth_flow }
@@ -188,7 +185,6 @@ graph import {
     include agent.llm_transport ++> agent.llm { Transport, ProviderTransport, PluginBridge, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport, make_ext_transport }
     agent.llm_transport ++> agent.llm_loop { Transport }
     agent.llm_transport ++> agent.model_catalog { PROVIDER_ROUTES, route_available }
-    agent.llm_transport ++> agent.pi_connect { PROVIDER_ROUTES }
     agent.logging ++> agent.agent_sessions { log_warn }
     agent.logging ++> agent.checkpoints { log_debug, log_warn, log_exception }
     agent.logging ++> agent.registry { log_exception }
@@ -200,7 +196,6 @@ graph import {
     agent.mcp_auth ++> agent.session_config { mcp_auth_header, mcp_probe_auth }
     agent.mcp_auth ++> tui.commands { mcp_auth_clear, mcp_auth_state, mcp_login_begin, mcp_login_pending, mcp_login_poll, mcp_logout }
     include agent.model_catalog ++> agent.llm { catalog_models, warm_model_catalog, refresh_model_catalog }
-    agent.model_catalog ++> tui.commands { warm_model_catalog }
     agent.model_catalog ++> tui.overlay { account_model_label }
     agent.model_catalog ++> tui.picker_actions { invalidate_openai_catalog, warm_model_catalog }
     agent.openai_accounts ++> agent.auth_env { logout_account, configured_account }
@@ -208,19 +203,14 @@ graph import {
     agent.openai_accounts ++> agent.model_catalog { configured_account, request_json, access_token, account_revision }
     agent.openai_accounts ++> agent.openai_login { ISSUER, RESOURCE, host_identity, selected_account, request_json, token_record, save_account, logout_account }
     agent.openai_accounts ++> agent.openai_responses { access_token }
-    agent.openai_accounts ++> agent.pi_connect { access_token, configured_account, host_identity, read_accounts, save_account }
     agent.openai_accounts ++> agent.provider_routes { configured_account }
     agent.openai_accounts ++> tui.picker_actions { configured_account, read_accounts, select_account }
     agent.openai_identity ++> agent.openai_accounts { validate_identity }
     agent.openai_login ++> tui.commands { start_logout }
     agent.openai_login ++> tui.picker_actions { start_login, cancel_login, poll_login }
     agent.openai_responses ++> agent.llm_transport { responses_stream }
-    agent.pi_connect ++> tui.commands { connect_from_pi, format_connect_report }
-    agent.pi_connect ++> tui.picker_actions { pi_connected }
-    agent.pi_connect ++> tui.shell { prune_duplicate_credentials, import_pi_accounts }
     agent.pi_extensions ++> agent.session_lifecycle { all_extension_decls }
     agent.pi_settings ++> agent.model_catalog { pi_provider_models }
-    agent.pi_settings ++> agent.pi_connect { pi_default_model, pi_models_json_path, pi_models_openai_base, pi_settings_path }
     agent.pi_settings ++> agent.session_state { pi_suggested_model }
     agent.plugin_bridge ++> agent.llm_loop { PluginBridge, context_gate, fire_hook, tool_call_gate, tool_result_gate }
     include agent.plugin_bridge ++> agent.llm_transport { PluginBridge, context_gate, fire_hook, prepare_provider_request, resolve_ext_model, tool_call_gate, tool_result_gate }

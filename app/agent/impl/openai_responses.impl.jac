@@ -236,7 +236,7 @@ impl responses_stream(
         transport._notify_response(int(error.code), dict(error.headers));
         hint: str = "check authorization and account usage";
         if int(error.code) in (401, 403) {
-            hint = "sign in again with `pi` (or /login openai) and rerun /connect";
+            hint = "sign in again with /login openai";
         }
         yield {
             "error": "ChatGPT request failed (HTTP " + str(error.code) + "); " + hint,

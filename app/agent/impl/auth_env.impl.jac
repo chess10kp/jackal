@@ -53,29 +53,22 @@ impl _models_json_openai_base(path: str) -> str {
     return "";
 }
 
-impl apply_pi_models_environment {
+impl apply_models_environment {
     if os.environ.get("OPENAI_COMPAT_BASE", "") {
         return;
     }
-    paths: list[str] = [];
-    agent_dir = os.environ.get("JACKAL_AGENT_DIR", "");
-    if agent_dir {
-        paths.append(os.path.join(agent_dir, "models.json"));
-    }
-    paths.append(os.path.join(pi_agent_dir(), "models.json"));
-    for p in paths {
-        base = _models_json_openai_base(p);
-        if base {
-            os.environ["OPENAI_COMPAT_BASE"] = base;
-            _hydrated_envs.add("OPENAI_COMPAT_BASE");
-            return;
-        }
+    base = _models_json_openai_base(
+        os.path.join(os.path.dirname(resolve_auth_path()), "models.json")
+    );
+    if base {
+        os.environ["OPENAI_COMPAT_BASE"] = base;
+        _hydrated_envs.add("OPENAI_COMPAT_BASE");
     }
 }
 
 impl hydrate_auth_environment -> list[str] {
-    stored = load_auth_merged(resolve_auth_path());
-    apply_pi_models_environment();
+    stored = load_auth_file(resolve_auth_path());
+    apply_models_environment();
     done: list[str] = [];
     for prov in PROVIDER_ROUTES {
         provider_id = str(prov);
@@ -90,8 +83,8 @@ impl hydrate_auth_environment -> list[str] {
             done.append(provider_id);
         }
     }
-    for auth_id in _PI_EXTRA_KEY_ENVS {
-        env_name = _PI_EXTRA_KEY_ENVS[auth_id];
+    for auth_id in _EXTRA_KEY_ENVS {
+        env_name = _EXTRA_KEY_ENVS[auth_id];
         if os.environ.get(env_name, "") {
             continue;
         }

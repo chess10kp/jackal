@@ -10,28 +10,31 @@ def _put(path: str, data: dict[str, any]) {
     fh.close();
 }
 
-test "pi settings supply the default model and models.json endpoint" {
+test "pi settings supply the default model only for a provider jackal is logged in to" {
     saved_pi = os.environ.get("PI_CODING_AGENT_DIR", "");
     saved_jackal = os.environ.get("JACKAL_AGENT_DIR", "");
+    saved_key = os.environ.pop("DEEPSEEK_API_KEY", None);
     tmp = tempfile.mkdtemp(prefix="jackal-piset-");
     try {
         os.environ["PI_CODING_AGENT_DIR"] = os.path.join(tmp, "pi");
         os.environ["JACKAL_AGENT_DIR"] = os.path.join(tmp, "jackal");
         assert pi_default_model() == "", "no settings means no pi default";
-        assert pi_models_openai_base() == "";
         _put(os.path.join(tmp, "pi", "settings.json"), {
             "defaultProvider": "deepseek",
             "defaultModel": "deepseek-reasoner",
         });
-        _put(os.path.join(tmp, "pi", "models.json"), {
-            "providers": {"openai": {"baseUrl": "http://127.0.0.1:8080/v1/"}},
+        assert pi_default_model() == "", "no jackal credential for deepseek yet";
+        _put(os.path.join(tmp, "jackal", "auth.json"), {
+            "deepseek": {"type": "api_key", "key": "sk-own"},
         });
         assert pi_default_model() == "deepseek/deepseek-reasoner", pi_default_model();
-        assert pi_models_openai_base() == "http://127.0.0.1:8080/v1", pi_models_openai_base();
         suggested = pi_suggested_model();
         assert suggested == "deepseek/deepseek-reasoner", suggested;
     } finally {
         shutil.rmtree(tmp, ignore_errors=True);
+        if saved_key is not None {
+            os.environ["DEEPSEEK_API_KEY"] = saved_key;
+        }
         if saved_pi {
             os.environ["PI_CODING_AGENT_DIR"] = saved_pi;
         } else {

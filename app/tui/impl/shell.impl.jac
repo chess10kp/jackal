@@ -40,15 +40,6 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         booted = True;
     } except Exception {}
     _hydrate_auth_environment();
-    pruned_pi: list[str] = [];
-    try {
-        pruned_pi = prune_duplicate_credentials();
-    } except Exception {
-        pruned_pi = [];
-    }
-    try {
-        import_pi_accounts();
-    } except Exception {}
     try {
         app = create_live_shell(term);
     } except Exception as e {
@@ -82,13 +73,6 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
             }
         }
         plugins.reg.approve = approve_once;
-    }
-    if pruned_pi {
-        _push_turn(
-            app,
-            "tool",
-            "using pi credentials; dropped duplicate jackal copies: " + ", ".join(pruned_pi),
-        );
     }
     try {
         for diag in skills_diagnostics() {

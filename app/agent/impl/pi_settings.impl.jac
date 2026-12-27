@@ -21,44 +21,6 @@ impl pi_settings -> dict[str, any] {
     return raw if isinstance(raw, dict) else {};
 }
 
-impl pi_models_json_path -> str {
-    return os.path.join(pi_agent_dir(), "models.json");
-}
-
-impl pi_models_openai_base -> str {
-    path = pi_models_json_path();
-    if not os.path.isfile(path) {
-        return "";
-    }
-    fh: any = None;
-    try {
-        fh = open(path, "r", encoding="utf-8");
-        raw: any = json.load(fh);
-    } except (OSError, ValueError) {
-        return "";
-    } finally {
-        if fh is not None {
-            fh.close();
-        }
-    }
-    if not isinstance(raw, dict) {
-        return "";
-    }
-    providers: any = raw.get("providers", {});
-    if not isinstance(providers, dict) {
-        return "";
-    }
-    openai: any = providers.get("openai", {});
-    if not isinstance(openai, dict) {
-        return "";
-    }
-    base: any = openai.get("baseUrl", openai.get("base_url", ""));
-    if isinstance(base, str) and base.strip() {
-        return base.strip().rstrip("/");
-    }
-    return "";
-}
-
 impl pi_default_model -> str {
     saved = pi_settings();
     if not saved {
@@ -70,7 +32,10 @@ impl pi_default_model -> str {
         return "";
     }
     if provider {
-        if provider in PROVIDER_ROUTES and route_available(provider) {
+        if provider in PROVIDER_ROUTES
+            and route_available(provider)
+            and provider_configured(provider)
+        {
             return provider + "/" + model_id;
         }
         if provider not in PROVIDER_ROUTES {
@@ -79,7 +44,7 @@ impl pi_default_model -> str {
     }
     for prov in PROVIDER_ROUTES {
         pid = str(prov);
-        if pid == "mock" or not route_available(pid) {
+        if pid == "mock" or not route_available(pid) or not provider_configured(pid) {
             continue;
         }
         raw: any = PROVIDER_ROUTES[prov];

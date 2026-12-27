@@ -140,7 +140,7 @@ osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
-| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings`/`pi_connect` (pi reuse, `/connect`); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
+| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings` (Pi model preferences, never credentials); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
 | `app/ui/` | Jackal's own demo shells and probes on top of Osprey (`demo_live_shell*`, `demo_complex_shell*`, `keybinding_probe`, `n1_acceptance`). The framework itself (model, terminal, `vt_screen`, renderer, layout, `fuzzy`, `paint_style`, ...) is the Osprey package: chess10kp/osprey |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
@@ -173,7 +173,7 @@ in the adjacent `impl/` directory.
 | `JACKAL_CATALOG_TTL_MS` | `model_catalog` | Model catalog cache TTL |
 | `JACKAL_MOCK_SCRIPT` / `JACKAL_MOCK_LOG` | `llm_transport` | Offline mock provider script / call log (see `docs/TESTING.md`) |
 | `JACKAL_TUI_BIN` / `JACKAL_BIN` | `e2e/harness` | Override the binary under test in process-level suites |
-| `PI_CODING_AGENT_DIR` | `pi_settings`, `pi_connect`, auth | Pi's agent directory to reuse (default `~/.pi/agent`); see [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
+| `PI_CODING_AGENT_DIR` | `pi_settings`, MCP config, skills, extensions | Pi's agent directory (default `~/.pi/agent`); never read for provider credentials. See [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
 | `JACKAL_ENABLE_OPENROUTER` | `llm_transport` | `1` enables the OpenRouter gateway route, `0` forces it off; it is off unless a key/credential opts in |
 | `JACKAL_SKIP_NET_TESTS` | `web_tools.test.jac` | Skip network-dependent assertions |
 
@@ -228,7 +228,7 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
 | [`docs/EXTENSION-UI-STATE.md`](docs/EXTENSION-UI-STATE.md) | `ctx.ui.setStatus`/`setFooter`/`setTitle` from a Pi extension: where each lands in the chrome and how the state travels from the sidecar |
 | [`docs/PI-EXTENSIONS.md`](docs/PI-EXTENSIONS.md) | Pi extension discovery (agent-dir and project roots, entry resolution, id/override rules) and how a `.ts` extension loads through the node sidecar |
-| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credentials and pi reuse: `PI_CODING_AGENT_DIR` files, `/connect`, duplicate pruning, OpenRouter opt-in, startup model resolution |
+| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credential storage, `/login`, the Pi settings still read, OpenRouter opt-in, startup model resolution |
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
 | [`docs/PLUGIN-UI-ROUNDTRIP-PLAN.md`](docs/PLUGIN-UI-ROUNDTRIP-PLAN.md) | Extension `ctx.ui` round-trip design |
