@@ -44,3 +44,35 @@ The six-policy matrix remains a fixed control, not a target to lower by changing
 - Keeping the upgrade and cancellation windows on frontier and using 32K elsewhere costs $20.78 (36.25% below lead). This is a retrospective safety scenario, not a learned routing rule.
 
 Prioritize paired cheap-only vs compact trials with hidden grading and a frontier reference. Log failures by task cost, not just count. A small pilot can identify failure modes but cannot resolve a four-point gap.
+
+## Live subscription pilot — 2026-12-27
+
+50/57 passed across 93 CLI calls. Codex 0.179.0 used ChatGPT login; Claude Code 2.1.358 used Max. Codex weekly usage moved 7% → 8% (zero paid credits); Claude session 13% → 15%, weekly 4% → 5% (usage credits off). These are rounded account snapshots, not isolated charges. No API keys used. The offline dollar estimates above are not measured costs of these runs.
+
+Each standalone got the task and complete numbered pre-fix module. Each pair used a fresh planner (asked for ≤200 words) and a fresh executor given that plan, task and the same complete file. CLI defaults for effort; no tool calls, test feedback or repair turns. Executors returned JSON replacements of inclusive original line ranges. One attempt per cell, shuffled within tasks after a standalone provider screen. Hidden grader ran in network-disabled Node 22 containers. Docker startup timeouts were regraded from saved patches without repeating inference. This tests explicit plan handoff, **not** first-edit Prewalk, 32K compression or Jackal's native tools.
+
+Models: Astra = GPT-6.3 Astra, Sol = GPT-6.2 Sol, Terra = GPT-6.1 Terra, Luna = GPT-6 Luna, Opus and Sonnet = 5.6, Haiku = 5.5. P = pass, S = syntax error, E = empty edit list. Input includes cache reads and writes; seconds sum CLI durations across three tasks, including planning, excluding queueing and grading. Tokenizers and CLI overhead differ.
+
+| Configuration | Provider | Theme | Branch | Input | Cached reads | Output | Seconds |
+|---|---|---|---|---:|---:|---:|---:|
+| Astra | P | P | P | 87185 | 28032 | 836 | 42 |
+| Sol | P | P | P | 93002 | 38016 | 663 | 34 |
+| Terra | P | P | P | 89777 | 38400 | 727 | 37 |
+| Luna | P | P | S | 87896 | 28800 | 1038 | 32 |
+| Opus | P | P | P | 74823 | 4325 | 2922 | 34 |
+| Haiku | P | P | P | 76455 | 5363 | 8350 | 43 |
+| Sonnet | P | P | P | 75864 | 5011 | 3165 | 31 |
+| Astra → Luna | P | S | S | 175695 | 60672 | 2208 | 64 |
+| Astra → Haiku | P | P | P | 164789 | 35103 | 9052 | 61 |
+| Astra → Terra | P | P | P | 177612 | 70272 | 1771 | 56 |
+| Astra → Sonnet | P | P | P | 164142 | 34575 | 3486 | 50 |
+| Sol → Luna | S | S | P | 181369 | 74496 | 1818 | 60 |
+| Sol → Haiku | P | P | P | 170297 | 82719 | 9667 | 76 |
+| Sol → Terra | P | P | P | 183264 | 89472 | 1625 | 60 |
+| Sol → Sonnet | P | P | S | 169660 | 44559 | 3283 | 51 |
+| Opus → Luna | P | P | E | 163542 | 103413 | 2642 | 41 |
+| Opus → Haiku | P | P | P | 152783 | 81684 | 11505 | 63 |
+| Opus → Terra | P | P | P | 165469 | 40074 | 3191 | 51 |
+| Opus → Sonnet | P | P | P | 152183 | 81156 | 6032 | 51 |
+
+Standalone 20/21, same-family 14/18, cross-family 16/18. Restricting standalone to the four executors gives 11/12 vs paired 30/36. No evidence here for paying for a planner by default. Family comparisons confound model mix and cache order. Luna returned six of seven failing patches; six failures overall were invalid JS (`node --check`), and Opus → Luna returned `[]` on branch. This does not isolate reasoning from patch application. Next test: keep standalone Terra and Haiku as controls, compare anchored edits with line ranges, and allow one syntax-feedback repair before escalating. Include harder tasks; three narrow checks cannot rank models reliably.
