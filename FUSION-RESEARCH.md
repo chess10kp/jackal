@@ -150,3 +150,24 @@ Both Terra and Astra initially passed 0/3 despite running repository tests. Each
 | Astra fresh | 2/3 | 80588 | 950659 | 9751 | 43 | 359.80 |
 
 Checked resumed `turn.completed` totals against all three session logs: cumulative, so never add first-turn tokens again. CLI time and command counts are incremental. Weekly Codex usage read 9% → 11%, no credit balance. This is account-level, not per-arm pricing. Resume traded 25,383 fewer uncached tokens for 92,538 additional cached tokens versus fresh. Fresh was fastest in this sample. Compact showed no advantage. Compare with non-oracle diagnostics from agent-authored reproductions before shipping an automatic retry policy.
+
+## SWE-bench Lite: 30 issues without hidden feedback
+
+**Terra alone had the lowest estimated cost per solve. Prewalk had the most passes.** This is a local comparison, not a leaderboard submission. See `scripts/swe30_results.csv` for all 180 policy outcomes. `resume` = Terra self-review, `fix` = Sonnet check then conditional Terra repair, `escalate` = same check then conditional Astra repair. Probe columns are shared task annotations, not evidence supplied to other policies.
+
+Selected 20 Django and 10 SymPy issues from the [Lite test split](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Lite) for varied subsystems and single-module test patches, excluding the prior pilot. Locked the first 30 before inference; every base failed and every reference passed. Used base-commit archives, original issue text, native CLI tools and Python 3.11. Graded production Python changes only on clean trees with the benchmark test patch, running the affected Django or pytest module in a network-disabled container. Identical patches within one issue shared a grade (100 distinct task/patch pairs). Agents never received those test results or reference patches.
+
+| Policy | Django /20 | SymPy /10 | Total /30 | Est. USD | USD/solve | Median seconds | Cache read share |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GPT-6.3 Astra | 15 | 6 | 21 | 4.725 | 0.2250 | 39.76 | 91.92% |
+| GPT-6.1 Terra | 14 | 7 | 21 | 0.811 | 0.0386 | 38.51 | 93.36% |
+| Terra self-review | 13 | 7 | 20 | 1.211 | 0.0606 | 69.15 | 95.19% |
+| Sonnet check → Terra | 14 | 7 | 21 | 2.502 | 0.1191 | 48.27 | 90.75% |
+| Sonnet check → Astra | 14 | 7 | 21 | 3.201 | 0.1524 | 48.27 | 90.62% |
+| Astra → Terra Prewalk | 16 | 7 | 23 | 3.864 | 0.1680 | 53.18 | 90.59% |
+
+Terra’s first patch was shared without the review edits. Self-review always resumed that thread for one challenge-and-repair turn. It lost Django 12747 and rescued nothing. Prewalk asked Astra to explore, plan and make one substantive edit, then gave Terra the resulting patch and up to 4,000 characters of handoff. Every lead produced a patch. Versus Terra alone it gained Django 11630, 13768 and 15738 but lost 12747, about $1.53 per net additional solve. Astra alone gained two and lost two. Four discordant pairs are too few to establish a reliable Prewalk advantage.
+
+Claude Sonnet 5.6 independently wrote one standalone regression script per issue from the unmodified source. Both gated policies triggered when the original failed with an assertion and Terra’s patch still exited 1. Each repair started fresh with Terra’s patch, the issue, probe and failure. Four triggers: Django 13220, 11910 and SymPy 18835, 24066. Only 13220 failed benchmark grading before repair and neither model fixed it. Eight of nine benchmark failures went undetected. No gated repair changed a benchmark verdict. Seven scripts rejected the gold fix in a separate audit, including three triggered scripts. The fourth (24066) passed on gold but failed on a benchmark-passing Terra patch. Benchmark pass is not complete proof of correctness.
+
+Costs charge each policy its full path including failures. [OpenAI standard](https://learn.chatgpt.com/api/docs/pricing) short input/cache read/output USD per million: Terra 1/0.05/5, Astra 8/0.40/40. [Sonnet](https://platform.claude.com/docs/en/about-claude/pricing) 2/0.10/10 plus 2.50 or 4 per million 5-minute or 1-hour cache writes. CSV noncached input includes writes. All 30 resumed counters reconciled as cumulative. Times are CLI durations, adding serial stages and modeling parallel verifier latency as max(implementation, verifier) plus probe and repair time. Excludes hidden grading and queueing. Shared execution took 188 CLI invocations (~$12.29 API-equivalent), not the sum of six hypothetical standalone budgets. Subscription readings: Codex weekly 12% → 16%, Claude session 19% → 26%, weekly 7% → 8%; rounded account-wide counters, no paid credits used.
