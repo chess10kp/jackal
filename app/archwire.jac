@@ -150,7 +150,6 @@ graph import {
     include agent.auth_credentials ++> agent.auth_flow { KNOWN_AUTH_TYPES }
     agent.auth_credentials ++> agent.pi_settings { pi_agent_dir }
     agent.auth_credentials ++> agent.provider_routes { has_credential, load_auth_file, resolve_auth_path }
-    agent.auth_credentials ++> agent.session_config { pi_agent_dir }
     include agent.auth_display ++> agent.auth { redact_secret, redact_credential, validate_provider_entry, login_kind, needs_oauth, validate_model_entry, filter_providers_by_query, filter_models_by_query, format_provider_label, format_model_label }
     agent.auth_display ++> agent.auth_flow { validate_provider_entry, validate_model_entry }
     agent.auth_env ++> tui.commands { logout_provider, stored_providers }

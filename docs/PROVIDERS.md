@@ -38,7 +38,6 @@ These come from Pi's agent directory (`PI_CODING_AGENT_DIR`, default
 |------|--------------------------|
 | `settings.json` | `defaultProvider` + `defaultModel` become the startup model when Jackal has its own credential for that provider. |
 | `models-store.json` | Model ids Pi discovered per provider; `/model` lists these first. |
-| `mcp.json` | Merged into the MCP server list (see [`SKILLS-AND-MCP.md`](SKILLS-AND-MCP.md)). |
 
 ## Route gating: OpenRouter is off by default
 
@@ -74,7 +73,8 @@ works — that key is itself an opt-in.
 
 | Variable | Purpose |
 |----------|---------|
-| `PI_CODING_AGENT_DIR` | Pi's agent directory for model preferences, MCP servers, skills and extensions (default `~/.pi/agent`). |
+| `PI_CODING_AGENT_DIR` | Pi's agent directory for model preferences, skills and extensions (default `~/.pi/agent`). |
+| `JACKAL_ANTHROPIC_OAUTH_CALLBACK_PORT` | Override the localhost port for Claude sign-in. |
 | `JACKAL_AGENT_DIR` | Jackal's own agent directory (`auth.json`, skills, MCP, frecency). |
 | `JACKAL_ENABLE_OPENROUTER` | `1` turns the OpenRouter gateway on, `0` keeps it off. |
 | `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `ZAI_API_KEY`, `OPENAI_API_KEY` | Per-provider credentials; also hydrated from `auth.json`. |

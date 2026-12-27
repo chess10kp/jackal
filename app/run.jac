@@ -12,7 +12,6 @@ with entry:__main__ {
     repo_root: str = os.path.dirname(app_dir);
     env: dict[str, str] = dict(os.environ);
     env["JACKAL_ROOT"] = repo_root;
-    env["JACKAL_AGENT_DIR"] = os.path.join(repo_root, "pi");
     env.pop("JAC_HANDOFF", None);
     argv: list[str] = [_jac_launcher(repo_root), "run", "tui/shell.jac"];
     for extra in sys.argv[1:] {

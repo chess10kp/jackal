@@ -104,10 +104,11 @@ Servers are merged from, lowest precedence first:
 |-------|------|-------|
 | 1 | `$JACKAL_AGENT_DIR/config.json` (or `~/.jackal/config.json`) — `mcp.servers` | `{"mcp": {"servers": {...}}}` |
 | 2 | `$JACKAL_AGENT_DIR/mcp.json` | `{"mcpServers": {...}}` |
-| 3 | `$PI_CODING_AGENT_DIR/mcp.json` (default `~/.pi/agent/mcp.json`) | `{"mcpServers": {...}}` |
-| 4 | `~/.jackal/mcp.json` | `{"mcpServers": {...}}` |
-| 5 | project `.jackal/mcp.json`, `.pi/mcp.json`, `.mcp.json` — from the working directory up through its ancestors, nearest last | `{"mcpServers": {...}}` |
-| 6 | nearest project `.jackal/config.json` — `mcp.servers` | `{"mcp": {"servers": {...}}}` |
+| 3 | `~/.jackal/mcp.json` | `{"mcpServers": {...}}` |
+| 4 | project `.jackal/mcp.json`, `.mcp.json` — from the working directory up through its ancestors, nearest last | `{"mcpServers": {...}}` |
+| 5 | nearest project `.jackal/config.json` — `mcp.servers` | `{"mcp": {"servers": {...}}}` |
+
+Jackal does not load Pi's user or project MCP files. Configure servers with `/mcp` instead.
 
 A same-named entry in a later file replaces the earlier one whole, so a project
 file can pin its own command; there is no per-field merge.
