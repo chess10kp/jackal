@@ -34,7 +34,7 @@ stage=$work/$name
 install -Dm755 app/.jac/bin/jackal "$stage/bin/jackal"
 install -Dm644 -t "$stage/lib/jackal-agent/plugin_host" \
   app/plugin_host/{host.mjs,pi_shim.mjs,pi_surface.json,package.json}
-install -m644 README.md "$stage/README.md"
+install -m644 README.md LICENSE "$stage/"
 mkdir -p dist
 tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner \
   --mtime="@$(git log -1 --format=%ct)" -czf "dist/$name.tar.gz" "$name"
