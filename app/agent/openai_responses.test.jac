@@ -1,13 +1,4 @@
-import base64;
-import json;
-
-import from .openai_responses {
-    CHATGPT_BACKEND_URL,
-    OPENAI_API_URL,
-    jwt_payload,
-    responses_body,
-    responses_target,
-} 
+import from .openai_responses { request_error, responses_body }
 
 test "Responses carries prior tool calls and outputs without server storage" {
     messages: list[dict[str, any]] = [
@@ -72,37 +63,15 @@ test "SSE truncation and failure never release buffered tool calls" {
         and len(chunks[0]["tool_calls"]) == 1, "successful call is released exactly once";
 }
 
-def _fake_jwt(claims: dict[str, any]) -> str {
-    payload = base64.urlsafe_b64encode(json.dumps(claims).encode("utf-8")).decode("ascii");
-    return "header." + payload.rstrip("=") + ".sig";
-}
-
-test "a ChatGPT plan token targets the codex backend, an API key does not" {
-    plan = _fake_jwt({
-        "scope": "openid chatgpt.tokens.use.direct",
-        "https://api.openai.com/auth": {"chatgpt_account_id": "acct-1"},
-    });
-    target = responses_target(plan);
-    assert target["plan"] is True, str(target);
-    assert target["url"] == CHATGPT_BACKEND_URL, str(target["url"]);
-    assert target["account_id"] == "acct-1", str(target["account_id"]);
-    api = responses_target(_fake_jwt({"scope": "openid"}));
-    assert api["plan"] is False, str(api);
-    assert api["url"] == OPENAI_API_URL, str(api["url"]);
-    bare = responses_target("not-a-jwt");
-    assert bare["plan"] is False and bare["url"] == OPENAI_API_URL, str(bare);
-}
-
-test "the plan body asks for encrypted reasoning, the api body does not" {
-    messages: list[dict[str, any]] = [{"role": "user", "content": "hi"}];
-    plan = responses_body("gpt-5", "off", messages, [], True);
-    assert plan["include"] == ["reasoning.encrypted_content"], str(plan.get("include"));
-    plain = responses_body("gpt-5", "off", messages, [], False);
-    assert "include" not in plain, str(plain);
-}
-
-test "jwt_payload decodes claims and tolerates junk" {
-    claims = jwt_payload(_fake_jwt({"sub": "abc"}));
-    assert claims["sub"] == "abc", str(claims);
-    assert jwt_payload("garbage") == {}, "junk decodes to empty";
+test "a rejected request says what OpenAI said and what to do next" {
+    unauthorized = request_error(401, '{"error":{"message":"Unauthorized","code":"x"}}');
+    assert "Unauthorized" in unauthorized and "/login openai" in unauthorized, unauthorized;
+    model = request_error(
+        400, '{"error":{"message":"The model is not supported","code":"model_not_found"}}'
+    );
+    assert "The model is not supported" in model and "/model" in model, model;
+    assert "/login" not in model, "a bad model is not a sign-in problem";
+    for junk in ["", "<html>", "[]", '{"error":"text"}'] {
+        assert "HTTP 500" in request_error(500, junk), "an unreadable body keeps the status";
+    }
 }

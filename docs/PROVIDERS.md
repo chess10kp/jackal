@@ -19,9 +19,9 @@ when that is unset.
 `/login openai` signs in with ChatGPT in the browser. `/logout PROVIDER` removes
 the stored credential.
 
-ChatGPT-plan tokens are sent to `chatgpt.com/backend-api/codex/responses`, not
-`api.openai.com/v1/responses`; other tokens use the public endpoint. If OpenAI
-rejects a stored refresh token, sign in again with `/login openai`.
+ChatGPT sign-ins use `api.openai.com/v1/responses` and the models listed for the
+account. If OpenAI rejects the sign-in, run `/login openai` again; if it rejects
+the model, choose another with `/model`.
 
 ## Pi settings that are still read
 
@@ -62,7 +62,7 @@ works — that key is itself an opt-in.
    `deepseek/*`, `zai/*`, `openai_compat/*`, in route order.
 4. OpenRouter's historical default (`openrouter/anthropic/claude-sonnet-5`) when
    the route is enabled.
-5. `openai/gpt-5` — usable once you sign in with ChatGPT (`/login openai`).
+5. `openai/gpt-6-sol` — usable once you sign in with ChatGPT (`/login openai`).
 
 ## Environment variables
 
