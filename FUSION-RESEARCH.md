@@ -171,3 +171,54 @@ Terra’s first patch was shared without the review edits. Self-review always re
 Claude Sonnet 5.6 independently wrote one standalone regression script per issue from the unmodified source. Both gated policies triggered when the original failed with an assertion and Terra’s patch still exited 1. Each repair started fresh with Terra’s patch, the issue, probe and failure. Four triggers: Django 13220, 11910 and SymPy 18835, 24066. Only 13220 failed benchmark grading before repair and neither model fixed it. Eight of nine benchmark failures went undetected. No gated repair changed a benchmark verdict. Seven scripts rejected the gold fix in a separate audit, including three triggered scripts. The fourth (24066) passed on gold but failed on a benchmark-passing Terra patch. Benchmark pass is not complete proof of correctness.
 
 Costs charge each policy its full path including failures. [OpenAI standard](https://learn.chatgpt.com/api/docs/pricing) short input/cache read/output USD per million: Terra 1/0.05/5, Astra 8/0.40/40. [Sonnet](https://platform.claude.com/docs/en/about-claude/pricing) 2/0.10/10 plus 2.50 or 4 per million 5-minute or 1-hour cache writes. CSV noncached input includes writes. All 30 resumed counters reconciled as cumulative. Times are CLI durations, adding serial stages and modeling parallel verifier latency as max(implementation, verifier) plus probe and repair time. Excludes hidden grading and queueing. Shared execution took 188 CLI invocations (~$12.29 API-equivalent), not the sum of six hypothetical standalone budgets. Subscription readings: Codex weekly 12% → 16%, Claude session 19% → 26%, weekly 7% → 8%; rounded account-wide counters, no paid credits used.
+
+## Held-out routing and proactive context
+
+**Decision: keep Terra as the cost baseline. Give agents a verified local test command, not a mandatory planning or navigation pass.** Prioritize facts that prevent *observed* failed commands. This is evidence for a harness experiment, not a global change to user settings.
+
+### Trajectory audit
+
+An independent read-only GPT-6.3 Astra audit counted completed shell commands once, excluding `tool_call` wrappers. The earlier 30-task cohort (751 commands), 18-call SWE pilot (117) and seven Jackal sessions (79) yielded 947 commands. Of those, 462 were classified as discovery. That is not a waste estimate: many commands combine reading with search. Only 3 of 259 explicit numeric `sed` ranges in the 30-task cohort were fully covered earlier in uninterrupted discovery. Cross-arm repeats may involve independent agents. The earlier one-shot patches had no tools; Sonnet's 30 final verifier results lack comparable command traces.
+
+The more actionable finding was 54 pytest configuration failures exiting 4 in the 30-task cohort, including 40 standalone invocations. Another ten commands printed the error but exited zero. Half the 54 had already tried `-o addopts=`, which does not remove inherited `PYTEST_ADDOPTS`. A second Astra audit covered all 176 new agent logs (858 commands). It also found missing modules in 16/54 commands mentioning `django.setup(` versus 1/93 mentioning `runtests.py`. These are not matched samples. For Django, supply the interpreter, working directory, import roots and project runner before suggesting standalone reproductions.
+
+**Django setup diagnosis.** All 16 missing-module commands already used the intended interpreter. Ten lost `asgiref`, five could not import `test_sqlite`, and one lacked `psycopg2`. A common mistake was replacing the preconfigured `PYTHONPATH` with `.` or `tests`, dropping the dependency directory. In the harness, prefer `"$PYTHON" -B tests/runtests.py --parallel 1 <label>`. For standalone probes from the checkout root, this initialization succeeded on all 20 Django holdout snapshots with the configured Python 3.11 interpreter and dependency path:
+
+```sh
+PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}tests" DJANGO_SETTINGS_MODULE=test_sqlite \
+  "$PYTHON" -B -c 'import django; django.setup(); from django.db import connection; assert connection.vendor == "sqlite"'
+```
+
+That checks initialization, not database schema creation, PostgreSQL support or a measured reduction in agent calls. Pass the verified command to each new session rather than unconditionally changing user settings.
+
+### Holdout: 20 Django and four SymPy issues
+
+Selected 24 further issues before candidate runs using the same parent-fails/reference-passes check and hidden affected-module grading. No hidden diagnostics given to agents. The rule frozen after the first 30 chooses Terra for a case-insensitive match of any of: `>>>`, `Traceback`, a triple-backtick fence, the words `assert`, `import` or `def`, or `\bclass \w+\(`. Otherwise it chooses Prewalk. It routed 10/24 to Prewalk. This is a heuristic for explicit example markers, not semantic task difficulty. The route row reuses the selected arm, not another model run.
+
+| Arm | Solved | Commands | Median seconds | Est. total USD |
+|---|---:|---:|---:|---:|
+| Terra | 21/24 | 120 | 27.99 | 0.458 |
+| Terra + check related behavior first | 21/24 | 159 | 34.96 | 0.594 |
+| Astra → Terra Prewalk | 21/24 | 163 | 47.14 | 2.867 |
+| Selective routing | 20/24 | 147 | 37.63 | 1.446 |
+| Terra + location hints | 21/24 | 117 | 28.02 | 0.455 |
+
+Prewalk gained Django 16816 and lost 11848; the selector captured only the loss. The contract prompt asked for analogous implementations, edge cases and a nearby counterexample; it changed no verdict. The navigation packet ranked public Python files by term frequency, rarity, title and path matches from the issue only. It gave three implementation and two test locations with line numbers and short snippets (median 429 characters, rounded). In hindsight these lists intersected the reference implementation paths on 15/24 issues and test paths on 17/24. Definition-oriented searches fell from 25 to 19, but only three shell calls disappeared. Including packet construction, total time rose 8.4%. Do not inject a full repository map on this evidence.
+
+### SymPy: a verified test invocation
+
+The benchmark shell inherited `PYTEST_ADDOPTS=-x --maxfail=1 -n0`, but its isolated Python lacked pytest-xdist. Baseline agents already had the interpreter and runner. The only extra text in the hint arm was:
+
+> Verified environment: prefix every pytest command with PYTEST_ADDOPTS='' (inherited -n0 requires unavailable xdist; -o addopts= alone won't fix this).
+
+| Terra, same 14 issues | Solved | Commands | `-n0` exits 4 | Tasks with test summary | Summed CLI seconds | Est. total USD |
+|---|---:|---:|---:|---:|---:|---:|
+| Historical baseline | 11 | 98 | 27 | 12 | 627.75 | 0.378 |
+| Hint | 11 | 67 | 0 | 14 | 425.60 | 0.261 |
+| Environment only | 11 | 68 | 0 | 14 | 463.35 | 0.269 |
+| Randomized repeat: baseline | 11 | 96 | 27 | 11 | 664.36 | 0.329 |
+| Randomized repeat: hint | 11 | 68 | 0 | 14 | 467.68 | 0.274 |
+
+Ten earlier SymPy tasks plus four from the holdout. The randomized repeat shuffled 28 fresh invocations with seed 9371. Per-task grades were identical across all five arms. Hint vs repeat baseline: commands down 29.2% (12 fewer, two tied, none higher by task), summed time down 29.6%, estimated cost down 16.9%. Test summaries are evidence of execution, not unique coverage. **Prefer the environment-only variant for a controlled sandbox:** it removed only `-n0`, preserving fail-fast. Do not silently clear arbitrary user flags. If the harness does not own the environment, explain the verified incompatibility and scope the workaround to the command.
+
+`scripts/swe_context_results.csv` contains 190 rows: five 24-task comparisons plus five 14-task comparisons. `route` and `sym_base` reuse data. Never sum these as independent trials. `contract`, `nav`, `setup`, `env`, `base2` and `hint2` denote the interventions above in order. `search_commands` uses a broad lexical command match; the narrower definition-search count comes from the separate audit. `test_output` means a pytest pass/fail count or Django `Ran N tests` appeared. `seconds` includes both stages of Prewalk and navigation generation where applicable. Standard short-context prices as above; the 176 new CLI runs cost approximately $5.51 API-equivalent excluding audit work. Codex weekly usage moved from 16% to 22% account-wide, with no credit balance.
