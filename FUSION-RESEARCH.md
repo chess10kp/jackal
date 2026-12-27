@@ -76,3 +76,41 @@ Models: Astra = GPT-6.3 Astra, Sol = GPT-6.2 Sol, Terra = GPT-6.1 Terra, Luna = 
 | Opus → Sonnet | P | P | P | 152183 | 81156 | 6032 | 51 |
 
 Standalone 20/21, same-family 14/18, cross-family 16/18. Restricting standalone to the four executors gives 11/12 vs paired 30/36. No evidence here for paying for a planner by default. Family comparisons confound model mix and cache order. Luna returned six of seven failing patches; six failures overall were invalid JS (`node --check`), and Opus → Luna returned `[]` on branch. This does not isolate reasoning from patch application. Next test: keep standalone Terra and Haiku as controls, compare anchored edits with line ranges, and allow one syntax-feedback repair before escalating. Include harder tasks; three narrow checks cannot rank models reliably.
+
+## Multi-file subscription pilot
+
+41/57 passed across 93 calls. Same models, auth and one-shot protocol as above, with a file field on each edit. Both stages received complete numbered `host.mjs` and `pi_shim.mjs` sources; the executor also received a fresh plan in paired runs. Shuffled configuration order within each task. No retries or test feedback. Codex weekly usage stayed at 8%, Claude session 16% → 19%, weekly 5% → 5% (rounded snapshots, credits still off or zero).
+
+Three hidden Node 22 process probes drove real JSONL exchanges in network-disabled containers. Hooks and Tree share the parent of `cd868ae`; Prompt starts at `fba5d02^`. For each, the fixed pair passed; the parent and both mixed versions failed. Mixed versions can fail on missing imports. These are narrow integration probes, not full feature or regression coverage.
+
+- Hooks: report all listener, transformer and renderer subscriptions on load, coalesce late additions into one status and clear on unload.
+- Tree: fork and navigate via the UI bridge without firing prompt events, refresh retained session manager and command state, reject invalid IDs and propagate rejection.
+- Prompt: deliver local start/end events with live and static command context on confirmation and cancellation despite a throwing listener.
+
+P = pass, F = runtime or assertion failure, S = JS syntax error, I = invalid patch format or ranges. Usage columns as above.
+
+| Configuration | Hooks | Tree | Prompt | Input | Cached reads | Output | Seconds |
+|---|---|---|---|---:|---:|---:|---:|
+| Astra | P | P | P | 98390 | 28032 | 2945 | 70 |
+| Sol | P | P | P | 104207 | 38016 | 2552 | 63 |
+| Terra | P | P | P | 100982 | 42240 | 2716 | 61 |
+| Luna | F | F | I | 99101 | 28800 | 946 | 26 |
+| Opus | P | P | P | 91785 | 5514 | 10140 | 85 |
+| Haiku | P | P | F | 93417 | 7071 | 36774 | 143 |
+| Sonnet | P | P | P | 92826 | 6543 | 13153 | 82 |
+| Astra → Luna | S | I | F | 198334 | 60672 | 2895 | 77 |
+| Astra → Haiku | P | P | F | 193436 | 35103 | 36897 | 170 |
+| Astra → Terra | P | P | P | 200201 | 70272 | 3614 | 87 |
+| Astra → Sonnet | P | P | P | 192803 | 34575 | 11030 | 97 |
+| Sol → Luna | I | F | F | 204051 | 98560 | 1718 | 54 |
+| Sol → Haiku | P | P | F | 199001 | 93215 | 34189 | 161 |
+| Sol → Terra | P | P | P | 205938 | 84096 | 3566 | 97 |
+| Sol → Sonnet | P | P | P | 198408 | 90127 | 10832 | 92 |
+| Opus → Luna | F | S | S | 191781 | 94188 | 7050 | 105 |
+| Opus → Haiku | P | P | F | 186895 | 98583 | 41770 | 185 |
+| Opus → Terra | P | P | P | 193669 | 77718 | 7040 | 107 |
+| Opus → Sonnet | P | P | P | 186273 | 98055 | 14355 | 104 |
+
+Standalone 17/21, same-family 11/18, cross-family 13/18. **Every paired outcome matched that executor alone on the same task** (24 shared passes, 12 shared failures; each standalone reused for three comparisons). The apparent cross-family advantage is entirely explained by executor mix here. Paired input averaged 65,300 tokens versus 32,194 for the four executors alone. No benefit observed from repeating the whole source for planning.
+
+Haiku's four Prompt patches all emitted the literal `"event"` instead of the start/end name. The brief used `{type:event,...}`; test more explicit wording before attributing this to capability. Luna's twelve failures included three malformed patches, three syntax errors and six runtime/assertion failures. Terra and Sonnet each passed 12/12 with and without planners. Test standalone Terra with targeted failure feedback next, rather than mandatory planning. Three related tasks cannot establish a general routing policy.
