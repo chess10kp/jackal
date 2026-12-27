@@ -62,6 +62,28 @@ def load():
     return traces
 
 
+def sensitivity(traces):
+    """Independent counterfactuals, never substituted into the fixed matrix."""
+    for label, policy in [
+        ('full', lambda t: handoff(t, .2, 2000, 0)),
+        ('compact', lambda t: handoff(t, .2, 2000, 32000)),
+        ('sidekick', lambda t: sidekick(t, .2, 500, 250, 2000)),
+    ]:
+        results = [policy(t) for t in traces.values()]
+        lead = sum(r['lead'] for r in results)
+        worker = sum(r['worker'] for r in results)
+        generated = sum(r['generation'] for r in results)
+        baseline = sum(u['cost']['total'] for t in traces.values() for u, _, _ in t)
+        for name, ratio, extra, longer, failure in [
+            ('moderate', .2, .25, .2, .1),
+            ('heavy', .2, .5, .5, .3),
+            ('half_price', .5, .25, .2, .1),
+        ]:
+            attempt = lead + ratio / .2 * (1 + extra) * (worker + longer * generated)
+            accepted = (attempt + failure * baseline) / (1 - .1 * failure)
+            print(f'{label} {name} equivalent batch=${accepted:.3f}')
+
+
 def benchmark():
     calibrate()
     traces = load()
@@ -82,6 +104,7 @@ def benchmark():
     print(f'METRIC matrix_usd={sum(totals.values()):.6f}')
     for key, value in totals.items():
         print(f'METRIC {key}_usd={value:.6f}')
+    sensitivity(traces)
 
 
 def main():
