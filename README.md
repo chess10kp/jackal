@@ -8,6 +8,9 @@ Launch `./bin/jackal` in your project. Node is optional: only enabled,
 trusted JavaScript extensions start the shared sidecar. No Node runtime
 or npm modules are linked into the executable.
 
+Use `./bin/jackal --version` (`-V`) or `./bin/jackal --help` (`-h`)
+without opening the TUI. Both work without a terminal.
+
 ### Working with an active turn
 
 Press **Enter** to steer the current task after the current tool batch, or
