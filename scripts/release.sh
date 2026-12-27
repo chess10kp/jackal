@@ -21,6 +21,10 @@ neojac install --frozen
 neojac build jackal -o .jac/bin/jackal --release
 # A Python-runtime import turns the output into a directory.
 [[ -f .jac/bin/jackal ]] || { echo "build did not produce a single file" >&2; exit 1; }
+[[ $(.jac/bin/jackal --version) == "jackal $version" ]] || {
+  echo "jackal --version must match app/jac.toml" >&2
+  exit 1
+}
 
 export JACKAL_TUI_BIN=$PWD/.jac/bin/jackal
 for module in agent/fusion agent/fusion_gate agent/worktrees agent/jobs \
