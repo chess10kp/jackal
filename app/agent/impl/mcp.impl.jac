@@ -418,7 +418,7 @@ impl mcp_start(
     init_params: dict[str, any] = {
         "protocolVersion": MCP_PROTOCOL_VERSION,
         "capabilities": {"sampling": {}, "elicitation": {}},
-        "clientInfo": {"name": "jackal", "version": "0.1.0"},
+        "clientInfo": {"name": "jackal", "version": "0.2.0"},
     };
     try {
         resp = _request(client, "initialize", init_params, timeout);
@@ -484,7 +484,7 @@ impl mcp_start_http(
     init_params: dict[str, any] = {
         "protocolVersion": MCP_PROTOCOL_VERSION,
         "capabilities": {},
-        "clientInfo": {"name": "jackal", "version": "0.1.0"},
+        "clientInfo": {"name": "jackal", "version": "0.2.0"},
     };
     try {
         resp = _request(client, "initialize", init_params, timeout);
