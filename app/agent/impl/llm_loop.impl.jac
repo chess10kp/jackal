@@ -256,6 +256,8 @@ impl react_loop(
                 p["skipped"] = True;
                 return None;
             }
+            previous_cancel: any = getattr(_TOOL_SCOPE, "cancel", None);
+            _TOOL_SCOPE.cancel = cancel;
             try {
                 if reg is not None {
                     return invoke(reg, name, args, bridge);
@@ -273,6 +275,8 @@ impl react_loop(
                 return spec.handler(args);
             } except Exception as e {
                 return f"ERROR: {e}";
+            } finally {
+                _TOOL_SCOPE.cancel = previous_cancel;
             }
         }
         terminated = False;
