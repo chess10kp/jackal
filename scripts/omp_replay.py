@@ -6,6 +6,8 @@ Without --start, select segments with >=20 calls after the first successful
 edit/write per user message. URI writes can start a window but never Prewalk.
 Each segment starts independently with its recorded warm prefix. Fixed calls,
 outputs and tool choices: this estimates spend, not quality or actual savings.
+--experiments adds one-shot handoff caps, a private worker per segment,
+and expected costs under hypothetical rework and frontier recovery rates.
 """
 import argparse
 import json
@@ -107,12 +109,112 @@ def replay(trace, policy, ratio, summary):
     return result
 
 
+def handoff(trace, ratio, summary, cap):
+    """Summarize once at transfer, retaining the newest context up to cap."""
+    read, cold, output = rates(trace)
+    result = Counter()
+    removed = 0
+    switched = False
+    previous = 0
+    for usage, edited, _ in trace:
+        cost = usage['cost']
+        cached = usage['cacheRead']
+        size = cached + usage['input'] + usage['cacheWrite']
+        if not edited:
+            result['lead'] += cost['total']
+            continue
+        if not switched:
+            switched = True
+            if cap and size > cap:
+                result['lead'] += cost['total'] - cost['output'] + summary * output
+                removed = size - cap
+                charge = cap * cold + cost['output']
+                result['summaries'] += 1
+            else:
+                charge = cost['total'] + cached * (cold - read)
+        else:
+            if cached < removed or size < previous:
+                removed = 0
+            charge = cost['total'] - removed * read
+        previous = size
+        result['worker'] += ratio * charge
+        result['generation'] += ratio * cost['output']
+    return result
+
+
+def sidekick(trace, ratio, brief, report, duplicate):
+    """Assign consecutive eligible calls together. Tool results arrive one
+    call later, so credit each fresh payload to the previous caller. Keep
+    independent warm histories; restart both on recorded prefix resets.
+    """
+    read, cold, output = rates(trace)
+    result = Counter()
+    contexts = [0, 0]
+    previous = 0
+    owner = False
+
+    def bill(worker, new, generated):
+        factor = ratio if worker else 1
+        result['worker' if worker else 'lead'] += factor * (
+            contexts[worker] * read + new * cold + generated * output)
+        if worker:
+            result['generation'] += factor * generated * output
+        contexts[worker] += new + generated
+
+    for usage, _, worker in trace:
+        cached = usage['cacheRead']
+        fresh = usage['input'] + usage['cacheWrite']
+        size = cached + fresh
+        if not previous or not cached or size < previous:
+            contexts = [cached, 0]
+            owner = False
+        previous = size
+        if worker != owner:
+            if worker:
+                bill(False, fresh, brief)
+                fresh = brief + duplicate
+                result['delegations'] += 1
+            else:
+                bill(True, fresh, report)
+                fresh = report
+        bill(worker, fresh, usage['output'])
+        owner = worker
+    if owner:
+        bill(True, 0, report)
+        bill(False, report, 0)
+    return result
+
+
+def experiments(traces, ratio, summary):
+    # Extra calls repeat average worker spend. Longer answers scale generation
+    # separately. A failed attempt incurs a full frontier rerun; 90% of those
+    # recover. This is sensitivity analysis, not a measured probability.
+    scenarios = [('ideal', 0, 0, 0), ('moderate', .25, .2, .1), ('heavy', .5, .5, .3)]
+    baseline = sum(u['cost']['total'] for trace in traces for u, _, _ in trace)
+    print('policy lead worker transfers/summaries ideal moderate heavy (USD per equivalent accepted batch)')
+    def show(name, results):
+        totals = sum(results, Counter())
+        values = []
+        for _, calls, longer, fail in scenarios:
+            attempt = totals['lead'] + (1 + calls) * (totals['worker'] + longer * totals['generation'])
+            values.append((attempt + fail * baseline) / (1 - .1 * fail))
+        print(name, f"{totals['lead']:.3f} {totals['worker']:.3f}",
+              totals['summaries'] + totals['delegations'], *(f'{v:.3f}' for v in values))
+
+    for cap in (0, 16000, 32000, 64000):
+        show(f'handoff-{cap or "full"}', (handoff(t, ratio, summary, cap) for t in traces))
+    for brief, report, duplicate in ((250, 100, 0), (500, 250, 2000), (1000, 500, 8000)):
+        show(f'sidekick-{brief}/{report}/{duplicate}',
+             (sidekick(t, ratio, brief, report, duplicate) for t in traces))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('files', type=Path, nargs='+')
     parser.add_argument('--start', action='append', default=[])
     parser.add_argument('--ratio', type=float, default=.2, help='worker price relative to lead')
     parser.add_argument('--summary', type=int, default=2000, help='generated summary tokens')
+    parser.add_argument('--experiments', action='store_true')
     args = parser.parse_args()
     if not 0 < args.ratio <= 1 or not 0 < args.summary <= 16000:
         parser.error('ratio must be in (0,1], summary in [1,16000]')
@@ -137,6 +239,8 @@ def main():
         print(start, f'{len(trace):6}', *(f'{v:10.4f}' for v in values))
     for policy, result in totals.items():
         print(policy, ' '.join(f'{k}={v:.4f}' for k, v in result.items()))
+    if args.experiments:
+        experiments([traces[t] for t in starts], args.ratio, args.summary)
 
 
 if __name__ == '__main__':
