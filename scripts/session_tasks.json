@@ -1,0 +1,38 @@
+{
+  "terminal": {
+    "repo": "jackal", "source": "OMP 2026-12-27 terminal input and foreground command investigation",
+    "revision": "55695de16aedc106e6db404991d998b195c9b2d0", "scope": "app", "tests": ["agent/tools.jac", "agent/jobs.jac"],
+    "task": "Shell tools must not consume terminal input. Capture stdout and stderr in emission order, keep draining after the output cap and report truncation. On timeout terminate the whole process group, including descendants, without changing run_command's exit/timeout format. Preserve job cancellation and workspace scoping."
+  },
+  "credentials": {
+    "repo": "jackal", "source": "OMP 2026-12-27 native login and Pi independence",
+    "revision": "4a8cfffc44630099835e161188d94d48257ececd", "scope": "app", "tests": ["agent/session_config.jac"],
+    "task": "Complete the separation of Jackal credentials from Pi for MCP discovery. Do not inherit servers, secrets or overrides from Pi agent/project MCP files. Keep Jackal agent settings, nearest project .jackal configuration and the existing Claude project convention, with correct merge precedence. Do not remove unrelated Pi extension support."
+  },
+  "claude-stream": {
+    "repo": "jackal", "source": "OMP 2026-12-27 Anthropic login and native Messages integration, transport slice",
+    "revision": "36b7469d458baec71816ab6cdc68fbc5a923f6c1", "scope": "app", "tests": ["agent/llm.jac"],
+    "task": "Implement the native Claude Messages transport for anthropic/ models, leaving OpenRouter routes intact. Provide AnthropicTransport with _build_body and anthropic_parse(lines: Iterator[str]) accessible to agent.llm. Convert system, text, parallel tool calls and grouped results, input schemas and thinking budgets, disabling thinking for tool replay. Parse SSE text and fragmented tool arguments, ignore private thinking, account for cache reads and writes, and surface Claude <type>: <message> errors and premature EOF. Use offline fixtures only. Browser sign-in and live credentials are outside this task."
+  },
+  "component-lifetime": {
+    "repo": "neojac", "source": "OMP 2026-12-23 Rune runtime review in the Jaseci workspace",
+    "revision": "6ec56a57f24e53595ab1bb77c5fc98d231f04290", "scope": "libraries/native_runtime", "tests": ["native_ui.jac"],
+    "task": "Fix component and hook identity in native_ui. Extend component(ui, kind, key=\"\", parent=\"\") to scope keyed children by parent and unkeyed children by sibling order. Retain requested hooks across views and retire omitted ones. Reject duplicate sibling, duplicate hook, changed hook and inactive write with those messages. Support Cell.write and effects with optional cleanup. Run remaining effects even when one raises; surface original entry, layout and cleanup failures at their corresponding lifecycle boundaries. Preserve dispatch and graph walk behavior."
+  },
+  "layout-loop": {
+    "repo": "neojac", "source": "OMP 2026-12-24–26 Rune update limit and 0.8.4 compatibility work in Jaseci",
+    "base": "703ab36730ae685eda4e6dd24b61bbb3ea698fb5",
+    "revision": "268657a95051994678dc06385efa2484815ba897", "scope": "libraries/native_runtime", "tests": ["__init__.jac"],
+    "task": "Fix the native runtime's runaway render protection. A layout effect writing state on every shown revision must reach the same effect update limit as an ordinary effect. Allow 50 updates, then reject the next with effect update limit. An external dispatch should make progress possible again. Preserve deferred layout timing and cleanup. On neojac 0.8.4 also fix generic state changes between views: reject an incompatible list before typed narrowing with changed cell type and a changed map element type with changed map type."
+  },
+  "seed-version": {
+    "repo": "jaseci", "source": "Pi September 2026 jac --version startup work, bootstrap helper slice",
+    "revision": "e6801031dfe12acdbba35010ff9abf3d4eaf4c19", "scope": "jac/jaclang/cli", "tests": [],
+    "task": "Extract the version fast path's bootstrap-safe Python API in jac/jaclang/cli/version_info.py. Without importing Jac, resolve_cli_version(dev_source=None) must prefer a valid dev jac.toml project.version, then the manifest in jaclang, then installed jaclang metadata. Skip malformed manifests. Preserve render_version_line(version) formatting: jac VERSION, two spaces, then (system machine); bold only the name on color terminals. Provide should_use_color() and use_emoji() respecting non-TTY color, TERM=dumb, NO_COLOR, NO_EMOJI and Windows Terminal conventions. Scope is the helper, not the full compiler."
+  },
+  "dependency-recovery": {
+    "repo": "jaseci", "source": "OMP September 2026 package manager #8813, dependency discovery and recovery slice",
+    "revision": "ad6675e8cc39c016634e60f9a2ac9e7a78c9810a", "scope": "jac/jaclang/project", "tests": [],
+    "task": "Implement bootstrap-safe dependency discovery in jac/jaclang/project/dep_roots.py. Expose deps_map_path(config), read_deps_map(config) and read_deps_roots(project_root). Read build-dir deps.json, lazily resolve get_config_for_path, handle bootstrap and malformed maps, return existing package local directories (root fallback), and invalidate cached results on map changes. Recover interrupted publication from dependencies/transaction.json (generation, stage, active): restore the active packages symlink, staged deps.json, project jac.lock and jac.toml, then retire the journal. Do not publish an incomplete generation. Scope is this stdlib-only resolver, not installation or a CLI rewrite."
+  }
+}

@@ -319,3 +319,48 @@ Full-path costs include shared controls in each policy. Actual execution
 was 51 CLI calls, about $3.15 API-equivalent at the earlier rates, not an
 invoice. No policy beat the fresh control. The two review branches are
 paired to identical starting patches; contract discovery is a separate draw.
+
+## Session benchmark: seven historical development tasks
+
+`scripts/session_tasks.json` links paraphrased work from local OMP and Pi
+history to pinned commits. No transcript, identity, or account state is
+needed to replay it. These are scoped subsystem snapshots, not whole
+checkouts or reconstructions of the original conversation. The two Rune
+tasks share code history: use independent sessions, not a shared memory.
+
+| Task | Scope | Baseline failure | Reference |
+|---|---|---|---|
+| terminal | Jackal app | Shell stream ordering | 18 tools + 14 jobs passed |
+| credentials | Jackal app | Pi MCP config inherited | 15 passed |
+| claude-stream | Jackal app | Missing transport and stream parser | 43 passed |
+| component-lifetime | NeoJac native runtime | Missing cell and lifecycle APIs | 16 passed |
+| layout-loop | NeoJac native runtime | Layout feedback and generic state checks | 21 passed |
+| seed-version | Jaseci CLI | Missing bootstrap helper | Python checks passed |
+| dependency-recovery | Jaseci project | Missing resolver | Python checks passed |
+
+The layout task spans the original bug and the later 0.8.4 compatibility
+fix because the intervening version failed a pre-existing list test.
+Jaseci checks exercise the Python boundaries only, not compiler integration.
+Claude tests are offline, not OAuth or provider availability checks.
+
+Use Python 3.12+ with sibling Git histories named `jackal`, `neojac` and
+`jaseci` (or pass `--repos DIR` before the subcommand). Historical branch
+objects must be available. Each output must be a new directory outside Git.
+
+```sh
+python3 scripts/session_bench.py list
+python3 scripts/session_bench.py prepare layout-loop /tmp/task
+python3 scripts/session_bench.py baseline layout-loop /tmp/red
+python3 scripts/session_bench.py reference layout-loop /tmp/green
+python3 scripts/session_bench.py candidate layout-loop /tmp/check --patch solution.diff
+```
+
+Expose only the prepared directory to a solver. Give it `TASK.txt` and
+collect a production-only Git diff relative to that directory, including
+new files. In a separate disposable environment run `python3 -I grade.py`
+from each grading tree. Never run untrusted patches on a credentialed
+host. The staging tool does not sandbox execution. Use neojac 0.8.4 and
+allow frozen Osprey installation for Jackal. Treat setup failures as
+infrastructure errors, not failed solves. Count a pass only on successful
+exit with `PASS <task>`. Compare policies on identical inputs, counting all
+worker and coordinator usage, critical-path time and retries per task.
