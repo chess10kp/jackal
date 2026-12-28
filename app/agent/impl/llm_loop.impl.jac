@@ -118,6 +118,7 @@ impl react_loop(
     spec_policy = load_permissions() if reg is None else None;
     defs = _tool_defs(active_specs);
     fixes = _fixes_enabled();
+    packet = "";
     seen_calls: dict[str, int] = {};
     for turn in range(max_iters) {
         text = "";
@@ -135,10 +136,13 @@ impl react_loop(
                     call_messages = messages;
                 }
             }
+            if turn == 0 and retries == 0 and _find_spec(active_specs, "run_command") is not None {
+                packet = preflight_context(get_tool_workspace() or os.getcwd(), call_messages);
+            }
             if fixes {
                 call_messages = _mask_old_tool_results(call_messages);
             }
-            gen: any = transport.stream(call_messages, defs);
+            gen: any = transport.stream(with_preflight(call_messages, packet), defs);
             aborted = False;
             try {
                 for chunk_obj in gen {
