@@ -285,3 +285,37 @@ task time went from 29.24 to 29.70 seconds. All ten SymPy controls hit
 the inherited option failure; none did with the packet. Django showed no
 command reduction and took longer. The result supports targeted environment
 hints, not a general speedup or an accuracy gain.
+
+## Four policies on the 12 paired failures
+
+Development set, selected after seeing failures, not an unseen evaluation.
+All arms used the saved Jackal preflight packet and Codex subscription tools.
+Fresh Terra control and contract-discovery implementations, then two separate
+branches of each control patch. Shuffled within each stage (seed 4731), three
+concurrent. Same clean-tree hidden grader, reusing grades for unchanged patches.
+No grader feedback to models. `scripts/swe12_review.csv` records each outcome.
+
+| Policy | Passed | Gained / lost vs control | Commands | Median seconds | Est. USD |
+|---|---:|---:|---:|---:|---:|
+| Terra control | 3/12 | — | 81 | 32.10 | 0.3064 |
+| Terra contract discovery | 2/12 | 0 / 1 | 89 | 37.32 | 0.3444 |
+| Independent Terra counterexample + conditional repair | 1/12 | 0 / 2 | 148 | 80.75 | 0.5684 |
+| Diff-gated Astra review and repair | 3/12 | 2 / 2 | 154 | 82.34 | 2.5418 |
+
+Control solved Django 11910, 13401 and SymPy 20049. The contract prompt
+asked for a caller, analogy, applicable invariants and a boundary check;
+it missed 11910. Independent read-only probes triggered Terra repair on
+five patches (confirmed verdict plus a nonzero command with error evidence).
+The Astra gate matched comparison methods, dependencies, fallback patterns,
+large or multifile edits, or observed failing tests. It fired on 10/12,
+including intermediate test failures. Astra rescued Django 11630 (model
+labels in the warning) and 15202 (missing hostname). Both review paths lost
+13401 and 20049: preserving field hashes across model binding conflicted
+with the grader's distinct-hash requirement; inferring an implicit origin
+suppressed expected velocity errors. An executable assertion does not by
+itself establish that the asserted behavior is required.
+
+Full-path costs include shared controls in each policy. Actual execution
+was 51 CLI calls, about $3.15 API-equivalent at the earlier rates, not an
+invoice. No policy beat the fresh control. The two review branches are
+paired to identical starting patches; contract discovery is a separate draw.
