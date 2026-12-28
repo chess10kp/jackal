@@ -364,3 +364,35 @@ allow frozen Osprey installation for Jackal. Treat setup failures as
 infrastructure errors, not failed solves. Count a pass only on successful
 exit with `PASS <task>`. Compare policies on identical inputs, counting all
 worker and coordinator usage, critical-path time and retries per task.
+
+## Historical task run — 2026-12-28
+
+One randomized pass (seed 723, four concurrent cases) via ChatGPT Codex
+subscription, `gpt-6.3-astra` (A) and `gpt-6.1-terra` (T). Each stage
+was a fresh Codex CLI turn sharing the edited tree and brief handoff.
+No Jackal runtime or preflight injection. Static inspection and Python
+checks allowed; native compiler feedback only at grading. Thus this tests
+first submissions, not a normal interactive development loop.
+
+| Policy | Solved (of 7) | API-equivalent total | Median solver seconds |
+|---|---|---:|---:|
+| A | credentials, seed-version | $2.497 | 153 |
+| T | none | $0.229 | 67 |
+| A first edit → T finishes | terminal | $1.141 | 150 |
+| T exploration → A implements | seed-version | $2.679 | 211 |
+| A delegates, T implements, A reviews, T repairs if requested (4/7) | seed-version | $2.123 | 160 |
+| T triage → chosen implementer (6 A, 1 T) | none | $2.593 | 174 |
+
+Dynamic routing was at turn boundaries; no implementer requested further
+escalation. All stages included. Per million fresh/cached/output tokens:
+A $8/$0.40/$40, T $1/$0.05/$5. $11.26 total estimate, not a bill.
+Raw paired metrics: `/var/tmp/session42.Q5c1/scores.csv` (local only).
+
+25/30 native submissions failed compilation, three failed lifecycle
+assertions and two passed. Examples: unused archwire imports after
+removing Pi discovery, generic field access and disallowed comments.
+The Python dependency recovery task failed in every arm. No routing
+policy beat A on count; only prewalk solved terminal. Seven related
+tasks with one sample each cannot establish a ranking. Next compare
+one compiler-guided repair against static review on identical failed
+patches, with reference tests hidden until scoring.
