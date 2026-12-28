@@ -148,7 +148,7 @@ class Corpus:
         self.failed_in = {}
         self.error_outputs = {}
 
-    def ingest(self, source, events):
+    def ingest(self, source, events, *, on_pair=None):
         from compression import zstd
         from hashlib import sha256
         stats = self.sources.setdefault(source, Counter())
@@ -189,6 +189,8 @@ class Corpus:
             if duplicate:
                 continue
             stats['paired'] += 1
+            if on_pair is not None:
+                on_pair(call, event)
             if event.error is None:
                 stats['unknown_status'] += 1
             elif event.error:

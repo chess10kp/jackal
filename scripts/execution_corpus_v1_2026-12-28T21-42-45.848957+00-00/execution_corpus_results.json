@@ -1,0 +1,144 @@
+{
+  "captured": "2026-12-28T21:42:45.848957+00:00",
+  "corpus": {
+    "bytes": 58989525,
+    "dates": [
+      "2026-05-11",
+      "2026-12-28"
+    ],
+    "distinct_error_outputs": 807,
+    "distinct_nonempty": 25990,
+    "errors_in_multiple_streams": 35,
+    "failing_commands": 1079,
+    "failing_in_multiple_streams": 3,
+    "percentiles": {
+      "50": 431,
+      "90": 4577,
+      "95": 8508,
+      "99": 24925,
+      "100": 119838
+    },
+    "repeat_nonempty": 4125,
+    "retry_error": 47,
+    "retry_ok": 46,
+    "shell": 19085,
+    "shell_errors": 1140,
+    "sources": {
+      "codex": {
+        "active": 9,
+        "activities": 255,
+        "bytes": 1852654,
+        "calls": 532,
+        "errors": 74,
+        "missing_text": 31,
+        "paired": 532,
+        "streams": 25,
+        "unpaired": 0,
+        "user_events": 75
+      },
+      "jackal": {
+        "active": 0,
+        "streams": 8,
+        "unpaired": 0,
+        "user_events": 24
+      },
+      "omp": {
+        "active": 101,
+        "bytes": 20508332,
+        "calls": 9266,
+        "errors": 411,
+        "paired": 9264,
+        "streams": 102,
+        "unpaired": 2,
+        "user_events": 274
+      },
+      "pi": {
+        "active": 277,
+        "bytes": 36628539,
+        "calls": 20417,
+        "copied_calls": 2480,
+        "empty": 7,
+        "errors": 1054,
+        "paired": 20357,
+        "streams": 294,
+        "unpaired": 60,
+        "user_events": 823
+      }
+    },
+    "text_results": 30122,
+    "tool_bytes": [
+      [
+        "bash",
+        27270487
+      ],
+      [
+        "read",
+        25078798
+      ],
+      [
+        "hub",
+        1775966
+      ],
+      [
+        "edit",
+        975117
+      ],
+      [
+        "grep",
+        847605
+      ],
+      [
+        "eval",
+        378448
+      ]
+    ],
+    "top_one_percent_bytes": 12193209,
+    "unique_bytes": 53482355,
+    "zstd_unique_bytes": 18171249
+  },
+  "diagnostics": {
+    "assertion": 35,
+    "git": 16,
+    "missing_command": 12,
+    "missing_file": 101,
+    "missing_module": 20,
+    "numbered": 72,
+    "permission": 2,
+    "syntax": 9,
+    "timeout": 58,
+    "unclassified": 815
+  },
+  "recurrence": {
+    "diagnostic": {
+      "across_sessions": 20,
+      "failures_in_repeated_groups": 307,
+      "groups": 38
+    },
+    "exact": {
+      "across_sessions": 3,
+      "failures_in_repeated_groups": 16,
+      "groups": 1079
+    },
+    "output": {
+      "across_sessions": 31,
+      "failures_in_repeated_groups": 316,
+      "groups": 807
+    },
+    "template": {
+      "across_sessions": 13,
+      "failures_in_repeated_groups": 50,
+      "groups": 1043
+    }
+  },
+  "replay": {
+    "classified_recoveries": 35,
+    "edge_top5": 112,
+    "failures": 1066,
+    "known_source": 1043,
+    "popular_top5": 88,
+    "prior_recovery": 1,
+    "same_successful_command": 0,
+    "transitions": 1888
+  },
+  "version": 1
+}

@@ -1,0 +1,96 @@
+{
+  "bytes": 58976525,
+  "dates": [
+    "2026-05-11",
+    "2026-12-28"
+  ],
+  "distinct_error_outputs": 807,
+  "distinct_nonempty": 25976,
+  "errors_in_multiple_streams": 35,
+  "failing_commands": 1079,
+  "failing_in_multiple_streams": 3,
+  "percentiles": {
+    "50": 431,
+    "90": 4579,
+    "95": 8509,
+    "99": 24925,
+    "100": 119838
+  },
+  "repeat_nonempty": 4125,
+  "retry_error": 47,
+  "retry_ok": 46,
+  "shell": 19085,
+  "shell_errors": 1140,
+  "sources": {
+    "codex": {
+      "active": 9,
+      "activities": 255,
+      "bytes": 1852654,
+      "calls": 532,
+      "errors": 74,
+      "missing_text": 31,
+      "paired": 532,
+      "streams": 25,
+      "unpaired": 0,
+      "user_events": 75
+    },
+    "jackal": {
+      "active": 0,
+      "streams": 7,
+      "unpaired": 0,
+      "user_events": 23
+    },
+    "omp": {
+      "active": 101,
+      "bytes": 20495332,
+      "calls": 9252,
+      "errors": 411,
+      "paired": 9250,
+      "streams": 102,
+      "unpaired": 2,
+      "user_events": 271
+    },
+    "pi": {
+      "active": 277,
+      "bytes": 36628539,
+      "calls": 20417,
+      "copied_calls": 2480,
+      "empty": 7,
+      "errors": 1054,
+      "paired": 20357,
+      "streams": 294,
+      "unpaired": 60,
+      "user_events": 823
+    }
+  },
+  "text_results": 30108,
+  "tool_bytes": [
+    [
+      "bash",
+      27270487
+    ],
+    [
+      "read",
+      25071536
+    ],
+    [
+      "hub",
+      1775966
+    ],
+    [
+      "edit",
+      974433
+    ],
+    [
+      "grep",
+      847605
+    ],
+    [
+      "eval",
+      375556
+    ]
+  ],
+  "top_one_percent_bytes": 12193209,
+  "unique_bytes": 53469355,
+  "zstd_unique_bytes": 18165102
+}
