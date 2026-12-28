@@ -256,3 +256,32 @@ Estimates use the Terra rates above, not subscription charges. Fresh CLI
 retries pay CLI context overhead; these are not native multistep model costs.
 This isolates one repeated configuration failure, not six independent bugs,
 general SWE solve rate, or evidence of savings in healthy environments.
+
+## Preflight on the original 30 SWE-bench Lite issues
+
+60 fresh GPT-6.1 Terra subscription runs, shuffled with seed 9372, three
+concurrent. Jackal's release TUI supplied the actual packet (or none) via a
+loopback request using the first 2,048 issue characters. Codex CLI received
+the full issue, identical interpreter and runner guidance and the packet,
+and used its own workspace-write tools. This isolates the packet, not the
+Jackal tool loop or cross-session memory. No model saw the grader results.
+Graded production Python diffs on fresh base archives with the upstream test
+patch in network-disabled Python 3.11 containers. Rechecked red and gold
+controls for Django 13220 and SymPy 21847. See `scripts/swe30_preflight.csv`.
+
+| Tasks | Preflight | Passed | Shell calls | Inherited -n0 errors | Summed CLI seconds | Est. USD |
+|---|---|---:|---:|---:|---:|---:|
+| Django | Off | 12/20 | 81 | 0 | 556.77 | 0.3494 |
+| Django | On | 12/20 | 81 | 0 | 589.80 | 0.3364 |
+| SymPy | Off | 6/10 | 58 | 19 | 430.98 | 0.2351 |
+| SymPy | On | 6/10 | 43 | 0 | 313.56 | 0.1846 |
+| All | Off | 18/30 | 139 | 19 | 987.75 | 0.5846 |
+| All | On | 18/30 | 124 | 0 | 903.36 | 0.5210 |
+
+Every paired verdict matched. Estimated cost per solve fell from $0.0325
+to $0.0289 at the Terra rates above, not subscription charges. Summed
+inference/tool time excludes packet capture, grading and queues. Median
+task time went from 29.24 to 29.70 seconds. All ten SymPy controls hit
+the inherited option failure; none did with the packet. Django showed no
+command reduction and took longer. The result supports targeted environment
+hints, not a general speedup or an accuracy gain.
