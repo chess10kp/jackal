@@ -1,0 +1,9 @@
+command,intervening_edit,outcome,count
+changed,edit,error,4
+changed,edit,ok,9
+changed,no_edit,error,6
+changed,no_edit,ok,16
+same,edit,error,39
+same,edit,ok,39
+same,no_edit,error,3
+same,no_edit,ok,3
