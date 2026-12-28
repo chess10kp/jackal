@@ -3,7 +3,7 @@ graph layers {
     layer foundation {
         """The session lock, preferences, permissions and path boundaries."""
         layer preferences {
-            agent.sync | agent.user_settings | agent.path_guard | agent.permissions;
+            agent.sync | agent.user_settings | agent.path_guard | agent.permissions | agent.preflight;
         }
         """Auth stubs, context input, extension config, interactions, logging."""
         layer core_services {
@@ -121,6 +121,11 @@ graph import {
     agent.extensions ++> agent.extension_packages { ExtensionDecl }
     include agent.extension_packages ++> agent.pi_extensions { pi_extension_entry, PI_EXTENSION_SUFFIXES, installed_package_decls }
     agent.tools ++> agent.llm_loop { get_tool_workspace, set_tool_workspace, _TOOL_SCOPE }
+    agent.path_guard ++> agent.preflight { path_inside }
+    agent.user_settings ++> agent.preflight { user_settings_path }
+    agent.sync ++> agent.preflight { released }
+    agent.preflight ++> agent.llm_loop { preflight_context, with_preflight }
+    agent.preflight ++> agent.tools { observe_command }
     agent.path_guard ++> agent.tools { path_inside }
     agent.path_guard ++> agent.worktrees { path_inside }
     agent.path_guard ++> agent.selective_commit { path_inside }

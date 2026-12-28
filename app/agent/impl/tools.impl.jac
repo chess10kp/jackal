@@ -527,6 +527,9 @@ impl _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None,
     if state["dropped"] {
         text += f"\n...[output truncated, {state['dropped']} bytes dropped]";
     }
+    if not outcome {
+        observe_command(cwd or os.getcwd(), cmd, proc.returncode, text);
+    }
     return (outcome, proc.returncode, text);
 }
 

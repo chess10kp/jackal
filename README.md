@@ -57,6 +57,18 @@ or `/settings unset model`. `JACKAL_MODEL`, `JACKAL_THINKING` and
 `~/.jackal/config.json`). The JSON keys under `settings` are `model`,
 `thinking` and `maxTurns`.
 
+### Workspace preflight
+
+Before a turn with `run_command` Jackal checks common project markers, executables
+on `PATH`, and conventional test siblings of a path in the request. These
+short hints go to the model, not the saved transcript. No discovery commands
+run and no environment variables are changed.
+
+`$JACKAL_AGENT_DIR/preflight/` stores the last recognized test runner that
+exited successfully or a known pytest option failure per workspace. Records
+contain a fingerprint and a fixed label, not shell arguments or output.
+Set `JACKAL_PREFLIGHT=0` to disable both hints and recording.
+
 ### Tool permissions
 
 `/permissions` shows the policy loaded at startup from **user** config,

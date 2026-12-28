@@ -222,3 +222,37 @@ The benchmark shell inherited `PYTEST_ADDOPTS=-x --maxfail=1 -n0`, but its isola
 Ten earlier SymPy tasks plus four from the holdout. The randomized repeat shuffled 28 fresh invocations with seed 9371. Per-task grades were identical across all five arms. Hint vs repeat baseline: commands down 29.2% (12 fewer, two tied, none higher by task), summed time down 29.6%, estimated cost down 16.9%. Test summaries are evidence of execution, not unique coverage. **Prefer the environment-only variant for a controlled sandbox:** it removed only `-n0`, preserving fail-fast. Do not silently clear arbitrary user flags. If the harness does not own the environment, explain the verified incompatibility and scope the workaround to the command.
 
 `scripts/swe_context_results.csv` contains 190 rows: five 24-task comparisons plus five 14-task comparisons. `route` and `sym_base` reuse data. Never sum these as independent trials. `contract`, `nav`, `setup`, `env`, `base2` and `hint2` denote the interventions above in order. `search_commands` uses a broad lexical command match; the narrower definition-search count comes from the separate audit. `test_output` means a pytest pass/fail count or Django `Ran N tests` appeared. `seconds` includes both stages of Prewalk and navigation generation where applicable. Standard short-context prices as above; the 176 new CLI runs cost approximately $5.51 API-equivalent excluding audit work. Codex weekly usage moved from 16% to 22% account-wide, with no credit balance.
+
+## Jackal release: preflight on vs off
+
+The native release ran in a PTY against a loopback chat-completions endpoint.
+On SymPy 21847's base tree, 30 fresh processes per arm (shuffled seed 79)
+took a median 17.4 ms off vs 19.4 ms on from prompt submission to observing
+the first request (p90 18.7 vs 21.2 ms). This excludes process startup and
+inference. The provider saw one stable packet through a tool round trip;
+none of 98 saved SymPy transcripts contained it. A fresh process recalled
+the pytest option error, dropped it after changing flags, then remembered
+the successful runner. Separate fixtures exercised nested Jac and Django hints.
+
+For a live decision test, six SymPy polys modules (monomials, constructor,
+orderings, dispersion, orthopolys, injections) shared the same missing-xdist
+environment above. Shuffled 12 first decisions with seed 831. Each fresh
+Codex subscription invocation (GPT-6.1 Terra) got a quiet pytest task, the
+installed dependencies and the actual Jackal packet if present (317–319
+characters). Asked for one command, no tool access. The loopback endpoint
+sent each validated command through Jackal's real `run_command`. Afterward
+each failure got one fresh Terra decision with its command and actual error.
+
+| Arm | First commands passing | Passing after ≤1 retry | Shell calls | Summed seconds | API-equivalent USD |
+|---|---:|---:|---:|---:|---:|
+| Off | 0/6 | 0/6 | 12 | 83.38 | 0.0332 |
+| On | 6/6 | 6/6 | 6 | 53.77 | 0.0193 |
+
+All retries tried `-o addopts=` (including quoted empty values), which
+does not remove inherited flags. All six preflight commands preserved
+`-x --maxfail=1` and ran 33 tests in total. Time sums CLI inference and
+submission-to-tool-result intervals, excluding packet capture and startup.
+Estimates use the Terra rates above, not subscription charges. Fresh CLI
+retries pay CLI context overhead; these are not native multistep model costs.
+This isolates one repeated configuration failure, not six independent bugs,
+general SWE solve rate, or evidence of savings in healthy environments.
