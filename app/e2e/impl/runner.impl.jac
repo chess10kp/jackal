@@ -60,7 +60,7 @@ impl run_suites(argv: list[str]) -> int {
         prog=".jac/bin/test-jackal",
         description="Run Jackal's native suites, extension contract and black-box scenarios serially."
     );
-    parser.add_argument("suites", nargs="*", help="suite or group names (default: all); see --list");
+    parser.add_argument("suites", nargs="*", help="suite or group names (default: surface); see --list");
     parser.add_argument("--list", action="store_true");
     parser.add_argument("--binary", help="test a prebuilt executable instead of building");
     parser.add_argument("--report", help="write JSON results including individual timings");
@@ -77,7 +77,7 @@ impl run_suites(argv: list[str]) -> int {
         parser.error("timeouts and budgets must be positive and finite");
     }
     requested: set[str] = set();
-    for name in (args.suites or ["all"]) {
+    for name in (args.suites or ["surface"]) {
         if name not in groups and name not in groups["all"] {
             parser.error("unknown suite " + repr(name) + "; see --list");
         }

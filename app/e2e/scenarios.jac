@@ -11,6 +11,8 @@ def require(ok: bool, message: str);
 
 def scenario_cli(d: Driver);
 def scenario_editor(d: Driver);
+def scenario_extension(d: Driver);
+def scenario_context(d: Driver);
 def scenario_tools(d: Driver);
 def scenario_recovery(d: Driver);
 def scenario_overlay(d: Driver);

@@ -20,11 +20,12 @@ the separate repository guards use Python 3.
 ```sh
 (cd app && neojac install --frozen && neojac build test_jackal -o .jac/bin/test-jackal --release)
 app/.jac/bin/test-jackal --list
-app/.jac/bin/test-jackal --report .testlogs/all.json
+app/.jac/bin/test-jackal --report .testlogs/functional.json
 ```
 
-The default runs guards, Pi extension compatibility, check, release build,
-agent/TUI/UI tests, both serial end-to-end modules and the executable scenarios.
+The default builds Jackal and drives its CLI and terminal as a user would.
+Use `test-jackal all` to also run repository guards, Pi compatibility,
+compiler checks, unit tests and both serial end-to-end modules.
 Select groups or individual names to reproduce a failure. A build failure
 blocks binary tests; other failures are collected and return a nonzero status.
 For a local terminal run against an existing binary:
