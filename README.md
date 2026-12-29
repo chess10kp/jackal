@@ -13,13 +13,14 @@ without opening the TUI. Both work without a terminal.
 
 ### Testing Jackal
 
-Use Python 3.11+ with `pyte==0.8.2`, Node 22 and neojac 0.8.4. Install the
-pinned packages once with `(cd app && neojac install --frozen)`. Run from the
-repo root on a build worker:
+The native Jac runner uses Osprey's terminal emulator. Build it with neojac
+0.8.4 from the repository root. The extension contract requires Node 22 and
+the separate repository guards use Python 3.
 
 ```sh
-python3 scripts/test-jackal.py --list
-python3 scripts/test-jackal.py --report .testlogs/all.json
+(cd app && neojac install --frozen && neojac build test_jackal -o .jac/bin/test-jackal --release)
+app/.jac/bin/test-jackal --list
+app/.jac/bin/test-jackal --report .testlogs/all.json
 ```
 
 The default runs guards, Pi extension compatibility, check, release build,
@@ -29,14 +30,15 @@ blocks binary tests; other failures are collected and return a nonzero status.
 For a local terminal run against an existing binary:
 
 ```sh
-python3 scripts/test-jackal.py surface --binary app/.jac/bin/jackal --report .testlogs/pty.json
-python3 scripts/test-jackal.py pty.history pty.long-reply --binary app/.jac/bin/jackal --budget-ms 30
+app/.jac/bin/test-jackal surface --binary app/.jac/bin/jackal --report .testlogs/pty.json
+app/.jac/bin/test-jackal pty.history pty.long-reply --binary app/.jac/bin/jackal --budget-ms 30
 ```
 
 Each executable scenario uses a temporary project, fresh home, isolated
 agent directories and a scripted mock provider. No live login or provider
 quota is required. These checks do not establish live provider availability.
-Add scenarios in `scripts/jackal_scenarios.py` and register them in `CASES`.
+Declare cases in `app/e2e/scenarios.jac` and register them in `scenario_table`
+in `app/e2e/impl/scenarios.impl.jac`.
 Wait for a visible change, then check the final screen, file or provider log.
 `input.*` measures key write to receipt of the synchronized frame matching
 that change. The optional budget gates **every** such sample. Startup, resize,
