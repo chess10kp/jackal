@@ -226,7 +226,10 @@ impl _git_file_list(cwd: str) -> list[str] | None {
     }
     out: list[str] = [];
     for part in str(proc.stdout).split("\x00") {
-        if part and len(out) < _FILE_INDEX_LIMIT {
+        if len(out) >= _FILE_INDEX_LIMIT {
+            break;
+        }
+        if part {
             out.append(part);
         }
     }
@@ -376,6 +379,9 @@ impl record_file_use(cwd: str, rel: str) {
 }
 
 impl file_search(cwd: str, query: str, limit: int = 8) -> list[list[str]] {
+    if limit <= 0 {
+        return [];
+    }
     paths = file_index_paths(cwd);
     if not paths {
         return [];
@@ -402,33 +408,31 @@ impl file_search(cwd: str, query: str, limit: int = 8) -> list[list[str]] {
     for p in pool {
         path = str(p);
         if not needle {
-            score = 0;
-        } else {
-            fm = fuzzy_match(needle, path);
-            if fm is None {
-                continue;
+            scored.append([0, path]);
+            if len(scored) == limit {
+                break;
             }
-            score = int(fm.score);
+            continue;
         }
-        if needle {
-            score += _frecency_bonus(cwd, path);
+        fm = fuzzy_match(needle, path);
+        if fm is None {
+            continue;
         }
-        scored.append([score, path]);
-    }
-    for i in range(1, len(scored)) {
-        cur = scored[i];
-        j = i - 1;
-        while j >= 0 and int(scored[j][0]) < int(cur[0]) {
-            scored[j + 1] = scored[j];
+        score = int(fm.score) + _frecency_bonus(cwd, path);
+        j = len(scored);
+        if j == limit and score <= int(scored[j - 1][0]) {
+            continue;
+        }
+        while j > 0 and score > int(scored[j - 1][0]) {
             j -= 1;
         }
-        scored[j + 1] = cur;
+        scored.insert(j, [score, path]);
+        if len(scored) > limit {
+            scored.pop();
+        }
     }
     out: list[list[str]] = [];
     for pair in scored {
-        if len(out) >= limit {
-            break;
-        }
         path = str(pair[1]);
         parent = os.path.dirname(path);
         if not parent {

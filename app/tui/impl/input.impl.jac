@@ -216,9 +216,6 @@ impl _tick_app(app: LiveShell) {
     if app.phase == "streaming" {
         _tick_stream(app);
     }
-    if app.phase != "ready" and app.spin_i % 2 == 0 {
-        app.dirty = True;
-    }
 }
 
 impl _handle_key(app: LiveShell, key: str) {

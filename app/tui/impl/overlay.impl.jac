@@ -434,16 +434,106 @@ impl _paint(app: LiveShell) {
     );
 }
 
+impl _same_row(a: list[TextSpan], b: list[TextSpan]) -> bool {
+    if len(a) != len(b) {
+        return False;
+    }
+    for i in range(len(a)) {
+        if a[i].text != b[i].text {
+            return False;
+        }
+        left = a[i].attrs;
+        right = b[i].attrs;
+        if left is None or right is None {
+            if left is not right {
+                return False;
+            }
+        } elif not attrs_eq(left, right) {
+            return False;
+        }
+    }
+    return True;
+}
+
+impl _shell_rows(app: LiveShell) -> list[list[TextSpan]] {
+    rows: list[list[TextSpan]] = [[] for i in range(app.rows)];
+    state = app.renderer.layout;
+    prompt = node_id(app.shell.prompt);
+    transcript = node_id(app.shell.transcript);
+    prompt_y = app.rows - len(state.content[prompt].lines);
+    if prompt_y < 2 {
+        return [];
+    }
+    for nid in [node_id(app.shell.header), transcript, prompt] {
+        lines = state.content[nid].lines;
+        start = 0;
+        if nid == prompt {
+            start = prompt_y;
+        } elif nid == transcript {
+            start = 2;
+            if len(lines) > prompt_y - start {
+                return [];
+            }
+        }
+        paints = line_paints(nid);
+        for i in range(len(lines)) {
+            line = lines[i];
+            if "\n" in line or "\r" in line or display_width(line) > app.columns {
+                return [];
+            }
+            paint: LinePaint | None = None;
+            if paints is not None {
+                paint = paint_at(paints, i);
+            }
+            if paint is None {
+                rows[start + i] = [TextSpan(text=line)];
+            } else {
+                rows[start + i] = paint_line_spans(paint, line);
+            }
+        }
+    }
+    return rows;
+}
+
+impl _patch_rows(app: LiveShell, previous: CellBuffer, rows: list[list[TextSpan]]) {
+    r = app.renderer;
+    buf = CellBuffer(columns=app.columns, rows=app.rows, cells=list(previous.cells));
+    patches: list[Rect] = [];
+    for y in range(app.rows) {
+        if not _same_row(rows[y], app.painted_rows[y]) {
+            buf.cells[y] = create_buffer(app.columns, 1).cells[0];
+            buffer_blit_spans(buf, y, 0, rows[y], app.columns);
+            patches.append(Rect(x=0, y=y, width=app.columns, height=1));
+        }
+    }
+    ansi = "";
+    if patches {
+        ansi = diff_buffers_ansi(previous, buf, patches).text;
+    }
+    row = app.rows - 1;
+    col = r.cursor_col_offset;
+    synchronized_write(app.term, ansi + f"\x1b[{row + 1};{col + 1}H");
+    r.previous = buf;
+    r.last_cursor_row = row;
+    r.last_cursor_col = col;
+    app.painted_rows = rows;
+}
+
 impl _render(app: LiveShell) {
     if not app.dirty {
         return;
     }
     _paint(app);
-    frame = render_frame(app.renderer, app.shell.screen, app.term);
-    if frame.cursor_row >= 0 {
-        app.term.show_cursor();
+    previous = app.renderer.previous;
+    flat = app.shell.approval is None and app.columns == app.term.columns and app.rows == app.term.rows;
+    rows: list[list[TextSpan]] = _shell_rows(app) if flat else [];
+    if rows and previous is not None and app.painted_rows and app.term.cursor_visible
+        and previous.columns == app.columns and previous.rows == app.rows
+    {
+        _patch_rows(app, previous, rows);
     } else {
-        app.term.hide_cursor();
+        render_frame(app.renderer, app.shell.screen, app.term);
+        app.painted_rows = rows;
     }
     app.dirty = False;
 }
