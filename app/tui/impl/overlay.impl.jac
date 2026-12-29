@@ -142,6 +142,7 @@ impl _paint_overlay(app: LiveShell, lines: list[str], outer_width: int = 48) {
     if ov is None {
         return;
     }
+    app.overlay_width = outer_width;
     set_node_contract(
         app.renderer,
         ov,
@@ -347,14 +348,71 @@ impl _slash_popup_rows(app: LiveShell, matches: list[list[str]]) -> list[str] {
 }
 
 impl _transcript_lines(app: LiveShell) -> list[str] {
-    lines = visible_lines(app.proj);
-    if lines {
-        return lines;
+    proj = app.proj;
+    app.visible_roles = [];
+    if not proj.messages {
+        app.visible_messages = {};
+        app.message_ends = [];
+        return _welcome_lines(app);
     }
-    return _welcome_lines(app);
+    width = proj.viewport_width;
+    height = proj.viewport_height;
+    ends = app.message_ends;
+    if not ends {
+        total = 0;
+        for message in proj.messages {
+            total += measure_message_height(proj, message, width);
+            ends.append(total);
+        }
+    }
+    if proj.view.follow_tail {
+        proj.view.scroll_offset = max(0, ends[len(ends) - 1] - height);
+    }
+    start = max(0, proj.view.scroll_offset);
+    end = start + height;
+    lines: list[str] = [];
+    cache: dict[str, list[str]] = {};
+    lo = 0;
+    hi = len(ends);
+    while lo < hi {
+        mid = (lo + hi) // 2;
+        if ends[mid] <= start {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    pos = ends[lo - 1] if lo > 0 else 0;
+    for idx in range(lo, len(ends)) {
+        if pos >= end {
+            break;
+        }
+        msg = proj.messages[idx];
+        next_pos = ends[idx];
+        if next_pos > start {
+            key = measure_cache_key(msg.message_id, width, msg.content_rev, msg.style_rev);
+            wrapped = app.visible_messages.get(key);
+            if wrapped is None {
+                wrapped = _message_lines(msg, width);
+            }
+            cache[key] = wrapped;
+            if not lines {
+                proj.anchor_message_id = msg.message_id;
+                proj.anchor_line_offset = max(0, start - pos);
+            }
+            for i in range(max(0, start - pos), min(len(wrapped), end - pos)) {
+                lines.append(wrapped[i]);
+                app.visible_roles.append(msg.role);
+            }
+        }
+        pos = next_pos;
+    }
+    app.visible_messages = cache;
+    return lines or _welcome_lines(app);
 }
 
 impl _paint(app: LiveShell) {
+    app.overlay_width = 0;
     lines = _transcript_lines(app);
     header_lines = _header_lines(app);
     prompt_lines = _prompt_lines(app);
@@ -399,18 +457,12 @@ impl _paint(app: LiveShell) {
         }
     }
     if overlay is not None {
-        _paint_overlay(app, overlay);
+        _paint_overlay(app, overlay, display_width(overlay[0]));
     }
 
     set_line_paints(node_id(app.shell.header), header_paints(header_lines));
-    tr_roles: list[str] = [];
-    try {
-        tr_roles = visible_line_roles(app.proj);
-    } except Exception {
-        tr_roles = [];
-    }
     if app.proj.messages {
-        set_line_paints(node_id(app.shell.transcript), transcript_paints(lines, tr_roles));
+        set_line_paints(node_id(app.shell.transcript), transcript_paints(lines, app.visible_roles));
     } else {
         set_line_paints(node_id(app.shell.transcript), welcome_paints(lines));
     }
@@ -434,29 +486,28 @@ impl _paint(app: LiveShell) {
     );
 }
 
-impl _same_row(a: list[TextSpan], b: list[TextSpan]) -> bool {
-    if len(a) != len(b) {
-        return False;
+impl _styled_row(line: str, paints: list[LinePaint] | None, index: int) -> str {
+    if paints is None {
+        return line;
     }
-    for i in range(len(a)) {
-        if a[i].text != b[i].text {
-            return False;
-        }
-        left = a[i].attrs;
-        right = b[i].attrs;
-        if left is None or right is None {
-            if left is not right {
-                return False;
-            }
-        } elif not attrs_eq(left, right) {
-            return False;
+    paint = paint_at(paints, index);
+    if paint is None {
+        return line;
+    }
+    out = "";
+    for span in paint_line_spans(paint, line) {
+        attrs = span.attrs;
+        if attrs is None {
+            out += span.text;
+        } else {
+            out += sgr_for(attrs) + span.text + sgr_reset();
         }
     }
-    return True;
+    return out;
 }
 
-impl _shell_rows(app: LiveShell) -> list[list[TextSpan]] {
-    rows: list[list[TextSpan]] = [[] for i in range(app.rows)];
+impl _shell_rows(app: LiveShell) -> list[str] {
+    rows: list[str] = ["" for i in range(app.rows)];
     state = app.renderer.layout;
     prompt = node_id(app.shell.prompt);
     transcript = node_id(app.shell.transcript);
@@ -467,55 +518,66 @@ impl _shell_rows(app: LiveShell) -> list[list[TextSpan]] {
     for nid in [node_id(app.shell.header), transcript, prompt] {
         lines = state.content[nid].lines;
         start = 0;
+        count = len(lines);
         if nid == prompt {
             start = prompt_y;
         } elif nid == transcript {
             start = 2;
-            if len(lines) > prompt_y - start {
-                return [];
-            }
+            count = min(count, prompt_y - start);
         }
         paints = line_paints(nid);
-        for i in range(len(lines)) {
+        for i in range(count) {
             line = lines[i];
-            if "\n" in line or "\r" in line or display_width(line) > app.columns {
+            if not line.isprintable() or display_width(line) > app.columns {
                 return [];
             }
-            paint: LinePaint | None = None;
-            if paints is not None {
-                paint = paint_at(paints, i);
+            rows[start + i] = _styled_row(line, paints, i);
+        }
+    }
+    ov = app.shell.approval;
+    if ov is not None {
+        width = app.overlay_width;
+        if width <= 0 or width > app.columns {
+            return [];
+        }
+        oid = node_id(ov);
+        panel = state.content[oid].lines;
+        top = (app.rows - len(panel)) // 2;
+        left = (app.columns - width) // 2;
+        if top < 0 {
+            return [];
+        }
+        styles = line_paints(oid);
+        for i in range(len(panel)) {
+            text = panel[i];
+            if not text.isprintable() or display_width(text) != width {
+                return [];
             }
-            if paint is None {
-                rows[start + i] = [TextSpan(text=line)];
-            } else {
-                rows[start + i] = paint_line_spans(paint, line);
-            }
+            y = top + i;
+            rows[y] += f"\x1b[{y + 1};{left + 1}H" + _styled_row(text, styles, i);
         }
     }
     return rows;
 }
 
-impl _patch_rows(app: LiveShell, previous: CellBuffer, rows: list[list[TextSpan]]) {
+impl _patch_rows(app: LiveShell, rows: list[str]) {
     r = app.renderer;
-    buf = CellBuffer(columns=app.columns, rows=app.rows, cells=list(previous.cells));
-    patches: list[Rect] = [];
+    parts: list[str] = [sgr_reset()];
     for y in range(app.rows) {
-        if not _same_row(rows[y], app.painted_rows[y]) {
-            buf.cells[y] = create_buffer(app.columns, 1).cells[0];
-            buffer_blit_spans(buf, y, 0, rows[y], app.columns);
-            patches.append(Rect(x=0, y=y, width=app.columns, height=1));
+        if not app.painted_rows or rows[y] != app.painted_rows[y] {
+            parts.append(f"\x1b[{y + 1};1H\x1b[2K" + rows[y]);
         }
     }
-    ansi = "";
-    if patches {
-        ansi = diff_buffers_ansi(previous, buf, patches).text;
-    }
-    row = app.rows - 1;
     col = r.cursor_col_offset;
-    synchronized_write(app.term, ansi + f"\x1b[{row + 1};{col + 1}H");
-    r.previous = buf;
-    r.last_cursor_row = row;
+    parts.append(f"\x1b[{app.rows};{col + 1}H");
+    if not app.term.cursor_visible {
+        app.term.show_cursor();
+    }
+    synchronized_write(app.term, "".join(parts));
+    r.previous = None;
+    r.last_cursor_row = app.rows - 1;
     r.last_cursor_col = col;
+    r.last_cursor_visible = True;
     app.painted_rows = rows;
 }
 
@@ -524,13 +586,10 @@ impl _render(app: LiveShell) {
         return;
     }
     _paint(app);
-    previous = app.renderer.previous;
-    flat = app.shell.approval is None and app.columns == app.term.columns and app.rows == app.term.rows;
-    rows: list[list[TextSpan]] = _shell_rows(app) if flat else [];
-    if rows and previous is not None and app.painted_rows and app.term.cursor_visible
-        and previous.columns == app.columns and previous.rows == app.rows
-    {
-        _patch_rows(app, previous, rows);
+    sized = app.columns == app.term.columns and app.rows == app.term.rows;
+    rows: list[str] = _shell_rows(app) if sized else [];
+    if rows {
+        _patch_rows(app, rows);
     } else {
         render_frame(app.renderer, app.shell.screen, app.term);
         app.painted_rows = rows;

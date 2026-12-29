@@ -401,10 +401,10 @@ graph import {
     tui.context ++> tui.input { _accept_mention, _dismiss_mention, _expand_quoted_context, _format_mentions, _insert_into_draft, _mention_popup_state }
     tui.context ++> tui.overlay { _mention_popup_rows, _mention_popup_state }
     tui.context ++> tui.picker_actions { _skills_picker_entries }
-    tui.core ++> tui.commands { _push_turn }
+    tui.core ++> tui.commands { _push_turn, _show_history }
     tui.core ++> tui.input { _push_turn, _scroll_transcript, _scroll_transcript_bottom, _scroll_transcript_page, _scroll_transcript_prompt, _scroll_transcript_top, _transcript_following }
     tui.core ++> tui.overlay { _header_lines, _prompt_lines, _welcome_lines }
-    tui.core ++> tui.picker_actions { _push_turn, _meter }
+    tui.core ++> tui.picker_actions { _push_turn, _meter, _show_history }
     tui.core ++> tui.runtime { _push_turn, _rewrite_turn, _finish_turn, _install_layout, _commit_messages }
     tui.core ++> tui.shell { _push_turn, _install_layout }
     tui.core ++> tui.windows { _push_turn }

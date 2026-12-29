@@ -14,18 +14,6 @@ impl _resume_session(app: LiveShell, sid: str) -> str {
     return "resumed " + sid + " (" + str(len(msgs)) + " messages)";
 }
 
-impl _show_history(app: LiveShell, msgs: list[dict[str, any]]) {
-    app.messages = [];
-    app.rev = 0;
-    apply_transcript_revision(app.proj, 0, app.messages);
-    for m in msgs {
-        if isinstance(m, dict) and str(m.get("role", "")) != "system" {
-            _push_turn(app, str(m.get("role", "")), str(m.get("content", "")));
-        }
-    }
-    app.dirty = True;
-}
-
 impl _show_tree_action(app: LiveShell, action: dict[str, any]) {
     _show_history(app, action["history"]);
     if action.get("editor") {

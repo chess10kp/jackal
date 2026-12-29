@@ -101,16 +101,14 @@ impl _header_lines(app: LiveShell) -> list[str] {
         }
     } except Exception {}
     right2 = "/ help • @ files • ctrl+c interrupts";
-    try {
+    if not app.proj.view.follow_tail {
         st = scroll_state(app.proj);
-        if not bool(st.get("following", True)) {
-            above = int(st.get("hidden_above", 0));
-            below = int(st.get("hidden_below", 0));
-            right2 = (
-                "↑ " + str(above) + " • ↓ " + str(below) + " • ctrl+end follows • shift+↑↓ lines"
-            );
-        }
-    } except Exception {}
+        above = int(st.get("hidden_above", 0));
+        below = int(st.get("hidden_below", 0));
+        right2 = (
+            "↑ " + str(above) + " • ↓ " + str(below) + " • ctrl+end follows • shift+↑↓ lines"
+        );
+    }
     return [_justify(left1, right1, w), _justify(left2, right2, w)];
 }
 
@@ -148,18 +146,32 @@ impl _next_id(app: LiveShell) -> str {
 impl _commit_messages(app: LiveShell) {
     app.rev += 1;
     apply_transcript_revision(app.proj, app.rev, app.messages);
+    app.message_ends = [];
     app.dirty = True;
 }
 
-impl _push_turn(app: LiveShell, role: str, body: str) -> str {
+impl _append_turn(app: LiveShell, role: str, body: str) -> str {
     mid = _next_id(app);
     content = format_turn(role, body);
     if app.messages and role != "tool" {
         content = "\n" + content;
     }
-    app.messages = app.messages + [
-        TranscriptMessage(message_id=mid, content=content, content_rev=1, role=role),
-    ];
+    app.messages.append(TranscriptMessage(message_id=mid, content=content, content_rev=1, role=role));
+    return mid;
+}
+
+impl _show_history(app: LiveShell, msgs: list[dict[str, any]]) {
+    app.messages = [];
+    for m in msgs {
+        if isinstance(m, dict) and str(m.get("role", "")) != "system" {
+            _append_turn(app, str(m.get("role", "")), str(m.get("content", "")));
+        }
+    }
+    _commit_messages(app);
+}
+
+impl _push_turn(app: LiveShell, role: str, body: str) -> str {
+    mid = _append_turn(app, role, body);
     _commit_messages(app);
     return mid;
 }

@@ -436,15 +436,7 @@ impl _restore_checkpoint(app: LiveShell, name: str) -> str {
         }
     }
     restore_history(msgs as list[dict[str, any]]);
-    app.messages = [];
-    app.rev = 0;
-    apply_transcript_revision(app.proj, 0, app.messages);
-    for m in msgs as list[dict[str, any]] {
-        if isinstance(m, dict) and str(m.get("role", "")) != "system" {
-            _push_turn(app, str(m.get("role", "")), str(m.get("content", "")));
-        }
-    }
-    app.dirty = True;
+    _show_history(app, msgs as list[dict[str, any]]);
     return "checkpoint '" + name + "' restored (" + str(len(msgs)) + " msgs" + note + ")";
 }
 
