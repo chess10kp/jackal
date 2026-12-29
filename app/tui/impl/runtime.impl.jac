@@ -12,6 +12,8 @@ impl _apply_resize(app: LiveShell, columns: int, rows: int) {
     app.rows = rows;
     shell_resize(app.session, app.shell, columns, rows);
     app.renderer = create_renderer(columns, rows);
+    app.painted_rows = [];
+    app.message_ends = [];
     _install_layout(app);
     app.proj.viewport_width = max(12, columns - 2);
     app.proj.viewport_height = max(4, rows - 4);
