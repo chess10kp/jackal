@@ -26,7 +26,7 @@ graph layers {
     layer runtime_services {
         """Tools, session storage, skill lookup, tasks, web access, e2e tests."""
         layer services_and_tests {
-            agent.anthropic_login | agent.registry | agent.sessions_core | agent.skills_discovery | agent.tasks | agent.web_tools | e2e.integrations | e2e.tui;
+            agent.anthropic_login | agent.registry | agent.sessions_core | agent.skills_discovery | agent.tasks | agent.web_tools | e2e.driver | e2e.scenarios | e2e.integrations | e2e.tui;
         }
         """Shell state, MCP panels, demos, OpenAI clients and plugin bridge I/O."""
         layer shell_integrations {
@@ -57,7 +57,7 @@ graph layers {
         }
         """Live terminal shell: input, overlays, slash commands and harness."""
         layer interactive_shell {
-            tui.context | tui.overlay | tui.picker_actions | tui.commands | tui.input | tui.shell | tui.harness | tui.launch;
+            e2e.runner | tui.context | tui.overlay | tui.picker_actions | tui.commands | tui.input | tui.shell | tui.harness | tui.launch;
         }
     }
 }
@@ -394,6 +394,14 @@ graph import {
     agent.tools ++> agent.session_turn { default_registry }
     agent.tools ++> agent.skills { set_skill_read_allowlist }
     agent.web_tools ++> agent.tools { _web_search_tool, _web_fetch_tool }
+    agent.sync ++> e2e.driver { released }
+    agent.sync ++> e2e.runner { released }
+    agent.sync ++> e2e.scenarios { released }
+    e2e.driver ++> e2e.scenarios { Driver }
+    e2e.harness ++> e2e.driver { Sandbox }
+    e2e.harness ++> e2e.runner { app_dir }
+    e2e.harness ++> e2e.scenarios { make_sandbox }
+    e2e.scenarios ++> e2e.runner { scenario_names, run_scenario }
     include e2e.harness ++> e2e.integrations { make_sandbox, fixture_path, write_project_config, spawn_tui, TuiSession, Sandbox }
     include e2e.harness ++> e2e.tui { make_sandbox, spawn_tui, TuiSession }
     tui.commands ++> tui.input { _resume_session, _show_tree_action, _handle_ui_modal_key, _tick_ui_modal, _run_slash, _tick_mcp_login }
@@ -463,4 +471,6 @@ graph import {
 graph spaces {
     space tui: native { entry tui.launch; }
     app jackal { run tui; }
+    space tests: native { entry e2e.runner; }
+    app test_jackal { run tests; }
 }
