@@ -24,8 +24,7 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
     app.phase = "streaming";
     app.turn_started = time.time();
     app.stream_full = "";
-    app.stream_shown = 0;
-    app.stream_tick = 0;
+    app.next_spin = time.monotonic() + 0.08;
     q = queue.Queue();
     app.evq = q;
     app.stream_msg_id = _push_turn(app, "assistant", "");
@@ -66,10 +65,16 @@ impl _tick_stream(app: LiveShell) {
     if app.phase != "streaming" or app.evq is None {
         return;
     }
-    app.spin_i += 1;
+    now = time.monotonic();
+    if now >= app.next_spin {
+        app.spin_i += 1;
+        app.next_spin = now + 0.08;
+        app.dirty = True;
+    }
+    deadline = now + 0.005;
     drained = False;
     chunks_pending: bool = False;
-    while True {
+    while not drained or time.monotonic() < deadline {
         try {
             item: any = app.evq.get_nowait();
         } except queue.Empty {
@@ -87,7 +92,6 @@ impl _tick_stream(app: LiveShell) {
                 str(data.get("tool", "")), args if isinstance(args, dict) else {}
             );
             app.tool_msg_id = _push_turn(app, "tool", summary);
-            _rewrite_turn(app, app.tool_msg_id, "tool", summary);
         } elif kind == "tool_result" {
             _push_turn(
                 app, "tool", format_tool_result(tool_result_preview(str(data.get("result", ""))))
@@ -145,7 +149,6 @@ impl _tick_stream(app: LiveShell) {
             );
         } elif kind == "error" {
             msg = str(data.get("message", "unknown error"));
-            _rewrite_turn(app, app.stream_msg_id, "assistant", "ERROR: " + msg[:400]);
             _finish_stream(app, "ERROR: " + msg[:400]);
             _clear_queued_inputs(app);
             return;

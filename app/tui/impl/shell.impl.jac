@@ -113,14 +113,14 @@ impl _sync_ext_title(app: LiveShell) {
     }
 }
 
-impl tui_step(app: LiveShell, poll_timeout_s: float = 0.04) -> bool {
-    (cols, rows) = app.term.size();
-    if cols != app.columns or rows != app.rows {
-        _apply_resize(app, cols, rows);
-    }
+impl tui_step(app: LiveShell, poll_timeout_s: float = 0.012) -> bool {
     raw: any = None;
     with released() {
         raw = app.term.poll_input(poll_timeout_s);
+    }
+    (cols, rows) = app.term.size();
+    if cols != app.columns or rows != app.rows {
+        _apply_resize(app, cols, rows);
     }
     if app.term.eof {
         app.running = False;
@@ -164,7 +164,7 @@ impl run_tui {
         raise SystemExit(2);
     }
     try {
-        while tui_step(app, 0.04) {}
+        while tui_step(app) {}
     } except KeyboardInterrupt {
         app.running = False;
     } finally {

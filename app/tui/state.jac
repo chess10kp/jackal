@@ -1,5 +1,6 @@
 """State of the live shell."""
 
+import from osprey.ui.cells { TextSpan }
 import from osprey.ui.input { InputNormalizer }
 import from osprey.ui.renderer { Renderer }
 import from osprey.ui.runtime { UiSession }
@@ -76,9 +77,9 @@ obj LiveShell {
         msg_n: int = 0,
         phase: str = "ready",
         stream_full: str = "",
-        stream_shown: int = 0,
+        painted_rows: list[list[TextSpan]] = [],
         stream_msg_id: str = "",
-        stream_tick: int = 0,
+        next_spin: float = 0.0,
         turn_started: float = 0.0,
         ext_title_applied: str = "",
         spin_i: int = 0,
