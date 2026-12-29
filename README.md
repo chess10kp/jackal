@@ -11,6 +11,37 @@ or npm modules are linked into the executable.
 Use `./bin/jackal --version` (`-V`) or `./bin/jackal --help` (`-h`)
 without opening the TUI. Both work without a terminal.
 
+### Testing Jackal
+
+Use Python 3.11+ with `pyte==0.8.2`, Node 22 and neojac 0.8.4. Install the
+pinned packages once with `(cd app && neojac install --frozen)`. Run from the
+repo root on a build worker:
+
+```sh
+python3 scripts/test-jackal.py --list
+python3 scripts/test-jackal.py --report .testlogs/all.json
+```
+
+The default runs guards, Pi extension compatibility, check, release build,
+agent/TUI/UI tests, both serial end-to-end modules and the executable scenarios.
+Select groups or individual names to reproduce a failure. A build failure
+blocks binary tests; other failures are collected and return a nonzero status.
+For a local terminal run against an existing binary:
+
+```sh
+python3 scripts/test-jackal.py surface --binary app/.jac/bin/jackal --report .testlogs/pty.json
+python3 scripts/test-jackal.py pty.history pty.long-reply --binary app/.jac/bin/jackal --budget-ms 30
+```
+
+Each executable scenario uses a temporary project, fresh home, isolated
+agent directories and a scripted mock provider. No live login or provider
+quota is required. These checks do not establish live provider availability.
+Add scenarios in `scripts/jackal_scenarios.py` and register them in `CASES`.
+Wait for a visible change, then check the final screen, file or provider log.
+`input.*` measures key write to receipt of the synchronized frame matching
+that change. The optional budget gates **every** such sample. Startup, resize,
+history loading and complete model turns are timed separately, not gated.
+
 ### Working with an active turn
 
 Press **Enter** to steer the current task after the current tool batch, or
