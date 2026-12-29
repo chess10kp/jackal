@@ -1,0 +1,25 @@
+{
+  "streams": {"omp": 102, "pi": 295, "jackal": 8, "codex": 25},
+  "shell_errors": 1140,
+  "v1_unclassified_first_matching_pattern": {
+    "search present, status 1": 304,
+    "residual": 154,
+    "other status 1": 109,
+    "other status": 74,
+    "runtime": 66,
+    "cli/parse": 34,
+    "crash": 30,
+    "test": 28,
+    "cancel/timeout": 8,
+    "empty": 7,
+    "connection": 1
+  },
+  "diagnostic_rules": {"families": 44, "matches": 492, "multi_session_multi_template_families": 25, "matches_in_those": 473},
+  "replay": {
+    "scope": "310 non-Codex roots with timestamped same-turn pairs, May 11 to Dec 29 2026 UTC. Train only on roots whose last paired result precedes the first pair in the test root.",
+    "next_read": "Different file after completed read in same turn. Top 5 per predictor. Structure: Jac declaration, impl, test siblings and simple import paths from previous result. Either allows up to ten guesses.",
+    "task": "First successful edit/write with resolvable first path and usable user text per turn. Rank earlier turns by Jaccard overlap of non-stopword tokens; take first five distinct paths.",
+    "oracle": "Nonempty successful file read results before first successful edit/write, including read-only turns. Match any earlier read by path, then by path and exact exposed result. No freshness or time-saved claim.",
+    "counts": {"read": 3969, "pre_edit": 2728, "edge": 1888, "known_path": 1730, "exact_result": 380, "task": 349, "either": 196, "prior_edge": 135, "known_edit": 115, "history": 108, "structure": 107, "popular": 88, "similar": 41, "common_edit": 29}
+  }
+}
