@@ -11,7 +11,7 @@ graph layers {
         }
         """MCP clients, identity and trust checks, session entries, skills."""
         layer integration_services {
-            agent.mcp | agent.mcp_admin | agent.mcp_auth | agent.openai_identity | agent.pi_compat | agent.project_trust | agent.protocol | agent.session_entries | agent.skills_support | agent.sse_test_server;
+            agent.mcp | agent.mcp_admin | agent.mcp_auth | agent.pi_compat | agent.project_trust | agent.protocol | agent.session_entries | agent.skills_support | agent.sse_test_server;
         }
         """Leaf modules: prompts, tool specs, formatting, theme and pickers."""
         layer core_primitives {
@@ -238,17 +238,16 @@ graph import {
     agent.model_catalog ++> tui.picker_actions { invalidate_openai_catalog, warm_model_catalog }
     agent.openai_accounts ++> agent.auth_env { logout_account, configured_account }
     agent.openai_accounts ++> agent.llm_transport { configured_account, account_revision }
-    agent.openai_accounts ++> agent.model_catalog { configured_account, request_json, access_token, account_revision }
-    agent.openai_accounts ++> agent.openai_login { ISSUER, RESOURCE, host_identity, selected_account, request_json, token_record, save_account, logout_account }
-    agent.openai_accounts ++> agent.openai_responses { access_token }
+    agent.openai_accounts ++> agent.model_catalog { configured_account, request_json, access_token, account_revision, CODEX_BASE, CODEX_VERSION }
+    agent.openai_accounts ++> agent.openai_login { ISSUER, CODEX_CLIENT_ID, CODEX_ORIGINATOR, selected_account, request_json, token_record, save_account, logout_account }
+    agent.openai_accounts ++> agent.openai_responses { access_token, codex_headers, CODEX_BASE }
     agent.openai_accounts ++> agent.provider_routes { configured_account }
     agent.openai_accounts ++> tui.picker_actions { configured_account, read_accounts, select_account }
-    agent.openai_identity ++> agent.openai_accounts { validate_identity }
     agent.openai_login ++> tui.commands { start_logout }
     agent.anthropic_login ++> agent.openai_login { anthropic_begin, anthropic_finish }
     agent.anthropic_login ++> agent.llm_transport { anthropic_headers }
     agent.anthropic_login ++> agent.model_catalog { anthropic_headers }
-    agent.openai_login ++> tui.input { submit_claude_callback }
+    agent.openai_login ++> tui.input { submit_login_callback }
     agent.openai_login ++> tui.picker_actions { start_login, start_claude_login, cancel_login, poll_login }
     agent.openai_responses ++> agent.llm_transport { responses_stream }
     agent.pi_extensions ++> agent.session_lifecycle { all_extension_decls }

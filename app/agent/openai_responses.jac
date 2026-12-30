@@ -13,8 +13,6 @@ def responses_body(
     tools: list[dict[str, any]],
 ) -> dict[str, any];
 
-glob OPENAI_API_URL: str = "https://api.openai.com/v1/responses";
-
 def normalize_response(event: dict[str, any], state: dict[str, any]) -> dict[str, any];
 
 def responses_stream(

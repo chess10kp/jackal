@@ -5,6 +5,8 @@
 pi/auth.json
 openai-accounts.json
 openai-accounts.json.lock
+codex-accounts.json
+codex-accounts.json.lock
 .openai-*
 pi/sessions/
 pi/mcp-cache.json

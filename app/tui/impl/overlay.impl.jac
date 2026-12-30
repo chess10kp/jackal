@@ -65,6 +65,9 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
         draft = str(p.get("draft", ""));
         if title == "LOGIN" {
             hint = "(paste redirect URL or code)" if p.get("providerId") == "anthropic" else "(paste API key)";
+            if p.get("providerId") == "openai" {
+                hint = "(paste callback URL)";
+            }
             shown = ("*" * len(draft)) if draft else hint;
             out.append(truncate_text("  " + str(p.get("providerId", "")), width, ellipsis="…"));
         } else {

@@ -270,14 +270,16 @@ impl fetch_account_models -> list[str] {
         if not configured_account() {
             return out;
         }
-        payload = request_json("https://api.openai.com/v1/models", bearer=access_token());
+        payload = request_json(
+            CODEX_BASE + "/models?client_version=" + CODEX_VERSION, bearer=access_token()
+        );
         rows: any = payload.get("models", []);
         if not isinstance(rows, list) {
             return out;
         }
         for row in rows {
-            if isinstance(row, dict) and row.get("visibility") == "list" {
-                slug: any = row.get("slug");
+            if isinstance(row, dict) and row.get("visibility", "list") == "list" {
+                slug: any = row.get("slug") or row.get("id");
                 if isinstance(slug, str) and slug and slug not in out {
                     _OPENAI_LABELS["openai/" + slug] = str(row.get("display_name", slug));
                     out.append(slug);

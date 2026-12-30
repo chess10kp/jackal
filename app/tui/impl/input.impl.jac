@@ -27,9 +27,9 @@ impl _handle_picker_key(app: LiveShell, key: str) {
     if str(p.get("mode", "select")) == "input" {
         draft = str(p.get("draft", ""));
         if key == "enter" {
-            if title == "LOGIN" and p.get("providerId") == "anthropic" {
+            if title == "LOGIN" and p.get("providerId") in ["anthropic", "openai"] {
                 if draft.strip() {
-                    submit_claude_callback(draft.strip());
+                    submit_login_callback(draft.strip());
                     p["draft"] = "";
                     app.dirty = True;
                 }

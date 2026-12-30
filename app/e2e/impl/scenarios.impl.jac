@@ -326,14 +326,14 @@ impl scenario_permissions(d: Driver) {
 }
 
 impl scenario_accounts(d: Driver) {
-    key: str = "oaiapp_fixture:fixture";
+    key: str = "codex:ws:fixture";
     email: str = "fixture@example.invalid";
     registration: dict[str, str] = {
-        "client_id": "oaiapp_fixture",
+        "account_id": "ws",
         "subject": "fixture",
         "email": email
     };
-    path: str = os.path.join(d.sb.agent_dir, "openai-accounts.json");
+    path: str = os.path.join(d.sb.agent_dir, "codex-accounts.json");
     saved: dict[str, any] = {"active": key, "accounts": {key: registration}};
     with open(path, "w", encoding="utf-8") as fh {
         fh.write(json.dumps(saved));
