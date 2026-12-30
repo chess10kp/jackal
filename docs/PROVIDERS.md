@@ -9,7 +9,7 @@ when that is unset.
 | File | Contents |
 |------|----------|
 | `auth.json` | Provider API keys and Claude OAuth credentials. |
-| `openai-accounts.json` | ChatGPT sign-ins made with `/login openai` (see [`OPENAI-ACCOUNT-LOGIN.md`](../OPENAI-ACCOUNT-LOGIN.md)). |
+| `codex-accounts.json` | ChatGPT sign-ins made with `/login openai` (see [`OPENAI-ACCOUNT-LOGIN.md`](../OPENAI-ACCOUNT-LOGIN.md)). |
 | `models.json` | Optional. `providers.openai.baseUrl` becomes `OPENAI_COMPAT_BASE`. |
 
 ## `/login`
@@ -25,8 +25,8 @@ For API-key providers, `/login PROVIDER` asks for a key and saves it.
 `/login openai` signs in with ChatGPT in the browser. `/logout PROVIDER` removes
 the stored credential.
 
-ChatGPT sign-ins use `api.openai.com/v1/responses` and the models listed for the
-account. If OpenAI rejects the sign-in, run `/login openai` again; if it rejects
+ChatGPT sign-ins use `chatgpt.com/backend-api/codex/responses` and the models listed for the
+account. Older `openai-accounts.json` credentials require a fresh `/login openai`. If OpenAI rejects
 the model, choose another with `/model`.
 
 ## Pi settings that are still read

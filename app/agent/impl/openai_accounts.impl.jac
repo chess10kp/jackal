@@ -1,6 +1,6 @@
 impl account_path -> str {
     return os.path.join(
-        os.environ.get("JACKAL_AGENT_DIR", os.path.expanduser("~/.jackal")), "openai-accounts.json"
+        os.environ.get("JACKAL_AGENT_DIR", os.path.expanduser("~/.jackal")), "codex-accounts.json"
     );
 }
 
@@ -51,10 +51,8 @@ impl account_lock -> any {
 impl request_json(
     url: str, fields: dict[str, str] | None = None, bearer: str = ""
 ) -> dict[str, any] {
-    headers: dict[str, str] = {"Accept": "application/json"};
-    if bearer {
-        headers["Authorization"] = "Bearer " + bearer;
-    }
+    headers: dict[str, str] = codex_headers(bearer) if bearer else {};
+    headers["Accept"] = "application/json";
     body: bytes | None = None;
     if fields is not None {
         headers["Content-Type"] = "application/x-www-form-urlencoded";
@@ -88,84 +86,89 @@ impl configured_account -> bool {
     }
 }
 
-impl host_identity -> str {
-    with account_lock() {
-        data = read_accounts();
-        host = str(data.get("host_id", ""));
-        if not host {
-            host = "urn:uuid:" + str(uuid.uuid4());
-            data["host_id"] = host;
-            write_accounts(data);
-        }
-        return host;
+impl jwt_claims(token: str) -> dict[str, any] {
+    parts = token.split(".");
+    if len(parts) != 3 {
+        return {};
     }
+    try {
+        payload = parts[1] + "=" * (-len(parts[1]) % 4);
+        data: any = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")));
+    } except Exception {
+        return {};
+    }
+    return data if isinstance(data, dict) else {};
 }
 
-impl token_record(
-    tokens: dict[str, any], client_id: str, nonce: str, host: str, previous: dict[str, any]
-) -> dict[str, any] {
+impl record_key(record: dict[str, any]) -> str {
+    return "codex:" + str(record["account_id"]) + ":" + str(record["subject"]);
+}
+
+impl token_record(tokens: dict[str, any], previous: dict[str, any] = {}) -> dict[str, any] {
     access: any = tokens.get("access_token");
-    refresh: any = tokens.get("refresh_token", previous.get("refresh", ""));
-    identity: any = tokens.get("id_token");
-    expires: any = tokens.get("expires_in");
+    refresh: any = tokens.get("refresh_token") or previous.get("refresh", "");
+    identity: any = tokens.get("id_token") or previous.get("id_token", "");
     if not isinstance(access, str) or not access or not isinstance(refresh, str) or not refresh {
         raise ValueError("OpenAI did not return renewable credentials");
     }
-    if str(tokens.get("token_type", "")).lower() != "bearer" {
-        raise ValueError("OpenAI returned an unsupported token type");
+    claims = jwt_claims(access);
+    id_claims = jwt_claims(identity) if isinstance(identity, str) else {};
+    auth: any = claims.get(AUTH_CLAIM) or id_claims.get(AUTH_CLAIM) or {};
+    profile: any = claims.get(PROFILE_CLAIM) or {};
+    if not isinstance(auth, dict) {
+        auth = {};
     }
-    if isinstance(expires, bool)
-        or not isinstance(expires, (int, float))
-        or expires <= 0
-        or expires > 31536000
+    account = str(auth.get("chatgpt_account_id", "") or previous.get("account_id", ""));
+    subject = str(
+        id_claims.get("sub", "") or claims.get("sub", "") or previous.get("subject", "")
+    );
+    if not account or not subject {
+        raise ValueError("OpenAI token lacks ChatGPT account identity");
+    }
+    if previous
+        and (previous.get("account_id") != account or previous.get("subject") != subject)
     {
+        raise ValueError("Refreshed token belongs to a different ChatGPT account");
+    }
+    expires: any = tokens.get("expires_in");
+    expires_at = 0;
+    if isinstance(expires, (int, float)) and not isinstance(expires, bool) and expires > 0 {
+        expires_at = int((time.time() + float(expires)) * 1000);
+    } elif isinstance(claims.get("exp"), (int, float)) {
+        expires_at = int(float(claims["exp"]) * 1000);
+    } else {
         raise ValueError("OpenAI returned an invalid token lifetime");
     }
-    scope: any = tokens.get("scope");
-    scopes: list[str] = str(scope).split() if isinstance(scope, str) else [];
-    if scope is None and previous {
-        scopes = previous.get("scopes", []);
-    }
-    if "chatgpt.tokens.use.direct" not in scopes {
-        raise ValueError("ChatGPT plan usage was not granted; authorize it before using models");
-    }
-    claims: dict[str, any] = {};
-    if isinstance(identity, str) and identity {
-        keys = request_json(ISSUER + "/.well-known/jwks.json");
-        claims = validate_identity(
-            identity, keys, client_id, nonce, str(previous.get("subject", ""))
-        );
-    } elif nonce or not previous {
-        raise ValueError("OpenAI did not return an ID token");
-    } else {
-        claims = {"sub": previous.get("subject", ""), "email": previous.get("email", "")};
-        identity = previous.get("id_token", "");
-    }
+    email = str(
+        id_claims.get("email", "")
+        or (profile.get("email", "") if isinstance(profile, dict) else "")
+        or previous.get("email", "")
+    );
     return {
         "type": "oauth",
-        "client_id": client_id,
-        "host_id": host,
-        "subject": claims["sub"],
-        "email": claims.get("email", ""),
-        "id_token": identity,
+        "client_id": CODEX_CLIENT_ID,
+        "account_id": account,
+        "subject": subject,
+        "email": email,
+        "plan": str(auth.get("chatgpt_plan_type", "") or previous.get("plan", "")),
+        "id_token": identity if isinstance(identity, str) else "",
         "access": access,
         "refresh": refresh,
-        "expires": int((time.time() + float(expires)) * 1000),
-        "scopes": scopes,
+        "expires": expires_at,
     };
 }
 
 impl save_account(record: dict[str, any]) {
     with account_lock() {
         data = read_accounts();
-        key = str(record["client_id"]) + ":" + str(record["subject"]);
+        key = record_key(record);
         data["accounts"][key] = record;
         data["active"] = key;
         write_accounts(data);
     }
 }
 
-impl access_token(account_key: str = "") -> str {
+impl access_token(account_key: str = "", rejected: str = "") -> str {
     with account_lock() {
         data = read_accounts();
         key = account_key or str(data.get("active", ""));
@@ -173,25 +176,53 @@ impl access_token(account_key: str = "") -> str {
         if not record.get("refresh") {
             raise ValueError("Use /login openai to continue with ChatGPT");
         }
-        if int(record.get("expires", 0)) > int(time.time() * 1000) + 60000 {
-            return str(record["access"]);
+        current = str(record.get("access", ""));
+        if current
+            and current != rejected
+            and int(record.get("expires", 0)) > int(time.time() * 1000) + 60000
+        {
+            return current;
         }
         tokens = request_json(
-            ISSUER + "/api/accounts/oauth/token",
+            ISSUER + "/oauth/token",
             {
                 "grant_type": "refresh_token",
                 "refresh_token": str(record["refresh"]),
-                "client_id": str(record["client_id"]),
-                "resource": RESOURCE,
+                "client_id": CODEX_CLIENT_ID,
             },
         );
-        updated = token_record(
-            tokens, str(record["client_id"]), "", str(record["host_id"]), record
-        );
+        updated = token_record(tokens, record);
         data["accounts"][key] = updated;
         write_accounts(data);
         return str(updated["access"]);
     }
+}
+
+impl codex_headers(token: str) -> dict[str, str] {
+    auth: any = jwt_claims(token).get(AUTH_CLAIM, {});
+    if not isinstance(auth, dict) {
+        auth = {};
+    }
+    headers: dict[str, str] = {
+        "Authorization": "Bearer " + token,
+        "originator": CODEX_ORIGINATOR,
+        "version": CODEX_VERSION,
+        "User-Agent": "jackal/" + CODEX_VERSION,
+    };
+    account = str(auth.get("chatgpt_account_id", ""));
+    if account {
+        headers["ChatGPT-Account-Id"] = account;
+    }
+    for name in ["chatgpt_data_residency", "chatgpt_compute_residency"] {
+        value: any = auth.get(name);
+        if isinstance(value, str) and value.strip() {
+            if value.strip().lower() != "no_constraint" {
+                headers[RESIDENCY_HEADER] = value.strip();
+            }
+            break;
+        }
+    }
+    return headers;
 }
 
 impl logout_account -> str {
@@ -200,7 +231,7 @@ impl logout_account -> str {
         key = str(data.get("active", ""));
         record: dict[str, any] = data["accounts"].get(key, {});
         refresh = str(record.get("refresh", ""));
-        for field in ["access", "refresh", "id_token", "expires", "scopes"] {
+        for field in ["access", "refresh", "id_token", "expires"] {
             record.pop(field, None);
         }
         if key {
@@ -219,7 +250,7 @@ impl logout_account -> str {
             fields: dict[str, str] = {
                 "token": refresh,
                 "token_type_hint": "refresh_token",
-                "client_id": str(record["client_id"]),
+                "client_id": CODEX_CLIENT_ID,
             };
             req = urllib.request.Request(
                 endpoint,
@@ -253,10 +284,10 @@ impl select_account(key: str) -> bool {
 
 impl account_revision -> str {
     try {
-        record = selected_account();
-        return str(record.get("client_id", "")) + ":" + str(record.get("subject", ""))
-            if record.get("refresh")
-            else "";
+        data = read_accounts();
+        key = str(data.get("active", ""));
+        record: any = data["accounts"].get(key, {});
+        return key if isinstance(record, dict) and record.get("refresh") else "";
     } except Exception {
         return "";
     }

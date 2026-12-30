@@ -76,18 +76,13 @@ impl _start_login_provider(app: LiveShell, provider_id: str) {
             warm_model_catalog();
             _push_turn(app, "tool", "ChatGPT account selected. Use /model to choose its models.");
         } else {
-            start_login();
+            _start_openai_login(app);
         }
         app.dirty = True;
         return;
     }
     if provider_id == "openai-new" or provider_id == "openai-reauthorize" {
-        if _picker_state(app) is not None {
-            _close_picker(app);
-        }
-        start_login(new_account=provider_id == "openai-new");
-        _push_turn(app, "tool", "Opening ChatGPT sign-in. Use /login cancel to cancel.");
-        app.dirty = True;
+        _start_openai_login(app, provider_id == "openai-new");
         return;
     }
     if provider_id == "openai" {
@@ -162,15 +157,7 @@ impl _start_login_provider(app: LiveShell, provider_id: str) {
             _login_error(app, "Account sign-in is not implemented for " + provider_id);
             return;
         }
-        start_login();
-        app.auth_flow = transition_auth_flow(
-            app.auth_flow, "set_browser_auth", {"providerId": provider_id}
-        );
-        if _picker_state(app) is not None {
-            _close_picker(app);
-        }
-        _push_turn(app, "tool", "Opening ChatGPT sign-in. Use /login cancel to cancel.");
-        app.dirty = True;
+        _start_openai_login(app);
         return;
     }
     if not key_env {
@@ -189,6 +176,36 @@ impl _start_login_provider(app: LiveShell, provider_id: str) {
     app.auth_flow = transition_auth_flow(
         app.auth_flow, "set_api_key_input", {"providerId": provider_id}
     );
+    app.dirty = True;
+}
+
+impl _start_openai_login(app: LiveShell, new_account: bool = False) {
+    if _picker_state(app) is not None {
+        _close_picker(app);
+    }
+    start_login(new_account=new_account);
+    app.auth_flow = transition_auth_flow(
+        app.auth_flow, "set_browser_auth", {"providerId": "openai"}
+    );
+    if _open_picker(app, "LOGIN", [], []) {
+        p: any = _picker_state(app);
+        p["mode"] = "input";
+        p["providerId"] = "openai";
+        p["draft"] = "";
+        _push_turn(
+            app,
+            "tool",
+            "Opening ChatGPT sign-in"
+                + (" for another account" if new_account else "")
+                + ". Press Esc or /login cancel to cancel.",
+        );
+    } else {
+        _push_turn(
+            app,
+            "tool",
+            "Opening ChatGPT sign-in; the paste box is unavailable while another overlay is open. Use /login cancel to cancel.",
+        );
+    }
     app.dirty = True;
 }
 
@@ -226,14 +243,7 @@ impl _open_login_picker(app: LiveShell, provider_arg: str = "") -> str {
         return "";
     }
     if provider_arg == "openai new" {
-        start_login(new_account=True);
-        app.auth_flow = transition_auth_flow(
-            app.auth_flow, "set_browser_auth", {"providerId": "openai"}
-        );
-        _push_turn(
-            app, "tool", "Opening ChatGPT sign-in for another account. Use /login cancel to cancel."
-        );
-        app.dirty = True;
+        _start_openai_login(app, True);
         return "";
     }
     entries = _login_provider_entries();
@@ -448,7 +458,17 @@ impl _tick_login(app: LiveShell) {
         }
         kind = str(event.get("kind", ""));
         if kind == "claude_browser" {
-            _push_turn(app, "tool", "Continue with Claude: " + str(event["url"]));
+            _push_turn(
+                app,
+                "tool",
+                "Continue with Claude in your browser: "
+                    + str(event["url"])
+                    + "\nThen paste the full redirect address (or code#state) here and press Enter. /login cancel aborts.",
+            );
+        } elif kind == "callback_received" {
+            _push_turn(app, "tool", "Sign-in response received; finishing sign-in…");
+        } elif kind == "callback_rejected" {
+            _push_turn(app, "tool", str(event["message"]));
         } elif kind == "claude_success" {
             _close_picker(app);
             app.auth_flow = transition_auth_flow(
@@ -457,8 +477,21 @@ impl _tick_login(app: LiveShell) {
             warm_model_catalog();
             _push_turn(app, "tool", "Signed in with Claude. Choose an anthropic/ model with /model.");
         } elif kind == "browser" {
-            _push_turn(app, "tool", "Continue with ChatGPT: " + str(event["url"]));
+            if event.get("listening") {
+                note = "\nIf the browser runs elsewhere (SSH/remote) and its page fails to load, copy the full http://localhost:…/auth/callback address from its address bar, paste it here and press Enter.";
+            } else {
+                note = "\nPorts 1455 and 1457 are busy, so Jackal cannot receive the browser response automatically. After approving, the browser page will fail to load: copy the full http://localhost:…/auth/callback address from its address bar, paste it here and press Enter.";
+            }
+            _push_turn(
+                app,
+                "tool",
+                "Continue with ChatGPT in your browser: " + str(event["url"]) + note,
+            );
         } elif kind == "success" {
+            if _picker_state(app) is not None
+                and str(_picker_state(app).get("title", "")) == "LOGIN" {
+                _close_picker(app);
+            }
             app.auth_flow = transition_auth_flow(
                 app.auth_flow, "set_logged_in", {"providerId": "openai"}
             );

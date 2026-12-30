@@ -18,8 +18,9 @@ test "Responses carries prior tool calls and outputs without server storage" {
     body = responses_body("model-slug", "high", messages, tools);
     assert body["store"] is False
         and body["stream"] is True, "account calls require streaming and disable storage";
-    assert body["input"][2]["type"] == "function_call", "call history is retained";
-    assert body["input"][3]["call_id"] == "call_1", "output references original call";
+    assert body["instructions"] == "instructions", "Codex requires top-level instructions";
+    assert body["input"][1]["type"] == "function_call", "call history is retained";
+    assert body["input"][2]["call_id"] == "call_1", "output references original call";
     assert body["tools"][0]["name"] == "read", "tools use Responses shape";
     assert body["model"] == "model-slug", "use the account catalog slug";
 }

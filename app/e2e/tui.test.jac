@@ -234,9 +234,9 @@ test "ChatGPT login picker exposes saved registrations and cancels without a mod
     sb = make_sandbox();
     tui: TuiSession | None = None;
     try {
-        with open(os.path.join(sb.agent_dir, "openai-accounts.json"), "w") as target {
+        with open(os.path.join(sb.agent_dir, "codex-accounts.json"), "w") as target {
             target.write(
-                '{"accounts":{"oaiapp_saved:subject":{"client_id":"oaiapp_saved","subject":"subject","email":"person@example.invalid"}},"active":"oaiapp_saved:subject"}',
+                '{"accounts":{"codex:ws:subject":{"account_id":"ws","subject":"subject","email":"person@example.invalid"}},"active":"codex:ws:subject"}',
             );
         }
         tui = spawn_tui(sb);

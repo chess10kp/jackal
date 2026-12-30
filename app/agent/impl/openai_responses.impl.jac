@@ -11,7 +11,7 @@ impl request_error(code: int, body: str) -> str {
     } except ValueError {}
     hint: str = "check authorization and account usage";
     if code == 401 {
-        hint = "sign in again with /login openai";
+        hint = "run /login openai and choose Authorize selected account again";
     } elif reason == "model_not_found" {
         hint = "choose another model with /model";
     }
@@ -29,6 +29,7 @@ impl responses_body(
     tools: list[dict[str, any]],
 ) -> dict[str, any] {
     inputs: list[dict[str, any]] = [];
+    instructions: list[str] = [];
     for message in messages {
         role = str(message.get("role", "user"));
         if role == "tool" {
@@ -40,6 +41,13 @@ impl responses_body(
             continue;
         }
         content: any = message.get("content");
+        if role == "system" and isinstance(content, str) {
+            if not inputs {
+                instructions.append(content);
+                continue;
+            }
+            role = "developer";
+        }
         if isinstance(content, str) and content {
             inputs.append({"role": role, "content": content});
         } elif isinstance(content, list) {
@@ -72,6 +80,7 @@ impl responses_body(
         }
     }
     body: dict[str, any] = {"model": model, "input": inputs, "stream": True, "store": False};
+    body["instructions"] = "\n\n".join(instructions) or "You are Jackal, a coding assistant.";
     definitions: list[dict[str, any]] = [];
     for tool in tools {
         function: dict[str, any] = tool.get("function", {});
@@ -186,23 +195,33 @@ impl responses_stream(
     transport: any,
     account_key: str = "",
 ) -> Iterator[dict[str, any]] {
+    stage = "preparing the Codex request";
     try {
-        token: str = access_token(account_key);
-        body = responses_body(model, thinking, messages, tools);
-        headers: dict[str, str] = {
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream",
-            "Authorization": "Bearer " + token,
-        };
-        req = urllib.request.Request(
-            OPENAI_API_URL,
-            data=json.dumps(body).encode("utf-8"),
-            headers=headers,
-        );
+        payload = json.dumps(responses_body(model, thinking, messages, tools)).encode("utf-8");
         response: any = None;
-        with released() {
-            response = urllib.request.urlopen(req, timeout=90.0);
+        token: str = "";
+        for attempt in range(2) {
+            stage = "refreshing ChatGPT credentials";
+            token = access_token(account_key, token);
+            headers = codex_headers(token);
+            headers["Content-Type"] = "application/json";
+            headers["Accept"] = "text/event-stream";
+            headers["OpenAI-Beta"] = "responses=experimental";
+            req = urllib.request.Request(CODEX_BASE + "/responses", data=payload, headers=headers);
+            stage = "opening the Codex stream";
+            try {
+                with released() {
+                    response = urllib.request.urlopen(req, timeout=300.0);
+                }
+                break;
+            } except urllib.error.HTTPError as rejected {
+                if attempt != 0 or rejected.code != 401 {
+                    raise;
+                }
+                rejected.close();
+            }
         }
+        stage = "reading the Codex stream";
         try {
             transport._notify_response(int(response.status), dict(response.headers));
             yield from consume_responses(response);
@@ -210,13 +229,24 @@ impl responses_stream(
             response.close();
         }
     } except urllib.error.HTTPError as error {
+        if stage == "refreshing ChatGPT credentials" {
+            error.close();
+            yield {"error": "ChatGPT token refresh failed (HTTP " + str(error.code)
+                + "); run /login openai and choose Authorize selected account again"};
+            return;
+        }
         transport._notify_response(int(error.code), dict(error.headers));
         raw: bytes = b"";
         with released() {
             raw = error.read();
+            error.close();
         }
         yield {"error": request_error(int(error.code), raw.decode("utf-8", "replace"))};
+    } except TimeoutError {
+        yield {"error": "Timed out while " + stage};
+    } except urllib.error.URLError {
+        yield {"error": "Network error while " + stage};
     } except Exception {
-        yield {"error": "ChatGPT request failed; check /login openai and network access"};
+        yield {"error": "ChatGPT failed while " + stage};
     }
 }

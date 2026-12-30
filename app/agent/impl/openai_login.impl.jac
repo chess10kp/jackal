@@ -11,25 +11,44 @@ impl CallbackHandler.do_GET {
     }
 }
 
-impl CallbackHandler._answer_callback {
-    attempt: LoginAttempt = (self.server as LoginServer).attempt;
-    parsed = urllib.parse.urlparse(self.path);
+impl callback_fields(attempt: LoginAttempt, address: str) -> dict[str, str] {
+    text = address.strip();
+    if not text or len(text) > 4096 {
+        return {};
+    }
+    parsed = urllib.parse.urlparse(text);
+    if parsed.scheme or parsed.netloc {
+        if parsed.scheme != "http" or parsed.hostname not in ["localhost", "127.0.0.1"] {
+            return {};
+        }
+    }
+    if parsed.path != ("/callback" if attempt.claude else "/auth/callback") {
+        return {};
+    }
     values: dict[str, list[str]] = urllib.parse.parse_qs(
         parsed.query, keep_blank_values=True, max_num_fields=16
     );
-    valid: bool = parsed.path == ("/callback" if attempt.claude else "/auth/callback");
     result: dict[str, str] = {};
-    for key in ["state", "code", "error", "client_id"] {
+    for key in ["state", "code", "error"] {
         items: any = values.get(key, []);
         if len(items) > 1 {
-            valid = False;
+            return {};
         }
         result[key] = str(items[0]) if len(items) == 1 else "";
     }
-    if not secrets.compare_digest(result["state"], attempt.state) {
-        valid = False;
+    if not attempt.state or not secrets.compare_digest(result["state"], attempt.state) {
+        return {};
     }
-    if not valid {
+    if not result["code"] and not result["error"] {
+        return {};
+    }
+    return result;
+}
+
+impl CallbackHandler._answer_callback {
+    attempt: LoginAttempt = (self.server as LoginServer).attempt;
+    result = callback_fields(attempt, self.path);
+    if not result {
         self.send_response(400);
         self.end_headers();
         self.wfile.write(b"Invalid sign-in callback. Return to Jackal.");
@@ -48,79 +67,84 @@ impl CallbackHandler._answer_callback {
 
 impl finish_callback(attempt: LoginAttempt) -> dict[str, any] {
     result = attempt.callback;
-    if not secrets.compare_digest(str(result.get("state", "")), attempt.state) {
+    if not attempt.state
+        or not secrets.compare_digest(str(result.get("state", "")), attempt.state) {
         raise ValueError("Sign-in state did not match");
     }
     if result.get("error") {
         raise ValueError("ChatGPT authorization was declined or failed");
     }
-    issued = str(result.get("client_id", ""));
-    if attempt.client_id != "dynamic_agent_client" {
-        if issued and issued != attempt.client_id {
-            raise ValueError("ChatGPT registration changed");
-        }
-        issued = attempt.client_id;
-    }
-    if not issued or issued == "dynamic_agent_client" or not result.get("code") {
-        raise ValueError("ChatGPT registration was incomplete; start sign-in again");
+    if not result.get("code") {
+        raise ValueError("ChatGPT returned no authorization code; start sign-in again");
     }
     tokens = request_json(
-        ISSUER + "/api/accounts/oauth/token",
+        ISSUER + "/oauth/token",
         {
             "grant_type": "authorization_code",
-            "client_id": issued,
+            "client_id": CODEX_CLIENT_ID,
             "code": str(result["code"]),
             "code_verifier": attempt.verifier,
             "redirect_uri": attempt.redirect_uri,
-            "resource": RESOURCE,
         },
     );
-    return token_record(tokens, issued, attempt.nonce, attempt.host, attempt.previous);
+    return token_record(tokens, attempt.previous);
 }
 
 impl run_login(attempt: LoginAttempt) {
     try {
         attempt.previous = {} if attempt.new_account else selected_account();
-        attempt.client_id = str(attempt.previous.get("client_id", "dynamic_agent_client"));
-        attempt.host = host_identity();
         attempt.state = secrets.token_urlsafe(32);
-        attempt.nonce = secrets.token_urlsafe(32);
         attempt.verifier = secrets.token_urlsafe(64);
-        server = LoginServer(("127.0.0.1", 0), CallbackHandler);
-        server.timeout = 0.25;
-        server.attempt = attempt;
-        attempt.server = server;
-        attempt.redirect_uri = "http://127.0.0.1:"
-            + str(server.server_address[1])
-            + "/auth/callback";
+        port = CALLBACK_PORTS[0];
+        for candidate in CALLBACK_PORTS {
+            try {
+                server = LoginServer(("127.0.0.1", candidate), CallbackHandler);
+            } except OSError {
+                continue;
+            }
+            server.timeout = 0.25;
+            server.attempt = attempt;
+            attempt.server = server;
+            port = candidate;
+            break;
+        }
+        attempt.redirect_uri = "http://localhost:" + str(port) + "/auth/callback";
         fields: dict[str, str] = {
-            "client_id": attempt.client_id,
-            "ext_agent_host_id": attempt.host,
             "response_type": "code",
+            "client_id": CODEX_CLIENT_ID,
             "redirect_uri": attempt.redirect_uri,
-            "scope": "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",
-            "resource": RESOURCE,
-            "state": attempt.state,
-            "nonce": attempt.nonce,
-            "code_challenge_method": "S256",
+            "scope": "openid profile email offline_access api.connectors.read api.connectors.invoke",
             "code_challenge": base64.urlsafe_b64encode(
                 hashlib.sha256(attempt.verifier.encode("ascii")).digest()
             ).decode("ascii").rstrip("="),
+            "code_challenge_method": "S256",
+            "state": attempt.state,
+            "id_token_add_organizations": "true",
+            "codex_cli_simplified_flow": "true",
+            "originator": CODEX_ORIGINATOR,
         };
-        if attempt.client_id == "dynamic_agent_client" {
-            fields["agent_name_hint"] = "Jackal";
-        } elif attempt.previous.get("email") {
-            fields["login_hint"] = str(attempt.previous["email"]);
-        }
-        url = ISSUER + "/api/accounts/authorize?" + urllib.parse.urlencode(fields);
-        LOGIN_EVENTS.put({"kind": "browser", "attempt": attempt, "url": url});
-        with released() {
-            webbrowser.open(url);
+        url = ISSUER + "/oauth/authorize?" + urllib.parse.urlencode(fields);
+        LOGIN_EVENTS.put({
+            "kind": "browser",
+            "attempt": attempt,
+            "url": url,
+            "listening": attempt.server is not None,
+        });
+        try {
+            with released() {
+                webbrowser.open(url);
+            }
+        } except Exception {
         }
         deadline = time.monotonic() + 300.0;
         while not attempt.cancelled and not attempt.callback and time.monotonic() < deadline {
-            with released() {
-                server.handle_request();
+            listener: any = attempt.server;
+            if listener is None {
+                pause(0.25);
+            } else {
+                with released() {
+                    listener.handle_request();
+                }
             }
         }
         if attempt.cancelled {
@@ -149,6 +173,7 @@ impl run_login(attempt: LoginAttempt) {
         if attempt.server is not None {
             attempt.server.server_close();
         }
+        attempt.verifier = "";
     }
 }
 
@@ -179,10 +204,34 @@ impl start_claude_login {
     start_session_thread(run_claude_login, (attempt, ), "jackal-claude-login");
 }
 
-impl submit_claude_callback(value: str) {
-    for attempt in _attempts {
-        if attempt.claude and not attempt.pasted {
-            attempt.pasted = value;
+impl submit_login_callback(value: str) {
+    for attempt in list(_attempts) {
+        if attempt.cancelled {
+            continue;
+        }
+        if attempt.claude {
+            if not attempt.pasted and not attempt.callback {
+                attempt.pasted = value;
+                LOGIN_EVENTS.put({"kind": "callback_received", "attempt": attempt});
+            }
+            return;
+        }
+        if attempt.verifier {
+            if attempt.callback {
+                return;
+            }
+            result = callback_fields(attempt, value);
+            if result {
+                attempt.callback = result;
+                LOGIN_EVENTS.put({"kind": "callback_received", "attempt": attempt});
+            } else {
+                LOGIN_EVENTS.put({
+                    "kind": "callback_rejected",
+                    "attempt": attempt,
+                    "message": "That address does not match this sign-in. Paste the full http://localhost:…/auth/callback address from the browser bar.",
+                });
+            }
+            return;
         }
     }
 }

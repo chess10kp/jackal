@@ -9,17 +9,15 @@ import urllib.parse;
 import webbrowser;
 import queue;
 
-glob LOGIN_EVENTS: any = queue.Queue(),
+glob CALLBACK_PORTS: list[int] = [1455, 1457],
+     LOGIN_EVENTS: any = queue.Queue(),
      _attempts: list[any] = [],
      _login_guard: any = session_lock();
 
 obj LoginAttempt {
     has state: str = "",
-        nonce: str = "",
         verifier: str = "",
         redirect_uri: str = "",
-        host: str = "",
-        client_id: str = "dynamic_agent_client",
         previous: dict[str, any] = {},
         callback: dict[str, str] = {},
         claude: dict[str, str] = {},
@@ -42,6 +40,8 @@ class CallbackHandler(http.server.BaseHTTPRequestHandler) {
     def _answer_callback;
 }
 
+def callback_fields(attempt: LoginAttempt, address: str) -> dict[str, str];
+
 def finish_callback(attempt: LoginAttempt) -> dict[str, any];
 
 def run_login(attempt: LoginAttempt);
@@ -51,7 +51,7 @@ def cancel_login;
 def start_login(new_account: bool = False);
 def start_claude_login;
 def run_claude_login(attempt: LoginAttempt);
-def submit_claude_callback(value: str);
+def submit_login_callback(value: str);
 
 def poll_login -> dict[str, any];
 

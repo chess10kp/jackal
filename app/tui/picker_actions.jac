@@ -9,6 +9,7 @@ def _login_error(app: LiveShell, message: str);
 def _cancel_login(app: LiveShell);
 
 def _start_login_provider(app: LiveShell, provider_id: str);
+def _start_openai_login(app: LiveShell, new_account: bool = False);
 
 def _complete_api_key_login(app: LiveShell, provider_id: str, key: str);
 def _open_login_picker(app: LiveShell, provider_arg: str = "") -> str;
