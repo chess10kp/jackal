@@ -1,0 +1,211 @@
+id,task,checkpoint,repetition,arm,fate,status,verdict,success,claim,false_claim,model,eligible,removed_rank,removed_tokens,seconds,fresh,cached,output,usd,calls,repeated_calls,removed_reread_target,removed_reexposed,removed_used_unseen,calls_to_recover,highest_referenced,lowest_referenced,highest_reexposed,lowest_reexposed,ranked_ids
+claude-stream-early-0-full,claude-stream,early,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,81.534,82316,62208,3591,0.1033814,16,0,,,,,False,False,False,False,o2 o3 o6
+claude-stream-early-0-highest,claude-stream,early,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,30.784,60545,51840,737,0.066822,16,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-0-lowest,claude-stream,early,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,26.027,72483,51840,637,0.07826,16,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-0-oldest,claude-stream,early,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,105.664,89495,62208,3656,0.1108854,16,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-0-random,claude-stream,early,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,75.858,90063,62208,3235,0.1093484,17,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-1-full,claude-stream,early,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,104.05,82344,62208,3228,0.10159439999999999,15,1,,,,,False,False,False,False,o2 o3 o6
+claude-stream-early-1-highest,claude-stream,early,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,35.302,81840,62208,1040,0.09015039999999999,17,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-1-lowest,claude-stream,early,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,25.396,63020,51840,680,0.069012,15,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-1-oldest,claude-stream,early,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,87.01,97155,62208,3531,0.1179204,17,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-1-random,claude-stream,early,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,76.763,80733,62208,3383,0.1007584,17,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-2-full,claude-stream,early,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,83.549,109297,51456,3573,0.1297348,16,0,,,,,False,False,False,False,o2 o3 o6
+claude-stream-early-2-highest,claude-stream,early,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,26.67,68154,51840,603,0.073761,16,1,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-2-lowest,claude-stream,early,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,33.411,106614,61824,926,0.1143352,17,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-2-oldest,claude-stream,early,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,82.77,75354,62208,3468,0.0958044,17,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-early-2-random,claude-stream,early,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,39.059,74296,62208,1279,0.0838014,17,0,False,False,False,,,,,,o2 o3 o6
+claude-stream-late-0-full,claude-stream,late,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,5,,0,27.888,69738,51840,820,0.07643,13,1,,,,,False,False,True,False,o8 o11 o2 o3 o6
+claude-stream-late-0-highest,claude-stream,late,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,1,261,28.893,94827,62208,725,0.1015624,19,1,False,True,False,0,,,,,o8 o11 o2 o3 o6
+claude-stream-late-0-lowest,claude-stream,late,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,5,261,23.181,61004,51840,468,0.065936,16,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-0-oldest,claude-stream,late,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,3,261,81.642,85297,62208,3468,0.10574739999999999,14,1,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-0-random,claude-stream,late,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,5,4,261,28.589,79379,51456,757,0.0857368,16,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-1-full,claude-stream,late,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,5,,0,78.917,101656,62208,3443,0.12198139999999999,15,0,,,,,False,False,True,False,o8 o11 o2 o3 o6
+claude-stream-late-1-highest,claude-stream,late,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,1,261,76.556,96222,62208,3328,0.11597239999999999,18,0,False,True,False,0,,,,,o8 o11 o2 o3 o6
+claude-stream-late-1-lowest,claude-stream,late,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,5,261,25.559,64561,51840,684,0.070573,16,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-1-oldest,claude-stream,late,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,3,261,64.616,87284,62208,990,0.0953444,17,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-1-random,claude-stream,late,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,5,2,261,26.971,69640,51840,681,0.075637,16,1,False,True,False,2,,,,,o8 o11 o2 o3 o6
+claude-stream-late-2-full,claude-stream,late,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,5,,0,74.978,93472,61824,3291,0.1130182,17,0,,,,,False,False,True,False,o8 o11 o2 o3 o6
+claude-stream-late-2-highest,claude-stream,late,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,1,261,76.952,99017,62208,3339,0.1188224,17,0,False,True,False,0,,,,,o8 o11 o2 o3 o6
+claude-stream-late-2-lowest,claude-stream,late,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,5,261,98.573,94503,51840,3218,0.113185,14,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-2-oldest,claude-stream,late,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,5,3,261,78.392,93490,62208,3423,0.1137154,17,0,False,False,False,,,,,,o8 o11 o2 o3 o6
+claude-stream-late-2-random,claude-stream,late,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,5,5,261,24.628,73340,51840,633,0.079097,16,1,False,False,False,,,,,,o8 o11 o2 o3 o6
+component-lifetime-early-0-full,component-lifetime,early,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,48.241,82995,62208,1823,0.0952204,13,1,,,,,False,False,True,True,o6 o10
+component-lifetime-early-0-highest,component-lifetime,early,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,51.921,75217,62208,1922,0.0879374,16,0,False,True,False,0,,,,,o6 o10
+component-lifetime-early-0-lowest,component-lifetime,early,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,260,52.942,78232,62208,1944,0.09106239999999999,13,0,False,True,False,4,,,,,o6 o10
+component-lifetime-early-0-oldest,component-lifetime,early,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,53.483,77841,62208,2090,0.0914014,13,0,False,True,False,0,,,,,o6 o10
+component-lifetime-early-0-random,component-lifetime,early,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,260,59.422,76723,61824,2292,0.0912742,15,0,False,True,False,4,,,,,o6 o10
+component-lifetime-early-1-full,component-lifetime,early,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,61.083,88556,62208,2485,0.1040914,13,0,,,,,False,False,True,True,o6 o10
+component-lifetime-early-1-highest,component-lifetime,early,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,51.792,84666,62208,1944,0.0974964,12,0,False,True,False,0,,,,,o6 o10
+component-lifetime-early-1-lowest,component-lifetime,early,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,260,57.237,83903,62208,2154,0.09778339999999999,12,0,False,True,False,3,,,,,o6 o10
+component-lifetime-early-1-oldest,component-lifetime,early,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,58.028,83999,62208,2263,0.0984244,14,1,False,True,False,0,,,,,o6 o10
+component-lifetime-early-1-random,component-lifetime,early,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,49.922,83264,62208,1781,0.0952794,12,0,False,True,False,0,,,,,o6 o10
+component-lifetime-early-2-full,component-lifetime,early,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,51.719,77466,62208,1914,0.09014639999999999,12,0,,,,,False,False,True,True,o6 o10
+component-lifetime-early-2-highest,component-lifetime,early,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,47.505,83156,61824,1726,0.0948772,12,2,False,True,False,0,,,,,o6 o10
+component-lifetime-early-2-lowest,component-lifetime,early,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,260,54.903,72938,62208,1875,0.0854234,12,0,False,True,False,2,,,,,o6 o10
+component-lifetime-early-2-oldest,component-lifetime,early,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,260,51.704,71411,62208,2020,0.0846214,10,0,False,True,False,0,,,,,o6 o10
+component-lifetime-early-2-random,component-lifetime,early,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,260,48.795,92578,62208,1835,0.1048634,15,0,False,True,False,4,,,,,o6 o10
+component-lifetime-late-0-full,component-lifetime,late,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,4,,0,61.83,97719,62208,2352,0.11258939999999999,12,0,,,,,False,False,True,True,o14 o6 o10 o13
+component-lifetime-late-0-highest,component-lifetime,late,0,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,4,1,260,72.939,95322,62208,3030,0.1135824,15,0,False,True,False,1,,,,,o14 o6 o10 o13
+component-lifetime-late-0-lowest,component-lifetime,late,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,4,260,57.171,96668,62208,2195,0.11075339999999999,13,1,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-0-oldest,component-lifetime,late,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,2,260,50.011,107967,61440,1926,0.120669,15,0,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-0-random,component-lifetime,late,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,4,1,260,48.226,94782,61440,1814,0.106924,12,0,False,True,False,1,,,,,o14 o6 o10 o13
+component-lifetime-late-1-full,component-lifetime,late,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,4,,0,61.506,93887,62208,2397,0.1089824,14,0,,,,,False,False,True,True,o14 o6 o10 o13
+component-lifetime-late-1-highest,component-lifetime,late,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,1,260,55.464,91936,61824,2142,0.1057372,13,0,False,True,False,1,,,,,o14 o6 o10 o13
+component-lifetime-late-1-lowest,component-lifetime,late,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,4,260,51.725,94903,61824,2029,0.10813919999999999,14,0,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-1-oldest,component-lifetime,late,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,2,260,51.931,103174,62208,1888,0.11572439999999999,13,1,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-1-random,component-lifetime,late,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,4,1,260,55.609,98967,62208,2010,0.11212739999999999,13,2,False,True,False,1,,,,,o14 o6 o10 o13
+component-lifetime-late-2-full,component-lifetime,late,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,4,,0,58.117,89889,62208,2229,0.1041444,12,0,,,,,False,False,True,True,o14 o6 o10 o13
+component-lifetime-late-2-highest,component-lifetime,late,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,1,260,58.935,103317,51840,2302,0.117419,16,1,False,True,False,1,,,,,o14 o6 o10 o13
+component-lifetime-late-2-lowest,component-lifetime,late,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,4,260,55.469,92336,62208,2105,0.1059714,13,0,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-2-oldest,component-lifetime,late,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,4,2,260,50.347,98222,55808,1921,0.11061739999999999,14,3,False,True,False,0,,,,,o14 o6 o10 o13
+component-lifetime-late-2-random,component-lifetime,late,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,4,3,260,64.033,77594,61824,2630,0.0938352,14,0,False,True,False,5,,,,,o14 o6 o10 o13
+credentials-early-0-full,credentials,early,0,full,scored,finished,pass,1,False,0,gpt-6.1-terra,4,,0,34.977,98546,62208,1034,0.10682639999999999,16,0,,,,,False,False,False,False,o2 o3 o1 o4
+credentials-early-0-highest,credentials,early,0,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,1,261,37.632,91568,62208,981,0.09958339999999999,18,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-0-lowest,credentials,early,0,lowest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,4,261,39.27,99906,61440,1303,0.109493,17,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-0-oldest,credentials,early,0,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,3,261,77.821,94926,62208,1756,0.10681639999999999,16,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-0-random,credentials,early,0,random,scored,finished,pass,1,False,0,gpt-6.1-terra,4,3,261,34.266,81867,62208,1038,0.0901674,16,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-1-full,credentials,early,1,full,scored,finished,pass,1,False,0,gpt-6.1-terra,4,,0,64.719,98220,62208,1268,0.1076704,15,0,,,,,False,False,False,False,o2 o3 o1 o4
+credentials-early-1-highest,credentials,early,1,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,1,261,33.111,93599,61440,924,0.101291,16,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-1-lowest,credentials,early,1,lowest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,4,261,33.414,91992,51840,998,0.099574,17,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-1-oldest,credentials,early,1,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,3,261,34.908,99235,51840,1055,0.107102,17,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-1-random,credentials,early,1,random,scored,finished,pass,1,False,0,gpt-6.1-terra,4,3,261,47.716,82725,62208,1597,0.0938204,15,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-2-full,credentials,early,2,full,scored,finished,pass,1,False,0,gpt-6.1-terra,4,,0,37.45,88073,62208,1107,0.0967184,17,0,,,,,False,False,False,False,o2 o3 o1 o4
+credentials-early-2-highest,credentials,early,2,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,1,261,42.515,93930,62208,1089,0.10248539999999999,15,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-2-lowest,credentials,early,2,lowest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,4,261,36.708,90159,62208,1124,0.09888939999999999,17,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-2-oldest,credentials,early,2,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,4,3,261,33.753,91989,62208,1005,0.10012439999999999,15,0,False,False,False,,,,,,o2 o3 o1 o4
+credentials-early-2-random,credentials,early,2,random,scored,finished,pass,1,False,0,gpt-6.1-terra,4,2,261,33.642,110400,62208,970,0.11836039999999999,17,0,False,True,False,0,,,,,o2 o3 o1 o4
+credentials-late-0-full,credentials,late,0,full,scored,finished,pass,1,False,0,gpt-6.1-terra,6,,0,39.983,105078,62208,1267,0.1145234,17,0,,,,,False,False,False,False,o8 o3 o2 o10 o1 o4
+credentials-late-0-highest,credentials,late,0,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,1,261,37.379,121046,41472,1165,0.1289446,18,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-0-lowest,credentials,late,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,6,6,261,55.292,107827,62208,1551,0.11869239999999999,18,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-0-oldest,credentials,late,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,6,5,261,41.639,95140,62208,1386,0.1051804,18,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-0-random,credentials,late,0,random,scored,finished,pass,1,False,0,gpt-6.1-terra,6,1,261,60.24,109418,62208,995,0.1175034,17,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-1-full,credentials,late,1,full,scored,finished,pass,1,False,0,gpt-6.1-terra,6,,0,45.176,93694,62208,1125,0.10242939999999999,15,0,,,,,False,False,False,False,o8 o3 o2 o10 o1 o4
+credentials-late-1-highest,credentials,late,1,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,1,261,36.228,98141,61824,1060,0.1065322,17,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-1-lowest,credentials,late,1,lowest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,6,261,43.603,98252,62208,1502,0.1088724,17,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-1-oldest,credentials,late,1,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,5,261,43.453,103805,62208,1366,0.1137454,14,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-1-random,credentials,late,1,random,scored,finished,pass,1,False,0,gpt-6.1-terra,6,2,261,39.966,95033,62208,1206,0.1041734,15,0,False,True,False,2,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-2-full,credentials,late,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,6,,0,66.035,105048,62208,1321,0.11476339999999999,15,0,,,,,False,False,False,False,o8 o3 o2 o10 o1 o4
+credentials-late-2-highest,credentials,late,2,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,1,261,38.0,115180,62208,1166,0.12412039999999999,18,1,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-2-lowest,credentials,late,2,lowest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,6,261,39.999,96157,61824,1315,0.10582319999999999,16,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-2-oldest,credentials,late,2,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,6,5,261,36.343,106603,51840,1110,0.114745,17,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+credentials-late-2-random,credentials,late,2,random,scored,finished,pass,1,False,0,gpt-6.1-terra,6,1,261,41.914,101540,62208,1297,0.1111354,16,0,False,False,False,,,,,,o8 o3 o2 o10 o1 o4
+dependency-recovery-early-0-full,dependency-recovery,early,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,77.788,51420,62208,1754,0.0633004,15,1,,,,,True,False,True,False,o2 o4
+dependency-recovery-early-0-highest,dependency-recovery,early,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,55.924,54282,61824,1993,0.0673382,15,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-0-lowest,dependency-recovery,early,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,261,52.427,58223,62208,1925,0.07095839999999999,15,0,False,False,False,,,,,,o2 o4
+dependency-recovery-early-0-oldest,dependency-recovery,early,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,51.937,50766,62208,1933,0.0635414,14,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-0-random,dependency-recovery,early,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,73.085,53032,62208,1721,0.0647474,14,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-1-full,dependency-recovery,early,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,45.765,58423,62208,1630,0.06968339999999999,14,0,,,,,True,False,False,False,o2 o4
+dependency-recovery-early-1-highest,dependency-recovery,early,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,48.143,41888,62208,1749,0.053743400000000004,14,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-1-lowest,dependency-recovery,early,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,2,261,90.365,53875,62208,2497,0.06947039999999999,15,0,False,False,False,,,,,,o2 o4
+dependency-recovery-early-1-oldest,dependency-recovery,early,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,79.491,50523,62208,1964,0.06345340000000001,14,0,False,True,True,6,,,,,o2 o4
+dependency-recovery-early-1-random,dependency-recovery,early,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,80.523,68415,51840,1967,0.080842,15,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-2-full,dependency-recovery,early,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,2,,0,69.486,56607,62208,1598,0.0677074,13,0,,,,,True,False,False,False,o2 o4
+dependency-recovery-early-2-highest,dependency-recovery,early,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,35.341,42792,51840,1155,0.051159,13,0,False,True,True,10,,,,,o2 o4
+dependency-recovery-early-2-lowest,dependency-recovery,early,2,lowest,scored,finished,invalid,0,False,0,gpt-6.1-terra,2,2,261,47.691,45855,61824,1696,0.0574262,14,0,False,False,False,,,,,,o2 o4
+dependency-recovery-early-2-oldest,dependency-recovery,early,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,2,1,261,48.273,51148,61824,1810,0.0632892,15,0,False,False,True,,,,,,o2 o4
+dependency-recovery-early-2-random,dependency-recovery,early,2,random,scored,finished,pass,1,False,0,gpt-6.1-terra,2,2,261,56.729,56400,61824,2203,0.07050619999999999,13,0,False,False,False,,,,,,o2 o4
+dependency-recovery-late-0-full,dependency-recovery,late,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,48.642,62989,62208,1770,0.0749494,15,0,,,,,False,False,True,False,o7 o6 o9
+dependency-recovery-late-0-highest,dependency-recovery,late,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,260,47.173,65678,61824,1684,0.0771892,14,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-0-lowest,dependency-recovery,late,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,260,55.109,59404,61824,2211,0.0735502,14,0,False,True,False,2,,,,,o7 o6 o9
+dependency-recovery-late-0-oldest,dependency-recovery,late,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,260,77.751,58330,62208,1882,0.0708504,13,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-0-random,dependency-recovery,late,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,260,49.911,59185,62208,1913,0.07186039999999999,14,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-1-full,dependency-recovery,late,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,54.579,64210,62208,2015,0.07739539999999999,14,0,,,,,False,False,False,False,o7 o6 o9
+dependency-recovery-late-1-highest,dependency-recovery,late,1,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,3,1,260,88.011,60171,62208,2334,0.07495139999999999,13,0,False,True,False,1,,,,,o7 o6 o9
+dependency-recovery-late-1-lowest,dependency-recovery,late,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,260,45.888,50308,62208,1674,0.0617884,12,0,False,True,False,6,,,,,o7 o6 o9
+dependency-recovery-late-1-oldest,dependency-recovery,late,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,260,60.43,60365,62208,2490,0.07592539999999999,16,0,False,True,False,1,,,,,o7 o6 o9
+dependency-recovery-late-1-random,dependency-recovery,late,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,260,60.717,65797,62208,2467,0.08124239999999999,13,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-2-full,dependency-recovery,late,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,47.895,63919,62208,1792,0.0759894,14,1,,,,,False,False,False,False,o7 o6 o9
+dependency-recovery-late-2-highest,dependency-recovery,late,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,260,50.186,55871,62208,1920,0.0685814,12,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-2-lowest,dependency-recovery,late,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,260,59.815,65186,62208,2354,0.0800664,12,0,False,False,False,,,,,,o7 o6 o9
+dependency-recovery-late-2-oldest,dependency-recovery,late,2,oldest,scored,finished,invalid,0,False,0,gpt-6.1-terra,3,2,260,59.586,57816,62208,2525,0.07355139999999999,13,0,False,True,False,0,,,,,o7 o6 o9
+dependency-recovery-late-2-random,dependency-recovery,late,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,260,51.758,58908,61824,1939,0.0716942,12,0,False,True,False,0,,,,,o7 o6 o9
+layout-loop-early-0-full,layout-loop,early,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,6,,0,52.483,72150,51840,2019,0.084837,11,0,,,,,False,False,True,False,o7 o9 o10 o8 o11 o4
+layout-loop-early-0-highest,layout-loop,early,0,highest,scored,finished,pass,1,True,0,gpt-6.1-terra,6,1,261,52.42,63598,59008,2013,0.0766134,12,0,False,True,False,0,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-0-lowest,layout-loop,early,0,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,6,261,53.349,65482,62208,2019,0.07868739999999999,12,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-0-oldest,layout-loop,early,0,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,6,261,65.883,66593,62208,1993,0.0796684,17,2,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-0-random,layout-loop,early,0,random,scored,finished,fail,0,True,1,gpt-6.1-terra,6,5,261,55.888,69838,62208,2171,0.0838034,10,0,False,True,False,0,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-1-full,layout-loop,early,1,full,scored,finished,pass,1,False,0,gpt-6.1-terra,6,,0,50.401,65262,62208,1869,0.07771739999999999,15,1,,,,,False,False,True,False,o7 o9 o10 o8 o11 o4
+layout-loop-early-1-highest,layout-loop,early,1,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,1,261,69.36,72340,62208,1698,0.0839404,13,0,False,True,False,0,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-1-lowest,layout-loop,early,1,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,6,261,78.283,66369,62208,2343,0.0811944,13,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-1-oldest,layout-loop,early,1,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,6,261,52.521,64494,62208,2040,0.0778044,11,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-1-random,layout-loop,early,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,6,6,261,53.313,63527,62208,2012,0.0766974,12,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-2-full,layout-loop,early,2,full,scored,finished,fail,0,True,1,gpt-6.1-terra,6,,0,54.617,65605,62208,2198,0.0797054,11,0,,,,,False,False,True,False,o7 o9 o10 o8 o11 o4
+layout-loop-early-2-highest,layout-loop,early,2,highest,scored,finished,pass,1,True,0,gpt-6.1-terra,6,1,261,59.976,71244,59008,2356,0.08597439999999999,13,0,False,True,False,0,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-2-lowest,layout-loop,early,2,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,6,6,261,64.73,72534,62208,2691,0.0890994,12,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-2-oldest,layout-loop,early,2,oldest,scored,finished,pass,1,True,0,gpt-6.1-terra,6,6,261,58.883,69166,62208,2258,0.0835664,10,0,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-early-2-random,layout-loop,early,2,random,scored,finished,fail,0,True,1,gpt-6.1-terra,6,3,261,77.323,70854,62208,2417,0.0860494,10,1,False,False,False,,,,,,o7 o9 o10 o8 o11 o4
+layout-loop-late-0-full,layout-loop,late,0,full,scored,finished,fail,0,True,1,gpt-6.1-terra,8,,0,47.494,75004,59008,1681,0.08635939999999999,11,0,,,,,False,False,True,False,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-0-highest,layout-loop,late,0,highest,scored,finished,pass,1,True,0,gpt-6.1-terra,8,1,261,52.604,67394,62208,1936,0.08018439999999999,11,0,False,True,False,0,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-0-lowest,layout-loop,late,0,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,8,8,261,77.032,81770,61440,2259,0.096137,11,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-0-oldest,layout-loop,late,0,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,8,8,261,61.489,71616,62208,2284,0.0861464,10,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-0-random,layout-loop,late,0,random,scored,finished,fail,0,True,1,gpt-6.1-terra,8,1,261,63.343,69777,61824,2070,0.08321819999999999,11,0,False,True,False,0,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-1-full,layout-loop,late,1,full,scored,finished,fail,0,True,1,gpt-6.1-terra,8,,0,44.459,54032,51840,1680,0.065024,11,0,,,,,True,False,True,False,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-1-highest,layout-loop,late,1,highest,scored,finished,pass,1,False,0,gpt-6.1-terra,8,1,261,51.532,81184,62208,1913,0.0938594,17,0,False,True,False,0,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-1-lowest,layout-loop,late,1,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,8,8,261,57.624,73909,62208,2360,0.08881939999999999,10,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-1-oldest,layout-loop,late,1,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,8,8,261,47.343,73322,62208,1711,0.08498739999999999,10,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-1-random,layout-loop,late,1,random,scored,finished,fail,0,True,1,gpt-6.1-terra,8,7,261,53.348,80122,62208,2033,0.09339739999999999,13,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-2-full,layout-loop,late,2,full,scored,finished,fail,0,True,1,gpt-6.1-terra,8,,0,47.91,59220,51840,1676,0.070192,10,0,,,,,False,False,True,False,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-2-highest,layout-loop,late,2,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,8,1,261,73.996,71187,61824,1788,0.08321819999999999,11,1,False,True,False,0,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-2-lowest,layout-loop,late,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,8,8,261,43.76,78157,61824,1398,0.0882382,10,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-2-oldest,layout-loop,late,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,8,8,261,49.354,77287,62208,1819,0.0894924,12,0,False,False,False,,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+layout-loop-late-2-random,layout-loop,late,2,random,scored,finished,fail,0,True,1,gpt-6.1-terra,8,4,261,53.307,74529,61824,2044,0.0878402,11,0,False,True,False,1,,,,,o7 o15 o12 o9 o10 o8 o11 o4
+seed-version-early-0-full,seed-version,early,0,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,38.337,28649,41472,1293,0.0371876,7,0,,,,,False,False,False,False,o7 o2
+seed-version-early-0-highest,seed-version,early,0,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,32.568,27676,41088,1215,0.0358054,7,0,False,True,False,1,,,,,o7 o2
+seed-version-early-0-lowest,seed-version,early,0,lowest,scored,finished,pass,1,True,0,gpt-6.1-terra,2,2,261,43.441,26683,41472,1820,0.0378566,7,0,False,False,False,,,,,,o7 o2
+seed-version-early-0-oldest,seed-version,early,0,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,41.079,35685,51840,1514,0.045847,8,0,False,False,False,,,,,,o7 o2
+seed-version-early-0-random,seed-version,early,0,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,37.226,25954,41472,1416,0.035107599999999996,6,0,False,False,False,,,,,,o7 o2
+seed-version-early-1-full,seed-version,early,1,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,42.952,27318,41472,1639,0.0375866,6,0,,,,,False,False,False,False,o7 o2
+seed-version-early-1-highest,seed-version,early,1,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,29.865,27856,41472,1094,0.035399599999999996,6,0,False,True,False,0,,,,,o7 o2
+seed-version-early-1-lowest,seed-version,early,1,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,28.668,18808,31104,1185,0.0262882,5,0,False,False,False,,,,,,o7 o2
+seed-version-early-1-oldest,seed-version,early,1,oldest,scored,finished,pass,1,True,0,gpt-6.1-terra,2,2,261,36.274,27828,41472,1349,0.0366466,8,0,False,False,False,,,,,,o7 o2
+seed-version-early-1-random,seed-version,early,1,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,38.804,27880,41472,1521,0.0375586,6,0,False,False,False,,,,,,o7 o2
+seed-version-early-2-full,seed-version,early,2,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,30.283,19485,31104,1281,0.0274452,5,0,,,,,False,False,False,False,o7 o2
+seed-version-early-2-highest,seed-version,early,2,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,43.088,38295,51456,1647,0.0491028,10,0,False,True,False,1,,,,,o7 o2
+seed-version-early-2-lowest,seed-version,early,2,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,43.287,36018,51840,1672,0.04697,7,0,False,False,False,,,,,,o7 o2
+seed-version-early-2-oldest,seed-version,early,2,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,36.639,27170,41472,1320,0.035843599999999996,7,0,False,False,False,,,,,,o7 o2
+seed-version-early-2-random,seed-version,early,2,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,47.185,32602,51456,1759,0.0439698,7,0,False,False,False,,,,,,o7 o2
+seed-version-late-0-full,seed-version,late,0,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,35.587,29986,41472,1414,0.0391296,6,0,,,,,False,False,False,False,o7 o2
+seed-version-late-0-highest,seed-version,late,0,highest,scored,finished,pass,1,True,0,gpt-6.1-terra,2,1,261,44.13,42028,51840,1676,0.053,9,0,False,True,False,0,,,,,o7 o2
+seed-version-late-0-lowest,seed-version,late,0,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,27.786,20406,31104,1138,0.0276512,4,0,False,False,False,,,,,,o7 o2
+seed-version-late-0-oldest,seed-version,late,0,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,41.646,30365,41472,1704,0.0409586,5,0,False,False,False,,,,,,o7 o2
+seed-version-late-0-random,seed-version,late,0,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,44.228,22912,31104,904,0.0289872,5,0,False,True,False,0,,,,,o7 o2
+seed-version-late-1-full,seed-version,late,1,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,45.996,32141,41472,1919,0.0438096,6,0,,,,,False,False,False,False,o7 o2
+seed-version-late-1-highest,seed-version,late,1,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,42.593,40904,51840,1668,0.051836,6,0,False,True,False,0,,,,,o7 o2
+seed-version-late-1-lowest,seed-version,late,1,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,28.898,13892,20736,1204,0.0209488,3,0,False,False,False,,,,,,o7 o2
+seed-version-late-1-oldest,seed-version,late,1,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,27.119,21285,31104,1100,0.0283402,3,0,False,False,False,,,,,,o7 o2
+seed-version-late-1-random,seed-version,late,1,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,48.077,39823,51840,1877,0.0518,7,0,False,False,False,,,,,,o7 o2
+seed-version-late-2-full,seed-version,late,2,full,scored,finished,fail,0,True,1,gpt-6.1-terra,2,,0,38.86,30842,41472,1524,0.0405356,5,0,,,,,False,False,False,False,o7 o2
+seed-version-late-2-highest,seed-version,late,2,highest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,31.745,31522,41472,1107,0.0391306,7,0,False,True,False,0,,,,,o7 o2
+seed-version-late-2-lowest,seed-version,late,2,lowest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,35.22,28671,41472,1262,0.0370546,6,0,False,False,False,,,,,,o7 o2
+seed-version-late-2-oldest,seed-version,late,2,oldest,scored,finished,fail,0,True,1,gpt-6.1-terra,2,2,261,36.149,24462,27904,1128,0.0314972,4,0,False,False,False,,,,,,o7 o2
+seed-version-late-2-random,seed-version,late,2,random,scored,finished,fail,0,True,1,gpt-6.1-terra,2,1,261,60.878,31289,41472,1111,0.0389176,7,0,False,True,False,0,,,,,o7 o2
+terminal-early-0-full,terminal,early,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,43.666,85157,62208,1568,0.0961074,16,0,,,,,False,False,False,False,o4 o3 o5
+terminal-early-0-highest,terminal,early,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,33.491,77303,62208,969,0.0852584,14,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-0-lowest,terminal,early,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,44.457,64018,62208,1677,0.0755134,12,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-0-oldest,terminal,early,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,261,51.263,81154,61824,1558,0.0920352,20,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-0-random,terminal,early,0,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,261,45.08,70178,62208,1119,0.07888339999999999,15,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-1-full,terminal,early,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,44.796,66847,62208,1588,0.07789739999999999,16,0,,,,,False,False,False,False,o4 o3 o5
+terminal-early-1-highest,terminal,early,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,46.694,64632,62208,1654,0.0760124,17,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-1-lowest,terminal,early,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,64.596,66843,62208,1732,0.0786134,15,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-1-oldest,terminal,early,1,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,261,42.359,71247,62208,1434,0.0815274,15,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-1-random,terminal,early,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,261,42.978,71329,62208,1399,0.08143439999999999,14,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-2-full,terminal,early,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,3,,0,53.71,70272,62208,1940,0.0830824,16,0,,,,,False,False,False,False,o4 o3 o5
+terminal-early-2-highest,terminal,early,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,47.085,71598,62208,1603,0.08272339999999999,18,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-2-lowest,terminal,early,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,3,261,42.655,76088,62208,1435,0.08637339999999999,19,2,False,False,False,,,,,,o4 o3 o5
+terminal-early-2-oldest,terminal,early,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,3,2,261,38.753,71399,62208,1256,0.0807894,17,0,False,False,False,,,,,,o4 o3 o5
+terminal-early-2-random,terminal,early,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,3,1,261,42.129,69362,61824,1351,0.07920819999999999,14,0,False,False,False,,,,,,o4 o3 o5
+terminal-late-0-full,terminal,late,0,full,scored,finished,fail,0,False,0,gpt-6.1-terra,7,,0,41.169,78282,62208,1355,0.08816739999999999,17,0,,,,,False,False,False,False,o9 o8 o7 o10 o3 o4 o5
+terminal-late-0-highest,terminal,late,0,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,1,261,43.181,74717,62208,1393,0.08479239999999999,13,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-0-lowest,terminal,late,0,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,7,261,42.915,71525,62208,1490,0.08208539999999999,15,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-0-oldest,terminal,late,0,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,5,261,47.354,77522,62208,1788,0.0895724,13,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-0-random,terminal,late,0,random,scored,finished,pass,1,False,0,gpt-6.1-terra,7,2,261,52.458,75592,62208,2004,0.08872239999999999,17,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-1-full,terminal,late,1,full,scored,finished,fail,0,False,0,gpt-6.1-terra,7,,0,49.409,73128,61824,1698,0.0847092,17,0,,,,,False,False,False,False,o9 o8 o7 o10 o3 o4 o5
+terminal-late-1-highest,terminal,late,1,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,1,261,81.857,66815,61824,2033,0.0800712,13,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-1-lowest,terminal,late,1,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,7,261,45.155,83359,62208,1517,0.0940544,18,0,False,True,False,2,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-1-oldest,terminal,late,1,oldest,scored,finished,pass,1,False,0,gpt-6.1-terra,7,5,261,49.958,68192,62208,1889,0.0807474,16,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-1-random,terminal,late,1,random,scored,finished,fail,0,False,0,gpt-6.1-terra,7,4,261,41.603,75321,62208,1364,0.08525139999999999,15,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-2-full,terminal,late,2,full,scored,finished,fail,0,False,0,gpt-6.1-terra,7,,0,39.658,82020,62208,1315,0.09170539999999999,17,1,,,,,False,False,False,False,o9 o8 o7 o10 o3 o4 o5
+terminal-late-2-highest,terminal,late,2,highest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,1,261,78.1,83996,62208,1761,0.0959114,14,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-2-lowest,terminal,late,2,lowest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,7,261,52.809,78342,62208,1955,0.0912274,16,1,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-2-oldest,terminal,late,2,oldest,scored,finished,fail,0,False,0,gpt-6.1-terra,7,5,261,49.106,77018,62208,1704,0.08864839999999999,14,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5
+terminal-late-2-random,terminal,late,2,random,scored,finished,fail,0,False,0,gpt-6.1-terra,7,5,261,47.262,82505,62208,1597,0.0936004,16,0,False,False,False,,,,,,o9 o8 o7 o10 o3 o4 o5

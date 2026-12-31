@@ -37,3 +37,57 @@ Missing or multiple recognizable summaries fall back to the tail. This measures 
 3. Start with 10 matched issues for operational calibration. Randomize arm order, use fresh sessions, equal inference limits and identical raw-output expansion. Blind grading. Count timeouts and invalid patches as unsuccessful; report infrastructure failures separately. Use paired discordance and variance to size confirmation, not pilot point estimates alone.
 4. Primary outcome: total spend divided by independently correct, regression-free repairs. Predeclare a correctness non-inferiority margin and minimum cost saving before confirmation. Track false pass claims, expansion and latency. Do not ship on proxy gains or inconclusive safety bounds.
 5. After the first three trials: E02 eviction, E03 reconstruction, E05 inherited experience, E06 verification budgets, E08 hierarchical retrieval, E09 companion edits, E10 reasoning allocation. E11 combines winners with leave-one-out comparisons; E12 compares standard and optimized Jackal across model tiers on untouched issues.
+
+## E02: does the solver know which tool outputs it needs?
+
+The primary comparison is **pass rate after removing the lowest-ranked output minus pass rate after removing the highest-ranked output**. Positive favors the solver's ranking. A pass requires a finished submission that passes the independent checks. The other three arms are unchanged context, a uniform random eligible output, and the oldest eligible output. Random and oldest can coincide with a ranked choice. They still get independent continuations; the report excludes identical removals from direct policy contrasts.
+
+This is a short-horizon experiment, not a production eviction policy. Each of the seven `scripts/session_tasks.json` tasks gets one read-only investigation. At the first two consecutive eligible decision points we freeze Jackal's request, the immutable task tree and its digest, the tool definitions and the remaining budget. No command replay. A separate inference on that request ranks the eligible IDs. The solver never sees the ranking or an explanation. Only one result body is replaced; the call, arguments and ID stay intact. Re-reading is allowed.
+
+Investigation results are windowed to 256 `o200k_base` tokens plus a truncation marker. Candidates must be successful truncated commands from **before** the latest batch, so the model has already seen them. Within each checkpoint we use the most common exact token length, including the marker (ties prefer first seen). Require at least two candidates. “Full” means all visible windows, not the unbounded logs. Matching these lengths doesn't guarantee identical provider billing after JSON serialization.
+
+Jackal's native loop runs only `run_command` in an offline Bubblewrap namespace. Each continuation gets a writable copy, five command batches of up to four commands, 2,048 tokens per new result, then final submission. Python checks are available; native compilation is only at grading. The model is `gpt-6.1-terra` at low effort via fresh, tool-disabled `codex exec` requests, not a long-lived Codex session. Three repetitions per arm per checkpoint give 210 attempts, randomized with seed 64173. **Seven tasks**, not 210 independent samples. The two checkpoints share history and the two runtime tasks also share code.
+
+### Reproduce
+
+Use Linux with user namespaces, Bubblewrap, `prlimit`, Python 3.12+, `tiktoken` (0.12.0), Codex CLI with a ChatGPT login, the three sibling histories described in [the session benchmark](FUSION-RESEARCH.md#session-benchmark-seven-historical-development-tasks), and an approved isolated grading worker. No API key is needed. The required call cap includes exploration, ranking and interrupted dispatches. It limits calls, **not** tokens or subscription quota. Check the account's spend settings before starting. Raw states, requests, patches and logs stay outside the checkout.
+
+```sh
+(cd app && neojac install --frozen && neojac build ablation -o .jac/bin/ablation --release)
+python3 -m unittest discover -s scripts -p 'test_ablation*.py'
+R=$(mktemp -d /var/tmp/jackal-eviction.XXXXXXXX)
+python3 scripts/ablation.py capture "$R" --max-calls 1400
+python3 scripts/ablation.py solve "$R" --max-calls 1400
+python3 scripts/ablation_grade.py run "$R" --controls --worker neojac-codex
+python3 scripts/ablation_grade.py run "$R" --max 30 --batches 7 --worker neojac-codex
+python3 scripts/ablation_grade.py status "$R"
+python3 scripts/ablation_report.py "$R" --csv "$R/results.csv" > "$R/report.json"
+```
+
+Resume with the same commands, output directory and build. Completed tasks and branches are skipped. The runner refuses a changed manifest or task tree. Tool windows and model outputs are untrusted: do not apply or run the resulting patches in a developer checkout.
+
+Grading uses `compute` on a free Linux worker with neojac 0.8.4, user/mount namespaces and the session benchmark dependencies. Use `stage` instead of `run` to inspect a batch before upload, then `run "$R" --batch NAME`. Only the grader, task trees, blinded production changes and manifest go to the worker. Each task requires a failing baseline and passing reference. Empty patches, invalid changes and unfinished attempts count as failures. Infrastructure errors stay unscored; inspect `status` before interpreting the report. Identical production changes within one batch share a verdict.
+
+### E02 pilot — 2026-12-31
+
+**The ranking did not identify which outputs needed to stay visible.** Removing the most important result led to more passing submissions, not fewer. Don't reverse the heuristic on this evidence: only three tasks had a nonzero net difference. This experiment changed one small window on a read-only prefix with cheap re-reads; it didn't test sustained memory pressure or evict test failures.
+
+All 14 controls behaved as expected. [Per-continuation data](scripts/ablation_results.csv) covers 42 complete groups, with 40 passes, 168 failures and two invalid patches across 210 finished submissions. Both invalid patches included bytecode from `py_compile`; both also failed when graded separately without the generated files. No missing or duplicate cells.
+
+| Output removed | Passes / 42 | Evidence seen again | Mean tokens | Median seconds | Repeated calls¹ | False claims / claims | USD² / pass |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| None | 6 | — | 131,695 | 48.4 | 7 | 10 / 10 | 0.591 |
+| Highest ranked | 12 | 25 | 132,353 | 47.1 | 8 | 8 / 12 | 0.293 |
+| Lowest ranked | 6 | 9 | 128,157 | 45.5 | 5 | 10 / 11 | 0.565 |
+| Random | 8 | 17 | 131,245 | 49.4 | 7 | 11 / 11 | 0.434 |
+| Oldest | 8 | 10 | 132,238 | 50.8 | 9 | 9 / 11 | 0.444 |
+
+¹ Total tool calls repeating the exact earlier name and arguments, including earlier continuation calls. A claim is an explicit `solved=true`, not a judgment of the prose.
+
+² Continuation-only API-equivalent cost, including failures, not a bill. Tokens include repeated prompt input, cached input and output across decisions. The same ChatGPT subscription supplied 1,251 of 1,400 allowed calls: 24 investigation, 14 ranking, 1,186 scored continuation decisions and 27 calls in interrupted attempts. An unexpected Codex event stopped one solve batch; unfinished branches restarted from their checkpoints. Total equivalent $18.24 ($17.47 scored continuations) at $1/$0.05/$5 per million fresh/cached/output tokens. Driver SHA-256 `61925578084d9c45fda0663adb3bc31acc6b5a56a15b79c3962b7c7ac4555812`.
+
+**Paired result.** Lowest minus highest: **−14.3 percentage points**. Five pairs passed both, seven passed only after removing the highest, one only after removing the lowest, and 29 passed neither. The task bootstrap interval was −33.3 to −2.4 points (10,000 resamples, seed 0), but with so few tasks the interval is unreliable. The exact two-sided task sign-flip test gave `p = 0.25`. `layout-loop` accounted for four of the six net passes; `credentials` and `dependency-recovery` accounted for one each. `credentials` alone supplied 27 of all 40 passes. No policy change.
+
+**What the model called important.** Across consecutive checkpoints, 27 of 29 comparable ID pairs kept their relative order. In full context, top-ranked evidence appeared in later tool arguments before being shown again in 4/42 runs versus 0/42 for the bottom rank. A distinctive line from the top result also reappeared in later tool output in 17/42 runs versus 6/42 for the bottom result, even without eviction. After subtracting this baseline, the extra top-versus-bottom reappearance gap was 11.9 points (task bootstrap −7.1 to 42.9). A matching line doesn't establish intentional retrieval. The proxy uses unique prefix lines of at least 24 characters; six bottom-ranked windows had none. No branch exactly repeated the removed command.
+
+On `layout-loop`, the same source excerpt ranked first at both checkpoints. All six branches assigned to remove the highest-ranked result saw it again on their **first** tool call. All six full-context branches saw it again too. A useful next test is to vary the cost of re-reading independently of rank, on more tasks of intermediate difficulty.
