@@ -113,7 +113,19 @@ impl _run_job(job: Job) {
     }
 }
 
-impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None) -> str {
+impl _job_scope(ctx: AgentContext | None) -> str {
+    return "" if ctx is None else context_owner(resolve_context(ctx));
+}
+
+impl _owned_job(job_id: str, scope: str) -> Job | None {
+    job: Job | None = _JOBS.get(job_id);
+    if job is None or not scope or not job.owner or job.owner == scope {
+        return job;
+    }
+    return None;
+}
+
+impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None, owner: str = "") -> str {
     if not callable(work) {
         raise TypeError("submit_job: work must be callable");
     }
@@ -131,6 +143,7 @@ impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle
             done=session_event(),
             accepts_messages=accepts_messages,
             lifecycle=lifecycle,
+            owner=owner,
             inbox=[]
         );
         if lifecycle is not None {
@@ -143,26 +156,28 @@ impl submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle
     return job_id;
 }
 
-impl job_status(job_id: str) -> str {
+impl job_status(job_id: str, ctx: AgentContext | None = None) -> str {
+    scope = _job_scope(ctx);
     with _LOCK {
-        job = _JOBS.get(job_id);
+        job = _owned_job(job_id, scope);
         if job is None {
-            return agent_job_view(job_id, False);
+            return agent_job_view(ctx, job_id, False);
         }
         return json.dumps(_job_view(job));
     }
 }
 
-impl wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None) -> str {
+impl wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None, ctx: AgentContext | None = None) -> str {
+    scope = _job_scope(ctx);
     with _LOCK {
-        job = _JOBS.get(job_id);
+        job = _owned_job(job_id, scope);
     }
     if cancel is not None and cancel.cancelled {
         return json.dumps({"id": job_id, "error": "wait cancelled"});
     }
     if job is None {
         with _LOCK {
-            saved = agent_job_view(job_id, True);
+            saved = agent_job_view(ctx, job_id, True);
             if json.loads(saved).get("status") in _TERMINAL {
                 _PARENT_INBOX.pop(job_id, None);
             }
@@ -195,10 +210,11 @@ impl wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None 
     }
 }
 
-impl cancel_job(job_id: str) -> str {
+impl cancel_job(job_id: str, ctx: AgentContext | None = None) -> str {
     queued_job: Job | None = None;
+    scope = _job_scope(ctx);
     with _LOCK {
-        job = _JOBS.get(job_id);
+        job = _owned_job(job_id, scope);
         if job is None {
             return json.dumps({"id": job_id, "error": "unknown job"});
         }
@@ -213,12 +229,13 @@ impl cancel_job(job_id: str) -> str {
     if queued_job is not None {
         _finish(queued_job, "cancelled", "", "cancelled before start");
     }
-    return job_status(job_id);
+    return job_status(job_id, ctx);
 }
 
-impl list_jobs -> str {
+impl list_jobs(ctx: AgentContext | None = None) -> str {
+    scope = _job_scope(ctx);
     with _LOCK {
-        jobs = sorted([v for v in _JOBS.values()], key=operator.attrgetter("created"));
+        jobs = sorted([v for v in _JOBS.values() if _owned_job(v.id, scope) is not None], key=operator.attrgetter("created"));
         return json.dumps([_job_view(j) for j in jobs]);
     }
 }
@@ -274,9 +291,21 @@ impl _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = No
     return text;
 }
 
-impl submit_command(cmd: str, timeout_secs: int = 120) -> str {
+impl submit_command(cmd: str, timeout_secs: int = 120, cwd: str = "", owner: str = "") -> str {
     label = cmd if len(cmd) <= 80 else cmd[:77] + "...";
-    return submit_job(label, functools.partial(_run_command, cmd, timeout_secs));
+    workspace: str = get_tool_workspace();
+    where: str = workspace or cwd or os.getcwd();
+    def work(cancel: any) -> str {
+        previous: str = set_tool_workspace(workspace) if workspace else "";
+        try {
+            return _run_command(cmd, timeout_secs, cancel, where);
+        } finally {
+            if workspace {
+                set_tool_workspace(previous);
+            }
+        }
+    }
+    return submit_job(label, work, False, None, owner);
 }
 
 impl _feed(kind: str, job_id: str, text: str) {
@@ -286,13 +315,14 @@ impl _feed(kind: str, job_id: str, text: str) {
     }
 }
 
-impl send_job_message(job_id: str, text: str, sender: str = "user") -> str {
+impl send_job_message(job_id: str, text: str, sender: str = "user", ctx: AgentContext | None = None) -> str {
     body = text.strip();
     if not body {
         return "ERROR: message text is required";
     }
+    scope = _job_scope(ctx);
     with _LOCK {
-        job = _JOBS.get(job_id);
+        job = _owned_job(job_id, scope);
         if job is None {
             return f"ERROR: unknown job {job_id}";
         }

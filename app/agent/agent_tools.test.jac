@@ -13,22 +13,20 @@ def _noop(args: dict[str, any]) -> str {
 
 test "task tools round-trip through the board" {
     tmp_dir = tempfile.mkdtemp(prefix="jackal-agent-tools-");
-    saved = plugins.cwd;
-    plugins.cwd = tmp_dir;
+    ctx = AgentContext(cwd=tmp_dir);
     try {
-        assert _create_task_tool({"title": ""}).startswith("ERROR");
-        out = _create_task_tool({"title": "write tests"});
+        assert _create_task_tool(ctx, {"title": ""}).startswith("ERROR");
+        out = _create_task_tool(ctx, {"title": "write tests"});
         assert out.startswith("created [");
         tid = out[len("created ["):out.index("]")];
-        board = _update_task_tool({"id": tid, "status": "in_progress"});
+        board = _update_task_tool(ctx, {"id": tid, "status": "in_progress"});
         assert "1 in progress" in board;
-        assert _update_task_tool({"id": tid, "status": "bogus"}).startswith("ERROR");
-        assert _update_task_tool({"id": "nope"}).startswith("ERROR");
-        assert "write tests" in _list_tasks_tool({});
-        assert _delete_task_tool({"id": tid}).startswith("deleted");
-        assert _delete_task_tool({"id": tid}).startswith("ERROR");
+        assert _update_task_tool(ctx, {"id": tid, "status": "bogus"}).startswith("ERROR");
+        assert _update_task_tool(ctx, {"id": "nope"}).startswith("ERROR");
+        assert "write tests" in _list_tasks_tool(ctx, {});
+        assert _delete_task_tool(ctx, {"id": tid}).startswith("deleted");
+        assert _delete_task_tool(ctx, {"id": tid}).startswith("ERROR");
     } finally {
-        plugins.cwd = saved;
         shutil.rmtree(tmp_dir, ignore_errors=True);
     }
 }
@@ -47,16 +45,17 @@ test "subagent tool names map legacy aliases and exclude recursion" {
 }
 
 test "subagent tool validates its arguments" {
-    assert _subagent_tool({"task": ""}).startswith("ERROR");
-    assert "unknown subagent" in _subagent_tool({"agent": "no-such-agent-xyz", "task": "x"});
+    ctx = AgentContext();
+    assert _subagent_tool(ctx, {"task": ""}).startswith("ERROR");
+    assert "unknown subagent" in _subagent_tool(ctx, {"agent": "no-such-agent-xyz", "task": "x"});
 }
 
 test "invalid result schemas are rejected before launching background work" {
     for schema in [None, "object", {"type": "dict"}, {"required": "id"}, {"properties": {"id": {"minimum": 0}}}, {"items": {"enum": []}}] {
-        out = _subagent_tool({"task": "x", "background": True, "result_schema": schema});
+        out = _subagent_tool(AgentContext(), {"task": "x", "background": True, "result_schema": schema});
         assert out.startswith("ERROR: result_schema"), out;
     }
-    assert "worktree must be boolean" in _subagent_tool({"task": "x", "worktree": "yes"});
+    assert "worktree must be boolean" in _subagent_tool(AgentContext(), {"task": "x", "worktree": "yes"});
 }
 
 test "structured replies validate nested data and preserve worktree paths" {
@@ -101,52 +100,43 @@ test "job wait retrieves intact structured data beyond the parent preview" {
 }
 
 test "worktree agents use only fresh builtins available to the parent" {
-    saved = plugins.reg;
-    try {
-        reg = create_registry();
-        for name in ["read_file", "grep", "skill", "web_fetch", "extension"] {
-            register_native(reg, name, "", {}, _noop);
-        }
-        plugins.reg = reg;
-        prep: any = _prepare_subagent({"task": "search", "worktree": True});
-        child = prep["reg"];
-        assert sorted([k for k in child.tools]) == ["grep", "read_file"];
-        assert child.tools["read_file"].handler != _noop;
-    } finally {
-        plugins.reg = saved;
+    reg = create_registry();
+    for name in ["read_file", "grep", "skill", "web_fetch", "extension"] {
+        register_native(reg, name, "", {}, _noop);
     }
+    prep: any = _prepare_subagent(AgentContext(registry=reg, model="m", thinking="low"), {"task": "search", "worktree": True});
+    child = prep["reg"];
+    assert sorted([k for k in child.tools]) == ["grep", "read_file"];
+    assert child.tools["read_file"].handler != _noop;
+    assert prep["model"] == "m" and prep["thinking"] == "low";
 }
 
 test "explicit subagent tool filter matching nothing fails closed" {
     tmp_dir = tempfile.mkdtemp(prefix="jackal-agent-tools-");
-    saved_cwd = plugins.cwd;
-    saved_reg = plugins.reg;
     try {
         agents_dir = os.path.join(tmp_dir, "subagents");
         os.makedirs(agents_dir);
         with open(os.path.join(agents_dir, "ghost.md"), "w", encoding="utf-8") as f {
             f.write("---\nname: ghost\ndescription: d\ntools: nonexistent\n---\nbody\n");
         }
-        plugins.cwd = tmp_dir;
         reg = create_registry();
         register_native(reg, "read_file", "", {}, _noop);
-        plugins.reg = reg;
+        ctx = AgentContext(cwd=tmp_dir, session_id="sess_tools", registry=reg);
+        register_agent_tools(reg, ctx);
         assert get_subagent(tmp_dir, "ghost") is not None;
-        out = _subagent_tool({"agent": "ghost", "task": "x", "background": True});
+        out = get_tool(reg, "subagent").handler({"agent": "ghost", "task": "x", "background": True});
         assert out.startswith("ERROR") and "allows no available tools" in out, out;
         previous: dict[str, any] = {
-            "cwd": tmp_dir, "sid": plugins.session_id, "agent": "ghost", "task": "previous",
+            "cwd": tmp_dir, "sid": "sess_tools", "agent": "ghost", "task": "previous",
             "worktree": False, "workspace": "", "label": "ghost", "prior": {},
         };
         agent_transition(previous, "job-abc", "queued", "", "", False);
         agent_transition(previous, "job-abc", "done", "old result", "", False);
-        out = _subagent_tool({"resume": "job-abc", "task": "continue"});
+        out = _subagent_tool(ctx, {"resume": "job-abc", "task": "continue"});
         assert "allows no available tools" in out, out;
-        out = _subagent_tool({"resume": "job-abc", "agent": "general", "task": "continue"});
+        out = _subagent_tool(ctx, {"resume": "job-abc", "agent": "general", "task": "continue"});
         assert "cannot change agent" in out, out;
     } finally {
-        plugins.cwd = saved_cwd;
-        plugins.reg = saved_reg;
         shutil.rmtree(tmp_dir, ignore_errors=True);
     }
 }

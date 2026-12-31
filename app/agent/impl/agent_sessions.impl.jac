@@ -223,9 +223,17 @@ impl agent_transition(prep: dict[str, any], job_id: str, status: str, result: st
     }
 }
 
-impl agent_job_view(job_id: str, full: bool) -> str {
+impl _agent_folder(ctx: AgentContext | None) -> str {
+    if ctx is None {
+        raise ValueError("no agent session context");
+    }
+    current: AgentContext = resolve_context(ctx);
+    return _agent_dir(context_cwd(current), current.session_id);
+}
+
+impl agent_job_view(ctx: AgentContext | None, job_id: str, full: bool) -> str {
     try {
-        folder = _agent_dir(plugins.cwd or os.getcwd(), plugins.session_id);
+        folder = _agent_folder(ctx);
         path = _agent_path(folder, job_id);
         record = _agent_load(path);
         status = _agent_status(folder, record);
@@ -247,7 +255,7 @@ impl agent_job_view(job_id: str, full: bool) -> str {
     }
 }
 
-impl agent_sessions_command(line: str) -> str {
+impl agent_sessions_command(ctx: AgentContext, line: str) -> str {
     parts = line.split();
     if parts and parts[0] in ("/agents", "agents") {
         parts = parts[1:];
@@ -256,7 +264,7 @@ impl agent_sessions_command(line: str) -> str {
         return "Usage: /agents [job-ID]";
     }
     try {
-        folder = _agent_dir(plugins.cwd or os.getcwd(), plugins.session_id);
+        folder = _agent_folder(ctx);
         if parts {
             record = _agent_load(_agent_path(folder, parts[0]));
             record["status"] = _agent_status(folder, record);

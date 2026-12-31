@@ -1,21 +1,17 @@
-impl _cwd -> str {
-    return plugins.cwd or os.getcwd();
+impl _list_tasks_tool(ctx: AgentContext, args: dict[str, any]) -> str {
+    return format_tasks_list(load_tasks(context_cwd(resolve_context(ctx))));
 }
 
-impl _list_tasks_tool(args: dict[str, any]) -> str {
-    return format_tasks_list(load_tasks(_cwd()));
-}
-
-impl _create_task_tool(args: dict[str, any]) -> str {
+impl _create_task_tool(ctx: AgentContext, args: dict[str, any]) -> str {
     title: str = str(args.get("title", "")).strip();
     if not title {
         return "ERROR: title is required";
     }
-    task = add_task(_cwd(), title, str(args.get("description", "") or ""));
+    task = add_task(context_cwd(resolve_context(ctx)), title, str(args.get("description", "") or ""));
     return "created [" + str(task["id"]) + "] " + title;
 }
 
-impl _update_task_tool(args: dict[str, any]) -> str {
+impl _update_task_tool(ctx: AgentContext, args: dict[str, any]) -> str {
     task_id: str = str(args.get("id", "")).strip();
     if not task_id {
         return "ERROR: id is required";
@@ -34,8 +30,9 @@ impl _update_task_tool(args: dict[str, any]) -> str {
     if args.get("description") is not None {
         upd["description"] = str(args["description"]);
     }
+    cwd: str = context_cwd(resolve_context(ctx));
     known: bool = False;
-    for t in load_tasks(_cwd()) {
+    for t in load_tasks(cwd) {
         if str(t["id"]) == task_id {
             known = True;
             break;
@@ -44,12 +41,12 @@ impl _update_task_tool(args: dict[str, any]) -> str {
     if not known {
         return "ERROR: unknown task id " + task_id;
     }
-    return format_tasks_list(update_tasks(_cwd(), [upd]));
+    return format_tasks_list(update_tasks(cwd, [upd]));
 }
 
-impl _delete_task_tool(args: dict[str, any]) -> str {
+impl _delete_task_tool(ctx: AgentContext, args: dict[str, any]) -> str {
     task_id: str = str(args.get("id", "")).strip();
-    got = remove_task_by_id(_cwd(), task_id);
+    got = remove_task_by_id(context_cwd(resolve_context(ctx)), task_id);
     if got is None {
         return "ERROR: unknown task id " + task_id;
     }
@@ -248,11 +245,12 @@ impl _structured_result(schema: dict[str, any], answer: str, workspace: str = ""
     return text;
 }
 
-impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
+impl _prepare_subagent(ctx: AgentContext, args: dict[str, any]) -> dict[str, any] | str {
+    current: AgentContext = resolve_context(ctx);
     agent_name: str = str(args.get("agent", "")).strip();
     task: str = str(args.get("task", "")).strip();
-    cwd: str = _cwd();
-    sid = plugins.session_id;
+    cwd: str = context_cwd(current);
+    sid = current.session_id;
     prior: dict[str, any] = {};
     if "resume" in args {
         if args.get("background", True) is not True {
@@ -286,7 +284,7 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
     }
     system: str = SYSTEM_PROMPT;
     allowed: list[str] | None = None;
-    model: str = get_model_state();
+    model: str = current.model;
     if agent_name and agent_name != "general" {
         agent = get_subagent(cwd, agent_name);
         if agent is None {
@@ -319,7 +317,7 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
             model = want;
         }
     }
-    parent: ToolRegistry = plugins.reg if plugins.reg is not None else create_registry();
+    parent: ToolRegistry = current.registry if current.registry is not None else create_registry();
     names_ok: list[str] = subagent_tool_names(parent, allowed);
     source: ToolRegistry = parent;
     if isolated {
@@ -351,7 +349,7 @@ impl _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str {
         "system": system,
         "task": task,
         "model": model,
-        "thinking": get_thinking_level_state(),
+        "thinking": current.thinking,
         "allowed": allowed,
         "worktree": isolated,
         "result_schema": args.get("result_schema"),
@@ -415,11 +413,7 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
             cancel.reason = parent_cancel.reason;
         }
         if job_id and kind in ("tool_call", "tool_result", "steering") {
-            if kind == "tool_result" {
-                agent_checkpoint(prep, messages + [{"role": "tool", "tool_call_id": data["tool_call_id"], "content": data["result"]}]);
-            } else {
-                agent_checkpoint(prep, messages);
-            }
+            agent_checkpoint(prep, messages);
         }
         if kind == "tool_call" {
             tools_used[0] = tools_used[0] + 1;
@@ -432,16 +426,15 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
         on_event("start", {});
         transport = make_transport(str(prep["model"]), prep["thinking"]);
         transport.role = "subagent";
-        answer: str = react_loop(
-            messages,
-            [],
-            transport,
-            on_event,
-            max_iters=SUBAGENT_MAX_ITERS,
-            reg=prep["reg"],
-            bridge=None,
-            cancel=cancel,
-        );
+        child = CodingSession(messages=messages, max_iters=SUBAGENT_MAX_ITERS, registry=prep["reg"]);
+        child.begin();
+        if cancel is not None {
+            child.active = cancel;
+        }
+        answer: str = child.generate(transport, on_event);
+        if child.status == "failed" {
+            return "ERROR: subagent failed: " + child.failure;
+        }
         steer: any = cancel.steer if cancel is not None else None;
         late: str = str(steer()) if steer is not None and answer and not cancel.cancelled else "";
         while late {
@@ -449,16 +442,13 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
             if job_id {
                 agent_checkpoint(prep, messages);
             }
-            answer = react_loop(
-                messages,
-                [],
-                transport,
-                on_event,
-                max_iters=SUBAGENT_MAX_ITERS,
-                reg=prep["reg"],
-                bridge=None,
-                cancel=cancel,
-            );
+            child.active = None;
+            child.begin();
+            child.active = cancel;
+            answer = child.generate(transport, on_event);
+            if child.status == "failed" {
+                return "ERROR: subagent failed: " + child.failure;
+            }
             late = str(steer()) if answer and not cancel.cancelled else "";
         }
     } except Exception as e {
@@ -480,8 +470,9 @@ impl _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_
     return answer[:SUBAGENT_RESULT_CAP];
 }
 
-impl _subagent_tool(args: dict[str, any]) -> str {
-    prep: any = _prepare_subagent(args);
+impl _subagent_tool(ctx: AgentContext, args: dict[str, any]) -> str {
+    current: AgentContext = resolve_context(ctx);
+    prep: any = _prepare_subagent(current, args);
     if isinstance(prep, str) {
         return prep;
     }
@@ -509,7 +500,7 @@ impl _subagent_tool(args: dict[str, any]) -> str {
             return result;
         }
         try {
-            job_id: str = submit_job("subagent " + str(prep["label"]), work, True, lifecycle);
+            job_id: str = submit_job("subagent " + str(prep["label"]), work, True, lifecycle, context_owner(current));
         } except (ValueError, OSError) as exc {
             return "ERROR: cannot start background agent: " + str(exc);
         }
@@ -517,14 +508,14 @@ impl _subagent_tool(args: dict[str, any]) -> str {
             + job_id
             + "; use the job tool to check status, wait for the complete result, cancel, or send it a message.";
     }
-    parent_cancel: any = plugins.active_cancel;
+    parent_cancel: any = current.active_cancel;
     child_cancel = TurnCancel(
         turn_id=(str(parent_cancel.turn_id) if parent_cancel is not None else "") + ":subagent",
     );
     return _run_subagent(prep, child_cancel, parent_cancel);
 }
 
-impl agent_tool_specs -> list[ToolSpec] {
+impl agent_tool_specs(ctx: AgentContext) -> list[ToolSpec] {
     return [
         make_tool_spec(
             name="subagent",
@@ -563,7 +554,7 @@ impl agent_tool_specs -> list[ToolSpec] {
                 },
                 "required": ["task"],
             },
-            handler=_subagent_tool,
+            handler=functools.partial(_subagent_tool, ctx),
         ),
         make_tool_spec(
             name="skill",
@@ -703,8 +694,8 @@ impl _skill_tool(args: dict[str, any]) -> str {
     return _skill_body(found);
 }
 
-impl register_agent_tools(reg: ToolRegistry) {
-    for spec in agent_tool_specs() {
+impl register_agent_tools(reg: ToolRegistry, ctx: AgentContext | None = None) {
+    for spec in agent_tool_specs(ctx if ctx is not None else AgentContext(registry=reg)) {
         register_native_spec(reg, spec);
     }
 }

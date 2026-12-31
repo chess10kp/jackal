@@ -50,9 +50,13 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
     }
     self.status = "streaming";
     partial: list[str] = [];
-    context: list[dict[str, any]] = [
-        msg for msg in self.messages if msg.get("stopReason") not in ("interrupted", "failed")
-    ];
+    context = self.messages;
+    for msg in self.messages {
+        if msg.get("stopReason") in ("interrupted", "failed") {
+            context = [m for m in self.messages if m.get("stopReason") not in ("interrupted", "failed")];
+            break;
+        }
+    }
     start = len(context);
     store = self.store;
     next_save: list[float] = [0.0];
@@ -83,7 +87,11 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
                 next_save[0] = 0.0;
             }
         } elif kind == "tool_result" and self.durable and store is not None {
-            store.save(self.messages[1:] + context[start:]);
+            if context is self.messages {
+                store.save(self.messages[1:]);
+            } else {
+                store.save(self.messages[1:] + context[start:]);
+            }
         } elif kind in ("error", "cancelled", "loop_limit") {
             self.status = "interrupted" if kind == "cancelled" else "failed";
             self.failure = str(data.get("message", "cancelled" if kind == "cancelled" else "iteration limit reached"));
@@ -100,8 +108,10 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
         }
         return answer;
     } finally {
-        for i in range(start, len(context)) {
-            self.messages.append(context[i]);
+        if context is not self.messages {
+            for i in range(start, len(context)) {
+                self.messages.append(context[i]);
+            }
         }
         if self.status in ("interrupted", "failed") and partial {
             self.messages.append({

@@ -74,14 +74,14 @@ impl resolve_path(path: str) -> str {
     scope = get_tool_workspace();
     if scope {
         resolved: str = os.path.realpath(os.path.join(scope, path));
-        if not path_inside(scope, resolved, True) {
+        if not path_inside(scope, resolved, True) and not _spill_readable(resolved) {
             raise ValueError(f"path escapes tool workspace ({scope}): {path}");
         }
         return resolved;
     }
     full: str = path if os.path.isabs(path) else os.path.join(os.getcwd(), path);
     sandbox: str = _sandbox_root();
-    if sandbox and not path_inside(sandbox, full, True) and not _skill_read_allowed(full) {
+    if sandbox and not path_inside(sandbox, full, True) and not _skill_read_allowed(full) and not _spill_readable(full) {
         raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
     }
     return full;
@@ -93,15 +93,24 @@ impl read_file(path: str, offset: int = 0, limit: int = 0, hashline: bool = Fals
         with open(full, "r", errors="replace") as f {
             text = f.read();
         }
+        if len(text) <= MAX_TOOL_OUTPUT and text.count("\n") < READ_LINE_CAP {
+            return text;
+        }
         lines = text.split("\n");
-        if len(lines) > READ_LINE_CAP {
-            lines = lines[:READ_LINE_CAP];
-            lines.append("... [truncated at " + str(READ_LINE_CAP) + " lines]");
+        out: list[str] = [];
+        size = 0;
+        for line in lines[:READ_LINE_CAP] {
+            if size + len(line) + 1 > MAX_TOOL_OUTPUT {
+                if not out {
+                    out.append(line[:MAX_TOOL_OUTPUT]);
+                }
+                break;
+            }
+            out.append(line);
+            size += len(line) + 1;
         }
-        if len(text) > MAX_TOOL_OUTPUT {
-            return text[:MAX_TOOL_OUTPUT];
-        }
-        return "\n".join(lines);
+        out.append(f"... [truncated; continue with offset={len(out) + 1}]");
+        return "\n".join(out);
     }
     with open(full, "r", encoding="utf-8", errors="replace", newline="") as f {
         raw = f.read();
@@ -135,11 +144,45 @@ impl read_file(path: str, offset: int = 0, limit: int = 0, hashline: bool = Fals
 
 impl _resolve_write_path(path: str) -> str {
     full = os.path.realpath(resolve_path(path));
+    if full in _SPILL_OWNERS {
+        raise ValueError(f"saved command output is read-only: {path}");
+    }
     sandbox = _sandbox_root();
     if sandbox and not path_inside(sandbox, full, True) {
         raise ValueError(f"path escapes {SANDBOX_ROOT_ENV} ({sandbox}): {path}");
     }
     return full;
+}
+
+impl _spill_readable(full: str) -> bool {
+    owner = _SPILL_OWNERS.get(os.path.realpath(full));
+    if owner is None {
+        return False;
+    }
+    scope = get_tool_workspace();
+    return owner == scope or (not scope and owner not in _ACTIVE_WORKSPACES);
+}
+
+impl _spill_open(owner: str) -> tuple[any, str] {
+    with _EDIT_LOCK {
+        if not _SPILL["dir"] {
+            _SPILL["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="jackal-output-"));
+            atexit.register(_spill_cleanup);
+        }
+        _SPILL["seq"] += 1;
+        path = os.path.join(_SPILL["dir"], f"cmd-{_SPILL['seq']}.log");
+        handle = open(path, "xb");
+        _SPILL_OWNERS[path] = owner;
+    }
+    return (handle, path);
+}
+
+impl _spill_cleanup {
+    if _SPILL["dir"] {
+        shutil.rmtree(_SPILL["dir"], ignore_errors=True);
+    }
+    _SPILL_OWNERS.clear();
+    _SPILL["dir"] = "";
 }
 
 impl _line_hash(line: str) -> str {
@@ -500,9 +543,24 @@ impl _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None,
         start_new_session=True,
         env=_jac_child_env()
     );
-    chunks: list[bytes] = [];
-    state: dict[str, int] = {"size": 0, "dropped": 0, "limit": limit};
-    reader = start_session_thread(_drain_output, (proc.stdout, chunks, state), "jackal-output");
+    owner = get_tool_workspace() or (os.path.realpath(cwd) if cwd else "");
+    tail_cap = max(0, limit // 4);
+    state: dict[str, any] = {
+        "limit": limit,
+        "tail_cap": tail_cap,
+        "buf": bytearray(),
+        "head": b"",
+        "tail": bytearray(),
+        "total": 0,
+        "lines": 0,
+        "ends_nl": False,
+        "written": 0,
+        "file": None,
+        "path": "",
+        "owner": owner,
+        "spilled": False
+    };
+    reader = start_session_thread(_drain_output, (proc.stdout, state), "jackal-output");
     deadline = time.monotonic() + timeout_secs if timeout_secs > 0 else None;
     outcome = "";
     while proc.poll() is None {
@@ -523,37 +581,101 @@ impl _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None,
     } except OSError {}
     join_thread(reader, 2.0);
     proc.stdout.close();
-    text = b"".join(chunks).decode("utf-8", "replace");
-    if state["dropped"] {
-        text += f"\n...[output truncated, {state['dropped']} bytes dropped]";
-    }
+    text = _command_preview(state);
     if not outcome {
         observe_command(cwd or os.getcwd(), cmd, proc.returncode, text);
     }
     return (outcome, proc.returncode, text);
 }
 
-impl _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]) {
-    while True {
-        with released() {
-            data = stream.read1(65536);
+impl _drain_output(stream: any, state: dict[str, any]) {
+    try {
+        while True {
+            with released() {
+                data = stream.read1(65536);
+            }
+            if not data {
+                return;
+            }
+            state["total"] += len(data);
+            state["lines"] += data.count(b"\n");
+            state["ends_nl"] = data.endswith(b"\n");
+            if not state["spilled"] {
+                state["buf"] += data;
+                if len(state["buf"]) <= state["limit"] {
+                    continue;
+                }
+                buf = state["buf"];
+                state["spilled"] = True;
+                state["head"] = bytes(buf[:state["limit"] - state["tail_cap"]]);
+                state["tail"] = bytearray(buf[len(buf) - state["tail_cap"]:]) if state["tail_cap"] else bytearray();
+                state["buf"] = bytearray();
+                try {
+                    opened: tuple[any, str] = _spill_open(state["owner"]);
+                    state["file"] = opened[0];
+                    state["path"] = opened[1];
+                } except OSError {
+                    state["path"] = "";
+                }
+                data = bytes(buf);
+            } elif state["tail_cap"] {
+                cap = state["tail_cap"];
+                if len(data) >= cap {
+                    state["tail"] = data[len(data) - cap:];
+                } else {
+                    tail = bytes(state["tail"]);
+                    state["tail"] = tail[len(data):] + data;
+                }
+            }
+            handle = state["file"];
+            if handle is not None and state["written"] < SPILL_FILE_CAP {
+                piece = data[:SPILL_FILE_CAP - state["written"]];
+                try {
+                    handle.write(piece);
+                    state["written"] += len(piece);
+                } except OSError {
+                    state["file"] = None;
+                    try {
+                        handle.close();
+                    } except OSError {}
+                }
+            }
         }
-        if not data {
-            return;
+    } finally {
+        if state["file"] is not None {
+            state["file"].close();
         }
-        room = max(0, state["limit"] - state["size"]);
-        if room > 0 {
-            chunks.append(data[:room]);
-            state["size"] += min(room, len(data));
-        }
-        state["dropped"] += max(0, len(data) - room);
     }
+}
+
+impl _command_preview(state: dict[str, any]) -> str {
+    if not state["spilled"] {
+        return bytes(state["buf"]).decode("utf-8", "replace");
+    }
+    head = state["head"];
+    tail = bytes(state["tail"]);
+    total = state["total"];
+    omitted = total - len(head) - len(tail);
+    lines = state["lines"] + (0 if state["ends_nl"] else 1);
+    if state["path"] {
+        where = f"full output ({total} bytes, {lines} lines) saved to {state['path']}; read_file it with offset/limit";
+        if state["written"] < total {
+            where += f" (file capped at {state['written']} bytes)";
+        }
+    } else {
+        where = "full output could not be saved";
+    }
+    return (
+        head.decode("utf-8", "replace")
+        + f"\n...[output truncated: {omitted} bytes omitted; {where}]...\n"
+        + tail.decode("utf-8", "replace")
+    );
 }
 
 impl run_command(cmd: str, timeout_secs: int = 120) -> str {
     seconds = timeout_secs if timeout_secs > 0 else 120;
     (outcome, code, text) = _capture_command(
-        cmd, seconds, getattr(_TOOL_SCOPE, "cancel", None), get_tool_workspace() or None, MAX_TOOL_OUTPUT
+        cmd, seconds, getattr(_TOOL_SCOPE, "cancel", None), get_tool_workspace() or None, MAX_TOOL_OUTPUT - 512
     );
     if outcome == "timeout" {
         return f"ERROR: command timed out after {seconds}s";

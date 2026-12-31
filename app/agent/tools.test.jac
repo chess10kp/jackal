@@ -422,3 +422,58 @@ test "workspace blocks traversal, skill exemptions and symlink escapes including
         shutil.rmtree(tmp);
     }
 }
+
+test "huge command output keeps head and failing tail and spills the rest to a scoped file" {
+    tmp = tempfile.mkdtemp();
+    scope = os.path.join(tmp, "scope");
+    other = os.path.join(tmp, "other");
+    os.mkdir(scope);
+    os.mkdir(other);
+    rows = MAX_TOOL_OUTPUT // 3;
+    previous = set_tool_workspace(scope);
+    try {
+        out = run_command(f"yes filler | head -n {rows}; echo 'FATAL: boom' >&2; exit 3");
+        assert out.startswith("exit=3\nfiller\n");
+        assert out.endswith("filler\nFATAL: boom");
+        assert len(out) < MAX_TOOL_OUTPUT + 512;
+        found = re.search(r"saved to (\S+);", out);
+        assert found is not None;
+        path = found.group(1);
+        assert f"{rows + 1} lines" in out;
+        assert read_file(path, rows + 1) == "FATAL: boom";
+        assert read_file(path, 1, 1) == "filler";
+        try {
+            write_file(path, "changed");
+            assert False, "spill file must be read-only";
+        } except ValueError as exc {
+            assert "read-only" in str(exc);
+        }
+        set_tool_workspace(other);
+        try {
+            read_file(path);
+            assert False, "spill leaked into another workspace";
+        } except ValueError as exc {
+            assert "escapes" in str(exc);
+        }
+    } finally {
+        set_tool_workspace(previous);
+        shutil.rmtree(tmp);
+    }
+}
+
+test "plain read truncation carries a continuation offset" {
+    tmp = tempfile.mkdtemp();
+    try {
+        p = os.path.join(tmp, "long.txt");
+        with open(p, "w") as f {
+            f.write("\n".join([str(i) for i in range(1, READ_LINE_CAP + 11)]));
+        }
+        out = read_file(p).split("\n");
+        assert len(out) == READ_LINE_CAP + 1;
+        assert out[-2] == str(READ_LINE_CAP);
+        assert out[-1] == f"... [truncated; continue with offset={READ_LINE_CAP + 1}]";
+        assert read_file(p, READ_LINE_CAP + 1, 1) == str(READ_LINE_CAP + 1);
+    } finally {
+        shutil.rmtree(tmp);
+    }
+}
