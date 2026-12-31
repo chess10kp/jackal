@@ -31,6 +31,20 @@ end with the mock provider.
 
 ### Testing Jackal
 
+After building both binaries, run `python3 scripts/user_stories.py`. CI runs
+these eight scripted workflows in parallel, each in a disposable Git project.
+Pass story names to select a subset, e.g. `bug refactor selective`, or use
+`--jobs 2` to limit concurrency.
+
+`python3 scripts/user_stories.py --live` uses your Codex ChatGPT subscription
+instead of scripted decisions. It requires Linux, bubblewrap and a signed-in
+Codex CLI. Each story allows 16 decisions by default (`--max-calls`).
+Jackal runs without host credentials or external network access; a local
+adapter sends the synthetic project prompts and tool results to Codex.
+Recovery starts with a deliberately stale edit. Long-session recall uses
+40 scripted turns before asking the live model to recall an early fact.
+Live runs consume subscription quota and are not part of CI.
+
 The native Jac runner uses Osprey's terminal emulator. Build it with neojac
 0.8.4 from the repository root. The extension contract requires Node 22 and
 the separate repository guards use Python 3.
