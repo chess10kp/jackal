@@ -49,7 +49,7 @@ graph layers {
     layer agent_runtime {
         """Headless agent and command-line frontend."""
         layer coding {
-            core.session | cli.launch;
+            core.storage | core.session | cli.launch;
         }
         """LLM loop, model catalogs, compaction, session config and subagents."""
         layer llm_runtime {
@@ -74,7 +74,7 @@ graph import {
     edge From_core_primitives: core_primitives --> coding | agent_services | interactive_shell | llm_runtime | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
-    edge From_integration_services: integration_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
+    edge From_integration_services: integration_services --> coding | agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_llm_runtime: llm_runtime --> coding | interactive_shell | session_shell;
     edge From_plugin_routing: plugin_routing --> coding | execution | interactive_shell | llm_runtime | session_shell;
     edge From_runtime_services: runtime_services --> agent_runtime;
@@ -83,6 +83,10 @@ graph import {
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
+    agent.session_entries ++> core.storage { branch_context, encode_session_text, entry_id_of, leaf_id_of, make_header, make_message_entry, read_session_file }
+    agent.sessions_core ++> core.storage { is_valid_session_id }
+    core.storage ++> core.session { ConversationStore }
+    core.storage ++> cli.launch { ConversationStore }
     agent.turn_control ++> core.session { TurnCancel }
     agent.system ++> core.session { SYSTEM_PROMPT }
     agent.tools ++> core.session { default_registry }

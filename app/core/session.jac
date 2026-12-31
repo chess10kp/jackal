@@ -1,5 +1,7 @@
 """A conversation owns its history and accepts one foreground prompt at a time."""
 
+import time;
+
 obj ScriptedReply(Transport) {
     has chunks: list[str] = [];
     override def stream(
@@ -14,8 +16,11 @@ obj CodingSession {
         status: str = "idle",
         failure: str = "",
         retries: int = 2,
+        store: ConversationStore | None = None,
+        durable: bool = False,
         registry: ToolRegistry | None = None,
         max_iters: int = 30;
+    def restore(store: ConversationStore);
     def begin(steer: any = None) -> TurnCancel;
     def cancel -> bool;
     def generate(transport: Transport, emit: any, bridge: any = None) -> str;
