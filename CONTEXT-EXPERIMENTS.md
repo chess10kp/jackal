@@ -2,6 +2,149 @@
 
 Keep research in this repository. `scripts/context_experiments.py` compares paired observations; `app/` owns production policies. No experimental policy is enabled by running an analysis. [Original pilots](CONTEXT-RESEARCH.md) provide hypotheses, not independent validation.
 
+## Phase 0: research design
+
+**Proposed for review, not a run authorization.** Can Jackal reduce cost per
+independently verified repair without materially reducing correctness, holding
+the model fixed? First establish whether we can measure what happens when
+Jackal removes **one observation**. No ranking method or memory store is assumed.
+
+In [E02](#e02-pilot--2026-12-31), the same `layout-loop` evidence returned
+on the first call in all six highest-ranked evictions **and all six full-context
+controls**. A return is not evidence of forgetting. [E02b](#e02b-pilot--2026-12-31)
+changed access *after* eviction, not whether to evict. Its apparent repair
+advantage did not survive the [order check](#post-hoc-check-reverse-execution-order).
+Both pilots, the seven historical tasks and the transcript examples used
+to develop these ideas are development evidence only.
+
+### Questions and decisions
+
+| Question | Change just this | What the answer decides |
+|---|---|---|
+| Importance | Keep one sampled observation vs remove its body once | How much does retaining it change verified success with ordinary tools available? |
+| Prediction | Remove the model's lowest-ranked observation vs the oldest eligible one, freeing the same tokens | Does asking the agent beat recency? Compare frequency, static references and history separately. |
+| Eviction | Run the selected policy vs stock Jackal throughout a task at the same context limit | Does the single-decision result translate to sustained pressure? |
+| Retrieval | After the same eviction, enable automatic restoration vs ordinary reads only | Does bringing evidence back justify the tokens and latency? |
+| Representation | At the same location and token cap, show a structured excerpt vs a raw tail | Does the representation improve repairs, not just preserve more identifiers? |
+| Persistence | Add earlier project experience to current source, instructions and static analysis vs those same inputs alone | Does history add anything beyond the current checkout? |
+
+These are separate comparisons. Start with importance. File visits, exact
+re-reads, returning lines, AST distance and model rankings are observable
+signals, **not labels for importance**. What the model says it values and
+the effect of following its preference are different quantities.
+
+### First study: one decision, two futures
+
+1. **Sample before seeing outcomes.** Start with real repository repairs
+   with a recoverable starting revision, task statement and independent
+   acceptance and regression checks. Group retries, forks, copied sessions
+   and variants of the same underlying bug into one family. Sample one task
+   per family by a recorded seed, regardless of historical success. Report
+   counts screened, grouped, eligible and excluded by reason. The claim
+   covers eligible repairs, not all conversations.
+2. **Freeze a checkpoint.** Use the first pending inference before any edit
+   that meets the selection rule below. Save the exact serialized request,
+   tool schemas, worktree, tool state, versions and remaining budgets. An
+   observation is a call ID and the exact result body the model saw, including
+   clipping. It is not a whole file or the uncapped tool log.
+3. **Select without hindsight.** Consider nonempty results of completed
+   read-only calls before the latest batch. Measure tokens freed by replacing
+   each body individually with `[result evicted]` in the serialized request.
+   Use the largest group with identical positive savings under the pinned
+   tokenizer (ties: earliest first call). Require at least two, then sample
+   one uniformly. No later reads, edits, grades or reference answers enter
+   selection.
+4. **Fork before inference.** Keep the request intact in one branch; replace
+   only that body in the other. Preserve the call, arguments, ID, position
+   and every other message. Randomize which runs first. Start independent
+   isolated continuations with identical model settings, tools, context
+   ceiling and remaining call, output-token and time limits. Allow normal
+   re-reads in both. Do not replay the recorded future or inject a reminder.
+5. **Grade blind.** Apply only the submitted production changes to a fresh
+   base in a separate sandbox. Success means finishing within budget and
+   passing all hidden acceptance and regression checks. Timeout, exhausted
+   budget, invalid submission or an unverified claim without a patch scores
+   zero. A provider outage or broken grader is missing data, not a model loss.
+
+For frozen state `s` and observation `x`, define retention value as
+`U(s,x) = P(pass | keep x at s) − P(pass | evict x at s)` over fresh model
+draws with that recovery contract. Positive means keeping helps; negative
+means eviction helps. This includes the change in prompt length and any
+work needed to recover. It does **not** isolate semantic content, measure
+permanent loss or identify the model's internal beliefs.
+
+Estimate mean retention value across families. One win, tie or loss is not
+a ground-truth label for `x`. A near-zero average can hide useful and harmful
+observations. Test ranking directly on fresh families: `pass(drop lowest) −
+pass(drop oldest)`. Rank the same eligible group from the frozen prefix
+without showing the ranking to the solver. When policies agree, share the
+continuation and count a tie. Report disagreement frequency and charge
+ranking overhead in the full policy trial.
+
+### When to trust the measurement
+
+The numerical margins below are proposals for review, not estimates from
+the pilots. Five percentage points (pp) is one additional repair per 20
+tasks. Require control drift smaller than half that.
+
+| Check | Required evidence | If it fails |
+|---|---|---|
+| Replay integrity | Every restored prefix, including already clipped results, matches byte for byte. Workspace and budget digests match. Only the registered span differs after intervention. | Stop. Fix and recapture affected pairs. |
+| Grader and isolation | For every task the untouched revision fails its target check and the reference passes all checks. Neither solver can see the grader, reference, other branch or future history. | Quarantine the task before assignment. Later leakage invalidates the affected comparison. |
+| A/A | Fork identical requests through both paths. The 95% interval for *second minus first* success lies wholly inside ±2.5 pp. | Investigate ordering, caches and shared state. Identical generated text is not required. |
+| Positive control | On separate fixtures a fresh random value required by a hidden check exists only in one result and cannot be recovered. The lower 95% bound for keeping it exceeds +50 pp. | The setup has not demonstrated sensitivity even to a large known loss. |
+| Negative control | On matched fixtures remove an equally long independent decoy instead, keeping the required value. The 95% interval lies wholly inside ±2.5 pp. | Investigate marker, length and position effects before attributing a difference to information. |
+
+An interval too wide to pass a control is **inconclusive**, not a pass and
+not proof of bias. Never pool synthetic controls with real repairs.
+
+### Analysis and stopping rules
+
+- **Before unsealing:** commit a run manifest with the single primary
+  contrast, population and exclusions, split and artifact hashes, model and
+  tool versions, seed, order schedule, budgets, grading rules, price schedule
+  and analysis. Use disjoint calibration families to size each study for
+  its gate: 10 pp interval width for measurement, at least 80% power at a
+  10 pp gain over a 5 pp hurdle for prediction, and separate calculations
+  for controls and deployment. Fix family counts and a separately approved
+  call and cost ceiling. If infeasible, report that; extra draws on the
+  same bugs cannot replace independent families.
+- **One primary pair per family.** For binary outcomes report all four
+  paired counts. Let `W` and `L` count treatment-only and control-only
+  passes among `N` families, including ties in `N`. Estimate `(W − L) / N`.
+  Form a conservative 95% interval by subtracting the separate 97.5% exact
+  binomial intervals for `W/N` and `L/N` (lower minus upper, upper minus
+  lower). This retains uncertainty even with no discordant pairs. Extra
+  checkpoints, repetitions and order reversals are sensitivity checks only.
+- **No selective retries or early wins.** Log all attempts. For infrastructure
+  failure rerun the whole pair once from its checkpoint within the ceiling;
+  retain the original cost. Bound unresolved pairs as wins and as losses;
+  advance only if both analyses pass. Stop on leakage, unplanned state or
+  model changes, or the ceiling. A changed protocol needs a new holdout.
+- **Report costs and harms.** Alongside success report fresh, cached and
+  generated tokens, tool calls, re-exposure, elapsed time and false success
+  claims per start. Cost per verified repair is total price-equivalent spend
+  for all assigned tasks, including failures, retries and policy inference,
+  divided by verified passes. Charge shared work once per standalone policy.
+  Report retrieval and indexing overhead separately. No passes means no
+  finite cost per repair. Proxy gains alone never justify deployment.
+
+### Phase gates
+
+| Phase | Evidence needed to advance |
+|---|---|
+| 0 · Design | Review the target population, first contrast, margins and stop rules here. Approval of a design does not approve spending. |
+| 1 · Dataset | Publish a de-identified inclusion ledger and family-disjoint calibration and sealed evaluation splits. Keep raw transcripts private. Audit revisions, timestamps, duplicates and withheld solutions; reserve fresh families for each decision. |
+| 2 · Replay | Pass integrity, isolation and grader checks. Demonstrate that an altered cutoff, leaked answer and missing grade are detected rather than scored as ordinary outcomes. |
+| 3 · Measurement | Pass all three live controls before interpreting mean retention value. Require a 95% interval at most 10 pp wide. Precision, not a positive sign, is the gate. |
+| 4 · Prediction | Advance the registered predictor only if the lower 95% bound on its matched gain over recency exceeds 5 pp. If the upper bound is at most 5 pp, reject the proposed gain. Otherwise inconclusive. |
+| 5 · Policy | On untouched tasks under sustained pressure, require a success difference lower bound above −2 pp and a cost-per-repair ratio upper bound below 0.90 vs stock Jackal. Use 95% intervals, resampling paired families for cost; undefined ratios cannot pass. Test retrieval and representation separately before combining them. |
+| 6 · Transfer | Repeat the policy gate against the same policy without history. Only sessions from other task families finished before the target began may supply memory. Freeze the checkout as of that time. Report unseen repositories separately; within-project gains do not establish transfer to new projects. |
+
+If a gate is missed, retain the baseline. A new hypothesis can use the old
+results for development, not confirmation. In particular, a rule already
+in the target checkout is available to **both** arms of a history trial.
+
 ## Run from the checkout root
 
 ```sh
@@ -31,6 +174,9 @@ E01 needs independently labelled long failed outputs, not included in the aggreg
 Missing or multiple recognizable summaries fall back to the tail. This measures retention, not verdict accuracy. Use the [trajectory sampling protocol](CONTEXT-RESEARCH.md#trajectory-sample) for fresh labels; report runner and repository breakdowns before generalizing.
 
 ## Promotion plan
+
+Historical pilot sequence. For new work the [Phase 0 design](#phase-0-research-design)
+sets the order and evidence requirements once approved.
 
 1. Freeze exploratory and held-out issue IDs separately. Start with E01 on fresh logs, E04 on chronological retries with only agent-visible history, E07 on unfamiliar and consistently renamed code. Compare against simple controls before building more policies.
 2. For live trials, reuse `scripts/session_bench.py` for historical task preparation and separate grading trees. Run Jackal in isolated disposable environments; a directory alone is not isolation. Keep grading tests and prior solutions inaccessible. Record model version, revision, policy, seed, timing, token categories, estimated cost, patch and independent verdict. Require a spending ceiling before provider calls.
