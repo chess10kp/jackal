@@ -256,6 +256,52 @@ def patch(work):
     return result.stdout
 
 
+def drive(binary, work, model, key, initial, steps, result, costs, started, gate=None):
+    """Resume at an inference boundary. A gate can project the view or pause before dispatch."""
+    count = len(result['before'])
+    # A mid-repair fork also carries already-windowed results *after* the eviction.
+    # Re-tokenizing their truncation markers can move the cutoff by a newline.
+    frozen_tools = sum(m['role'] == 'tool' for m in initial['messages'])
+    try:
+        with Jackal(binary, work, False) as loop:
+            request = loop.exchange(dict(messages=initial['messages'], iterations=steps))
+            if request != initial:
+                raise RuntimeError('restored request differs from checkpoint')
+            for remaining in range(steps, 0, -1):
+                pause = gate(request) if gate else False
+                if gate or remaining != steps:
+                    result['after'] = observations(request['messages'])[count:]
+                if pause:
+                    return request, remaining
+                directive = (f' You have {remaining-1} more command batches before final submission.'
+                             if remaining > 1 else ' No command batches remain. Submit your assessment now.')
+                seconds = TIME_LIMIT - (time.monotonic() - started)
+                if seconds <= 0:
+                    raise TimeoutError
+                step, cost = model.ask(key, request, SOLVE_PROMPT + directive, ACTION, min(180, seconds))
+                costs.append(cost)
+                commands = step['commands']
+                if not commands:
+                    final = loop.exchange(dict(content=step['answer']))
+                    if final.get('answer') != step['answer']:
+                        raise RuntimeError('incomplete submission')
+                    result.update(status='finished', claim=step['solved'], answer=step['answer'])
+                    break
+                if len(commands) > 4:
+                    result['status'] = 'invalid'
+                    break
+                if remaining == 1:
+                    break
+                request = loop.exchange(tool_packet(commands, count + len(result['after'])))
+                if request.get('event') == 'loop_limit':
+                    break
+                # The native loop sends its full history on every request.
+                project(request, frozen_tools, 2048)
+    except (TimeoutError, subprocess.TimeoutExpired):
+        result['status'] = 'timeout'
+    return None
+
+
 def solve(args, model, job):
     task, point, rep, arm = job
     key = f'{task}-{point}-{rep}-{arm}'
@@ -266,7 +312,7 @@ def solve(args, model, job):
     state = json.loads((args.root / 'states' / task / f'{point}.json').read_text())
     messages, removed = intervention(state, arm, random.Random(f'{SEED}:{key}'))
     before = observations(state['request']['messages'])
-    count = len(before)
+    initial = dict(state['request'], messages=messages)
     costs = []
     result = dict(task=task, checkpoint=point, repetition=rep, arm=arm, before=before, after=[],
                   observations=state['observations'], removed=removed['id'] if removed else None,
@@ -277,40 +323,7 @@ def solve(args, model, job):
         shutil.copytree(base, work / 'a', copy_function=os.link)
         shutil.copytree(base, work / 'b')
         started = time.monotonic()
-        try:
-            with Jackal(args.binary, work / 'b', False) as loop:
-                request = loop.exchange(dict(messages=messages, iterations=state['iterations']))
-                if request != dict(state['request'], messages=messages):
-                    raise RuntimeError('restored request differs from checkpoint')
-                for n in range(state['iterations']):
-                    remaining = state['iterations'] - n
-                    directive = (f' You have {remaining-1} more command batches before final submission.'
-                                 if remaining > 1 else ' No command batches remain. Submit your assessment now.')
-                    seconds = TIME_LIMIT - (time.monotonic() - started)
-                    if seconds <= 0:
-                        raise TimeoutError
-                    step, cost = model.ask(key, request, SOLVE_PROMPT + directive, ACTION, min(180, seconds))
-                    costs.append(cost)
-                    commands = step['commands']
-                    if not commands:
-                        final = loop.exchange(dict(content=step['answer']))
-                        if final.get('answer') != step['answer']:
-                            raise RuntimeError('incomplete submission')
-                        result.update(status='finished', claim=step['solved'], answer=step['answer'])
-                        break
-                    if len(commands) > 4:
-                        result['status'] = 'invalid'
-                        break
-                    if remaining == 1:
-                        break
-                    request = loop.exchange(tool_packet(commands, count + len(result['after'])))
-                    if request.get('event') == 'loop_limit':
-                        break
-                    # Reapply the same projection when the native loop sends its full history.
-                    project(request, count, 2048)
-                    result['after'] = observations(request['messages'])[count:]
-        except (TimeoutError, subprocess.TimeoutExpired):
-            result['status'] = 'timeout'
+        drive(args.binary, work / 'b', model, key, initial, state['iterations'], result, costs, started)
         result.update(seconds=round(time.monotonic()-started, 3), **usage(costs))
         try:
             candidate = patch(work)

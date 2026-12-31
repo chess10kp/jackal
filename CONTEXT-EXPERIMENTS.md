@@ -91,3 +91,55 @@ All 14 controls behaved as expected. [Per-continuation data](scripts/ablation_re
 **What the model called important.** Across consecutive checkpoints, 27 of 29 comparable ID pairs kept their relative order. In full context, top-ranked evidence appeared in later tool arguments before being shown again in 4/42 runs versus 0/42 for the bottom rank. A distinctive line from the top result also reappeared in later tool output in 17/42 runs versus 6/42 for the bottom result, even without eviction. After subtracting this baseline, the extra top-versus-bottom reappearance gap was 11.9 points (task bootstrap −7.1 to 42.9). A matching line doesn't establish intentional retrieval. The proxy uses unique prefix lines of at least 24 characters; six bottom-ranked windows had none. No branch exactly repeated the removed command.
 
 On `layout-loop`, the same source excerpt ranked first at both checkpoints. All six branches assigned to remove the highest-ranked result saw it again on their **first** tool call. All six full-context branches saw it again too. A useful next test is to vary the cost of re-reading independently of rank, on more tasks of intermediate difficulty.
+
+## E02b: does the cost of recovering evidence matter?
+
+Cross the highest and lowest ranked evictions with **cheap** (show new reads normally) and **restricted** (withhold returning evidence). The primary endpoint is the difference in pass-rate effects: `(cheap − restricted) after highest eviction − (cheap − restricted) after lowest eviction`. A positive number favors prioritizing recoverability for high-ranked outputs. Use all task/checkpoint/repetition groups, equal weight per task, a task bootstrap and a two-sided task sign-flip test. Report the subset where the restriction activated separately. Neither arm tests keeping the original output.
+
+Use the frozen E02 investigations and ranks, not the previous repair trajectories. Randomize the 84 new starts and the order of each split (seed 64201). Both access conditions follow one trajectory until an evicted line would return. Immediately before that inference, stop the driver and fork the request, `/work` tree and remaining step and time budgets. Both children start with a fresh `/tmp`. No command replay. If the evidence never returns there is no intervention: publish the same outcome for both conditions, with zero paired difference. The 168 condition records are not 168 independent repairs.
+
+Match complete tool-output lines after removing common search/line-number prefixes and normalizing whitespace. Keep lines of at least 24 characters absent from other prefix outputs and earlier command lines. Apply the filter after windowing, to all post-eviction tool results on every inference. Replace only matched lines with `[line withheld]`; leave other lines, exit status, command arguments and the files themselves alone. A hit need not be an intentional read. Short, paraphrased or transformed text can still get through. This manipulates access to evidence, not a dollar price or a ban on particular commands.
+
+Given `R` from E02 capture and the **same** driver binary:
+
+```sh
+S=$(mktemp -d /var/tmp/jackal-recovery.XXXXXXXX)
+python3 scripts/recovery.py "$R" "$S" --binary app/.jac/bin/ablation --max-calls 1050
+python3 scripts/ablation_grade.py run "$S" --controls --worker neojac-codex
+python3 scripts/ablation_grade.py run "$S" --batches 6 --worker neojac-codex
+python3 scripts/recovery_report.py "$S" --csv "$S/results.csv" > "$S/report.json"
+```
+
+The same isolation, grading and spending precautions apply. The report requires all four conditions, checks fork agreement and visible evidence, and counts the common inference prefix once in aggregate usage. Per-condition usage includes that prefix.
+
+### E02b pilot — 2026-12-31
+
+**Rank predicted which evidence would resurface. It did not reliably predict which evidence would change the repair.** All 14 grading controls validated. [Primary data](scripts/recovery_results.csv): 84 starts, 41 splits and 43 shared outcomes. All 168 condition records finished and were scored (31 passes, 132 failures, five invalid patches). Removing generated Python bytecode and regrading those five separately yielded five failures. No matching lines remained visible under restriction.
+
+| Removed | Access | Passed / 42 | Passed when split | Later matching calls | All tool calls | Mean tokens | Median seconds |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Highest | Cheap | 10 | 7/33 | 35 | 560 | 129,092 | 43.1 |
+| Highest | Restricted | 7 | 4/33 | 67 | 605 | 131,496 | 40.3 |
+| Lowest | Cheap | 7 | 0/8 | 16 | 562 | 128,845 | 42.3 |
+| Lowest | Restricted | 7 | 0/8 | 19 | 569 | 128,053 | 41.7 |
+
+High-ranked evidence returned in 33/42 starts versus 8/42 for low-ranked evidence. Six low-ranked windows had no distinctive lines; even excluding those groups, the counts were 30/36 versus 8/36. “Later matching calls” counts commands returning matching lines **after** the triggering batch, before masking. For the top rank the same number of runs (19 per condition) had further matches, but there were 32 more such calls when the lines were withheld. This is evidence of extra work, not proof of deliberate retrieval.
+
+The primary interaction was **+7.1 percentage points** (task bootstrap 95% interval −7.1 to +28.6; exact sign-flip `p = 1.0`). Four high-rank pairs passed only with cheap recovery, all on `layout-loop`; one passed only under restriction, on `dependency-recovery`. Every low-rank pair tied, and both conditions failed in all eight that actually split. The seven tasks included three with no passes and one with no failures. Without `layout-loop` the interaction was −2.8 points. Don't infer safety of eviction from this small, uneven sample.
+
+### Post-hoc check: reverse execution order
+
+The second branch won all five discordant pairs. We therefore ran both branches again in reverse order for all 37 first-batch forks with an unchanged workspace, using the saved tool messages without executing their commands again. Each continuation got the remaining five decisions and a fresh wall-clock allowance. This is a sensitivity check with fresh model draws, not independent confirmation.
+
+```sh
+python3 scripts/recovery_order.py "$R" "$S" --binary app/.jac/bin/ablation --max-calls 1050
+python3 scripts/ablation_grade.py run "$S/order" --controls --worker neojac-codex
+python3 scripts/ablation_grade.py run "$S/order" --batches 3 --worker neojac-codex
+python3 scripts/recovery_order.py "$R" "$S" --max-calls 1050 --csv "$S/order.csv"
+```
+
+[Order-check data](scripts/recovery_order_results.csv) includes all 74 graded continuations. Re-windowing an already clipped output shifted a newline at the truncation marker in 14 pairs. The runner now preserves restored windows. We kept the original measurements, flagged those 14 mismatches and excluded them plus four other clipped prefixes from the strict comparison. Within each primary fork the two branches shared the same source and cutoff.
+
+Of the 19 untruncated pairs, 18 removed the highest-ranked output. Their cheap versus restricted passes went from **5 vs 1** to **2 vs 2**. The one low-rank pair failed both ways both times. The reversal did not reproduce the advantage; it cannot distinguish sampling noise from order effects. No production policy changed.
+
+The main run used 658 calls ($9.86 API equivalent); reversal used 340 ($5.52). Total: **998 of 1,050** allowed calls on the subscription, excluding the earlier investigation. No paid API fallback.
