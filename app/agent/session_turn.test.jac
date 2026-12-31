@@ -2,7 +2,7 @@ import from agent.system { SYSTEM_PROMPT }
 import from .session_config { clear_history }
 import from .skills { skill_catalog }
 import from .session_state { history }
-import from .plugin_bridge_core { create_bridge }
+import from .plugin_bridge { create_bridge }
 import from .fake_host { register_fake_listener }
 import from agent.system { SYSTEM_PROMPT }
 

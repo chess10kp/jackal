@@ -12,7 +12,7 @@ import from .ext_ui_state {
     ext_ui_snapshot,
     reset_ext_ui
 }
-import from .plugin_bridge_core { create_bridge }
+import from .plugin_bridge { create_bridge }
 import from .plugin_bridge_host { dispose_bridge, ensure_node_host }
 import from .plugin_bridge_extensions { load_extension_path }
 import from .plugin_bridge_hooks { fire_hook }
