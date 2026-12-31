@@ -253,7 +253,9 @@ graph import {
     agent.llm_transport ++> agent.compaction { make_transport }
     include agent.llm ++> agent.session { Transport, react_loop, make_transport, make_ext_transport, TurnCancel, provider_for, credential_error }
     agent.llm ++> agent.session_config { provider_for, credential_error }
-    agent.llm ++> agent.session_turn { react_loop, make_transport, make_ext_transport, TurnCancel }
+    core.session ++> agent.session_turn { CodingSession }
+    core.storage ++> agent.session_turn { ConversationStore, stable_message }
+    agent.llm ++> agent.session_turn { make_transport, make_ext_transport }
     agent.llm ++> tui.overlay { PROVIDER_ROUTES, catalog_models, routed_model_id, provider_for, route_available }
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
@@ -358,13 +360,13 @@ graph import {
     agent.registry ++> agent.session_config { ToolRegistry, register_native, unregister, get_tool }
     agent.registry ++> agent.session_lifecycle { get_tool }
     agent.registry ++> agent.tools { ToolRegistry, create_registry, register_native_spec }
-    include agent.session ++> tui.commands { clear_history, get_history, restore_history, session_action, list_commands, run_command, list_extension_shortcuts, run_extension_shortcut, plugins, new_session_id, set_model, get_model, cancel_active_turn, compact_now, set_current_session_id, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs }
+    include agent.session ++> tui.commands { clear_history, get_history, restore_history, recover_interrupted, session_action, list_commands, run_command, list_extension_shortcuts, run_extension_shortcut, plugins, new_session_id, set_model, get_model, cancel_active_turn, compact_now, set_current_session_id, mcp_restart, mcp_restart_failed, mcp_prompt, mcp_resources, mcp_configured_specs }
     agent.session ++> tui.core { get_model }
     agent.session ++> tui.harness { restore_model, clear_history }
     agent.session ++> tui.input { cancel_active_turn, list_extension_shortcuts, run_extension_shortcut }
     agent.session ++> tui.overlay { get_model, model_preferences }
     agent.session ++> tui.picker_actions { get_history, restore_history, get_model }
-    agent.session ++> tui.runtime { run_turn, cancel_active_turn }
+    agent.session ++> tui.runtime { admit_turn, run_turn, cancel_active_turn }
     agent.session ++> tui.shell { session_boot, get_model, drain_mcp_notices, session_dispose }
     agent.session_state ++> tui.runtime { enqueue_turn_input, take_next_input, clear_turn_inputs }
     agent.session ++> ui.keybinding_probe { plugins, list_extension_shortcuts, run_extension_shortcut }
@@ -387,7 +389,7 @@ graph import {
     include agent.session_state ++> agent.session_config { history, model, thinking_level, plugins, _model_prefs, _model_prefs_loaded, set_model_state, get_model_state, set_thinking_level_state, get_thinking_level_state, adopt_model_prefs, set_max_turns_state, get_max_turns_state }
     agent.session_state ++> agent.session_lifecycle { plugins, clear_turn_inputs }
     agent.session_state ++> agent.session_turn { history, show_stats, plugins, _t0, _n_tools, reset_turn_stats, bump_tool_count, get_model_state, get_thinking_level_state, take_steering, get_max_turns_state }
-    include agent.session_turn ++> agent.session { render_event, relay_tool_hooks, run_turn, _apply_extension_traffic, compact_now }
+    include agent.session_turn ++> agent.session { render_event, relay_tool_hooks, admit_turn, run_turn, recover_interrupted, _apply_extension_traffic, compact_now }
     include agent.sessions ++> agent.session { save_session, list_sessions, latest_session_id, get_session_record, export_session, new_session_id, is_valid_session_id }
     agent.sessions ++> agent.session_commands { new_session_id, session_tree_command }
     agent.sessions ++> agent.session_turn { save_session, new_session_id, is_valid_session_id }

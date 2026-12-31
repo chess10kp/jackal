@@ -14,4 +14,9 @@ def _maybe_auto_compact(bridge: PluginBridge | None);
 def compact_now -> str;
 def _ensure_system_prompt;
 
-def run_turn(message: str, on_event: any = render_event, max_iters: int = 0) -> str;
+def _turn_store -> ConversationStore | None;
+def recover_interrupted;
+def admit_turn(max_iters: int = 0) -> CodingSession;
+def run_turn(
+    message: str, on_event: any = render_event, max_iters: int = 0, session: CodingSession | None = None
+) -> str;
