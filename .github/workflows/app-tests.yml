@@ -44,6 +44,7 @@ jobs:
         run: |
           (cd app && neojac build jackal_cli -o .jac/bin/jackal_cli --release)
           python3 scripts/core-acceptance.py app/.jac/bin/jackal_cli
+          python3 scripts/user_stories.py
       - name: Extension contract and interactive scenarios
         run: |
           (cd app && neojac build test_jackal -o .jac/bin/test-jackal --release)
