@@ -57,7 +57,7 @@ graph layers {
         }
         """Live terminal shell: input, overlays, slash commands and harness."""
         layer interactive_shell {
-            e2e.runner | tui.context | tui.overlay | tui.picker_actions | tui.commands | tui.input | tui.shell | tui.harness | tui.launch;
+            e2e.ablation | e2e.runner | tui.context | tui.overlay | tui.picker_actions | tui.commands | tui.input | tui.shell | tui.harness | tui.launch;
         }
     }
 }
@@ -393,6 +393,10 @@ graph import {
     agent.tools ++> agent.session_turn { default_registry }
     agent.tools ++> agent.skills { set_skill_read_allowlist }
     agent.web_tools ++> agent.tools { _web_search_tool, _web_fetch_tool }
+    agent.llm ++> e2e.ablation { Transport, react_loop }
+    agent.tools ++> e2e.ablation { tool_specs }
+    agent.system ++> e2e.ablation { SYSTEM_PROMPT }
+    agent.sync ++> e2e.ablation { released }
     agent.sync ++> e2e.driver { released }
     agent.sync ++> e2e.runner { released }
     agent.sync ++> e2e.scenarios { released }
@@ -472,4 +476,6 @@ graph spaces {
     app jackal { run tui; }
     space tests: native { entry e2e.runner; }
     app test_jackal { run tests; }
+    space ablation_driver: native { entry e2e.ablation; }
+    app ablation { run ablation_driver; }
 }
