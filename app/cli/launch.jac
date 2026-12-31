@@ -1,5 +1,6 @@
 """Run one prompt without a terminal."""
 
+import os;
 import sys;
 import json;
 

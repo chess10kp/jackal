@@ -1,3 +1,6 @@
+import tempfile;
+import shutil;
+
 test "two sessions interleave without sharing history or accepting nested turns" {
     first = CodingSession();
     second = CodingSession();
@@ -64,4 +67,28 @@ test "cancellation preserves only delivered text and excludes late chunks" {
     assert s.messages[-1]["stopReason"] == "interrupted";
     assert s.messages[-1]["content"] == "first";
     assert s.active is None;
+}
+
+test "recovered and exhausted attempts remain visible without replay" {
+    cwd = tempfile.mkdtemp();
+    try {
+        store = ConversationStore(cwd=cwd, sid="sess_84");
+        store.save([{"role": "user", "content": "original"}]);
+        store.checkpoint("partial");
+        s = CodingSession(retries=0);
+        s.restore(store);
+        assert s.active is None and s.messages[-1]["stopReason"] == "interrupted";
+        assert store.recover() == "";
+        def observe(kind: str, data: dict[str, any]) {
+            if kind == "chunk" {
+                assert store.recover() == "discard";
+            }
+        }
+        s.prompt("next", RetryReply() as Transport, observe);
+        saved = store.load();
+        assert saved[-1]["stopReason"] == "failed" and saved[-1]["content"] == "discard";
+        assert saved[1]["content"] == "partial" and saved[1]["stopReason"] == "interrupted";
+    } finally {
+        shutil.rmtree(cwd);
+    }
 }

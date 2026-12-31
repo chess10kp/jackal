@@ -6,6 +6,22 @@ impl ScriptedReply.stream(
     }
 }
 
+impl CodingSession.restore(store: ConversationStore) {
+    if self.active is not None or self.messages {
+        raise ValueError("restore requires an empty session");
+    }
+    history = store.load();
+    interrupted = store.recover();
+    if interrupted {
+        history.append({"role": "assistant", "content": interrupted, "stopReason": "interrupted"});
+        store.save(history);
+    }
+    self.messages.append({"role": "system", "content": SYSTEM_PROMPT});
+    self.messages.extend(history);
+    self.store = store;
+    self.durable = True;
+}
+
 impl CodingSession.begin(steer: any = None) -> TurnCancel {
     if self.active is not None {
         raise ValueError("a turn is already active");
@@ -34,6 +50,12 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
     }
     self.status = "streaming";
     partial: list[str] = [];
+    context: list[dict[str, any]] = [
+        msg for msg in self.messages if msg.get("stopReason") not in ("interrupted", "failed")
+    ];
+    start = len(context);
+    store = self.store;
+    next_save: list[float] = [0.0];
     def receive(kind: str, data: dict[str, any]) {
         if self.active is not token or self.status in ("failed", "interrupted", "completed") {
             return;
@@ -42,22 +64,32 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
         if kind == "chunk" {
             self.status = "streaming";
             partial.append(str(data["content"]));
+            if store is not None and time.monotonic() >= next_save[0] {
+                store.checkpoint("".join(partial));
+                next_save[0] = time.monotonic() + 1.0;
+            }
         } elif kind == "retry" {
             self.status = "retrying";
             partial.clear();
+            if store is not None {
+                store.clear_checkpoint();
+                next_save[0] = 0.0;
+            }
         } elif kind == "tool_call" {
             self.status = "tools";
             partial.clear();
+            if store is not None {
+                store.clear_checkpoint();
+                next_save[0] = 0.0;
+            }
+        } elif kind == "tool_result" and self.durable and store is not None {
+            store.save(self.messages[1:] + context[start:]);
         } elif kind in ("error", "cancelled", "loop_limit") {
             self.status = "interrupted" if kind == "cancelled" else "failed";
             self.failure = str(data.get("message", "cancelled" if kind == "cancelled" else "iteration limit reached"));
         }
         emit(kind, data);
     }
-    context: list[dict[str, any]] = [
-        msg for msg in self.messages if msg.get("stopReason") not in ("interrupted", "failed")
-    ];
-    start = len(context);
     try {
         answer = react_loop(
             context, [], transport, receive, max_iters=self.max_iters, reg=self.registry,
@@ -89,7 +121,17 @@ impl CodingSession.prompt(text: str, transport: Transport, emit: any) -> str {
             self.messages.append({"role": "system", "content": SYSTEM_PROMPT});
         }
         self.messages.append({"role": "user", "content": text});
-        return self.generate(transport, emit);
+        store = self.store;
+        if self.durable and store is not None {
+            store.save(self.messages[1:]);
+        }
+        try {
+            return self.generate(transport, emit);
+        } finally {
+            if self.durable and store is not None {
+                store.save(self.messages[1:]);
+            }
+        }
     } finally {
         self.active = None;
     }

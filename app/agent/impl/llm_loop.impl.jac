@@ -371,8 +371,8 @@ impl _record_tool_group(
             rg = bridge.gate_tool_result(name, p["args"], safe_result);
             safe_result = str(rg.get("result", safe_result));
         }
-        on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
         messages.append({"role": "tool", "tool_call_id": call_id, "content": safe_result});
+        on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
         if gate["blocked"] and gate["terminate"] {
             on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
         }

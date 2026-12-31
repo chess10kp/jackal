@@ -5,12 +5,16 @@ impl print_event(kind: str, data: dict[str, any]) {
 }
 
 impl main -> int {
-    if len(sys.argv) != 4 or sys.argv[1] not in ("--script", "--model") {
-        print("Usage: jackal_cli (--script JSON_CHUNKS | --model MODEL) PROMPT", file=sys.stderr);
+    if len(sys.argv) not in (4, 6) or sys.argv[1] not in ("--script", "--model")
+    or (len(sys.argv) == 6 and sys.argv[3] != "--session") {
+        print("Usage: jackal_cli (--script JSON_CHUNKS | --model MODEL) [--session sess_123] PROMPT", file=sys.stderr);
         return 2;
     }
     try {
         session = CodingSession();
+        if len(sys.argv) == 6 {
+            session.restore(ConversationStore(cwd=os.getcwd(), sid=sys.argv[4]));
+        }
         if sys.argv[1] == "--model" {
             hydrate_auth_environment();
             model = sys.argv[2];
@@ -19,7 +23,7 @@ impl main -> int {
                 raise ValueError(error);
             }
             transport = make_transport(model);
-            answer = session.prompt(sys.argv[3], transport, print_event);
+            answer = session.prompt(sys.argv[-1], transport, print_event);
             if session.failure {
                 print(session.failure, file=sys.stderr);
                 return 1;
@@ -39,7 +43,7 @@ impl main -> int {
             chunks.append(str(chunk));
         }
         provider = ScriptedReply(chunks=chunks);
-        print(session.prompt(sys.argv[3], provider as Transport, print_event));
+        print(session.prompt(sys.argv[-1], provider as Transport, print_event));
         return 0;
     } except ValueError as e {
         print(str(e), file=sys.stderr);
