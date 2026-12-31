@@ -22,10 +22,15 @@ impl _apply_resize(app: LiveShell, columns: int, rows: int) {
 
 impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = "") {
     payload = model_text or user_text;
+    session = admit_turn();
     _push_turn(app, "user", user_text);
     app.phase = "streaming";
     app.turn_started = time.time();
-    app.stream_full = "";
+    app.stream_parts.clear();
+    app.painted_parts = 0;
+    app.next_stream_paint = 0.0;
+    app.turn_outcome = "";
+    app.turn_shown = False;
     app.next_spin = time.monotonic() + 0.08;
     q = queue.Queue();
     app.evq = q;
@@ -37,7 +42,7 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
     }
     def worker_main {
         try {
-            answer = run_turn(payload, collector);
+            answer = run_turn(payload, collector, session=session);
             q.put(("__done__", {"answer": str(answer)}));
         } except Exception as e {
             try {
@@ -50,12 +55,37 @@ impl _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = ""
     app.worker = start_session_thread(worker_main, (), "jackal-turn");
 }
 
-impl _finish_stream(app: LiveShell, final_body: str) {
-    body = final_body or app.stream_full;
-    if not body.strip() {
-        body = "(no response)";
+impl _seal_segment(app: LiveShell, marker: str = "") {
+    text = "".join(app.stream_parts).rstrip();
+    if app.stream_msg_id {
+        if text.strip() {
+            body = text + ("\n" + marker if marker else "");
+            _finish_turn(app, app.stream_msg_id, "assistant", body);
+            app.turn_shown = True;
+        } else {
+            app.messages = [m for m in app.messages if m.message_id != app.stream_msg_id];
+            _commit_messages(app);
+        }
     }
-    _finish_turn(app, app.stream_msg_id, "assistant", body.rstrip());
+    app.stream_parts.clear();
+    app.painted_parts = 0;
+    app.stream_msg_id = "";
+}
+
+impl _finish_stream(app: LiveShell, final_body: str) {
+    if app.turn_outcome {
+        _seal_segment(app, "[" + app.turn_outcome + "]");
+    } elif app.stream_parts {
+        _seal_segment(app);
+    } else {
+        _seal_segment(app);
+        answer = final_body.strip();
+        if answer {
+            _push_turn(app, "assistant", final_body.rstrip());
+        } elif not app.turn_shown {
+            _push_turn(app, "assistant", "(no response)");
+        }
+    }
     app.phase = "ready";
     app.turn_started = 0.0;
     app.worker = None;
@@ -75,7 +105,6 @@ impl _tick_stream(app: LiveShell) {
     }
     deadline = now + 0.005;
     drained = False;
-    chunks_pending: bool = False;
     while not drained or time.monotonic() < deadline {
         try {
             item: any = app.evq.get_nowait();
@@ -86,46 +115,51 @@ impl _tick_stream(app: LiveShell) {
         data: any = item[1];
         drained = True;
         if kind == "chunk" {
-            app.stream_full = app.stream_full + str(data.get("content", ""));
-            chunks_pending = True;
+            if not app.stream_msg_id {
+                app.stream_msg_id = _push_turn(app, "assistant", "");
+            }
+            app.stream_parts.append(str(data.get("content", "")));
         } elif kind == "tool_call" {
+            _seal_segment(app);
             args: any = data.get("args", {});
             summary = format_tool_call(
                 str(data.get("tool", "")), args if isinstance(args, dict) else {}
             );
             app.tool_msg_id = _push_turn(app, "tool", summary);
         } elif kind == "tool_result" {
+            _seal_segment(app);
             _push_turn(
                 app, "tool", format_tool_result(tool_result_preview(str(data.get("result", ""))))
             );
         } elif kind == "retry" {
+            app.stream_parts.clear();
+            _seal_segment(app);
             note = "retry "
                 + str(data.get("attempt", "?"))
                 + "/"
                 + str(data.get("max_retries", "?"));
             _push_turn(
-                app, "tool", "retry  " + note + "\n        " + str(data.get("message", ""))[:120]
+                app, "tool", note + "\n        " + str(data.get("message", ""))[:120]
             );
         } elif kind == "steering" {
             if app.queued_steer > 0 {
                 app.queued_steer -= 1;
             }
-            if app.stream_full.strip() {
-                _finish_turn(app, app.stream_msg_id, "assistant", app.stream_full.rstrip());
-            } else {
-                app.messages = [m for m in app.messages if m.message_id != app.stream_msg_id];
-                _commit_messages(app);
-            }
+            _seal_segment(app);
             _push_turn(app, "user", str(data.get("text", "")));
-            app.stream_full = "";
-            chunks_pending = False;
-            app.stream_msg_id = _push_turn(app, "assistant", "");
         } elif kind == "cancelled" {
             _clear_queued_inputs(app);
-            app.stream_full = app.stream_full + "\n[cancelled]";
-            _finish_stream(app, app.stream_full);
-            return;
+            if not app.turn_outcome {
+                app.turn_outcome = "cancelled";
+                had_text = bool(app.stream_parts);
+                _seal_segment(app, "[cancelled]");
+                if not had_text {
+                    _push_turn(app, "tool", "cancelled");
+                }
+            }
         } elif kind == "loop_limit" {
+            app.turn_outcome = "failed";
+            _clear_queued_inputs(app);
             _push_turn(app, "tool", "stop  iteration limit reached");
         } elif kind == "extensions" {
             label = str(data.get("label", ""));
@@ -151,19 +185,25 @@ impl _tick_stream(app: LiveShell) {
             );
         } elif kind == "error" {
             msg = str(data.get("message", "unknown error"));
-            _finish_stream(app, "ERROR: " + msg[:400]);
+            if not app.turn_outcome {
+                app.turn_outcome = "failed";
+            }
+            _seal_segment(app, "[failed]");
+            _push_turn(app, "assistant", "ERROR: " + msg[:400]);
             _clear_queued_inputs(app);
-            return;
         } elif kind == "__done__" {
+            outcome = app.turn_outcome;
             _finish_stream(app, str(data.get("answer", "")));
-            _start_next_queued(app);
+            if not outcome {
+                _start_next_queued(app);
+            }
             return;
         }
     }
-    if chunks_pending {
-        _rewrite_turn(app, app.stream_msg_id, "assistant", app.stream_full);
-    }
-    if drained {
+    if len(app.stream_parts) > app.painted_parts and now >= app.next_stream_paint {
+        _rewrite_turn(app, app.stream_msg_id, "assistant", "".join(app.stream_parts));
+        app.painted_parts = len(app.stream_parts);
+        app.next_stream_paint = now + 1.0 / 30.0;
         app.dirty = True;
     }
 }

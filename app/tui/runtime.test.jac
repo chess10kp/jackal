@@ -11,7 +11,7 @@ def _fake_turn(h: any) -> any {
     h.app.phase = "streaming";
     h.app.turn_started = time.time();
     h.app.evq = q;
-    h.app.stream_full = "";
+    h.app.stream_parts.clear();
     h.app.stream_msg_id = _push_turn(h.app, "assistant", "");
     return q;
 }
@@ -108,9 +108,19 @@ test "cancelling the turn drops queued input and starts nothing" {
         h.wait_for("dropped 2 queued messages");
         assert h.app.queued_steer == 0 and h.app.queued_follow == 0;
         assert take_next_input() == "";
+        q.put(("chunk", {"content": "half written"}));
         q.put(("cancelled", {}));
         h.step(2);
+        assert h.app.phase == "streaming";
+        assert h.app.evq is not None;
+        assert "[cancelled]" in h.screen(), h.screen();
+        q.put(("__done__", {"answer": ""}));
+        h.step(2);
         assert h.app.phase == "ready";
+        assert h.app.worker is None and h.app.evq is None;
+        txt = h.screen();
+        assert txt.count("half written") == 1, txt;
+        assert "(no response)" not in txt, txt;
         assert h.calls() == [];
     } finally {
         clear_turn_inputs();
@@ -160,6 +170,100 @@ test "background job events render live without starting a turn while streaming"
         h.step(2);
     } finally {
         shutdown_jobs();
+        h.close();
+    }
+}
+
+test "assistant text before tools and after results renders in order without duplication" {
+    clear_turn_inputs();
+    h = open_tui();
+    try {
+        q = _fake_turn(h);
+        q.put(("chunk", {"content": "let me look first"}));
+        h.step(2);
+        q.put(("tool_call", {"tool": "read", "args": {"path": "zeta_file.txt"}}));
+        q.put(("tool_result", {"result": "zeta contents"}));
+        q.put(("chunk", {"content": "final summary here"}));
+        h.wait_for("final summary here");
+        txt = h.screen();
+        assert txt.index("let me look first") < txt.index("zeta_file.txt") < txt.index("final summary here"), txt;
+        q.put(("__done__", {"answer": "final summary here"}));
+        h.step(2);
+        assert h.app.phase == "ready";
+        txt = h.screen();
+        assert txt.count("final summary here") == 1, txt;
+        assert txt.count("let me look first") == 1, txt;
+        assert txt.index("zeta_file.txt") < txt.index("final summary here"), txt;
+        assert "(no response)" not in txt, txt;
+    } finally {
+        clear_turn_inputs();
+        h.close();
+    }
+}
+
+test "retry discards the failed partial and streams the new attempt alone" {
+    clear_turn_inputs();
+    h = open_tui();
+    try {
+        q = _fake_turn(h);
+        q.put(("chunk", {"content": "broken attempt"}));
+        q.put(("retry", {"attempt": 1, "max_retries": 3, "message": "overloaded"}));
+        q.put(("chunk", {"content": "clean attempt"}));
+        h.wait_for("clean attempt");
+        txt = h.screen();
+        assert "retry 1/3" in txt, txt;
+        assert "broken attempt" not in txt, txt;
+        assert txt.index("retry 1/3") < txt.index("clean attempt"), txt;
+        q.put(("__done__", {"answer": "clean attempt"}));
+        h.step(2);
+        assert h.app.phase == "ready";
+        assert h.screen().count("clean attempt") == 1, h.screen();
+    } finally {
+        clear_turn_inputs();
+        h.close();
+    }
+}
+
+test "error keeps the turn busy until done and does not start queued input" {
+    clear_turn_inputs();
+    h = open_tui(script=[{"text": "should not run"}]);
+    try {
+        q = _fake_turn(h);
+        h.paste("later work");
+        h.term.send_input("\x1b\r");
+        h.step(2);
+        h.wait_for("queued follow-up  later work", 1.0);
+        q.put(("chunk", {"content": "partial before failure"}));
+        q.put(("error", {"message": "provider exploded"}));
+        h.wait_for("ERROR: provider exploded");
+        assert h.app.phase == "streaming";
+        assert "[failed]" in h.screen(), h.screen();
+        assert h.app.queued_follow == 0;
+        q.put(("__done__", {"answer": ""}));
+        h.step(3);
+        assert h.app.phase == "ready";
+        assert h.app.worker is None;
+        txt = h.screen();
+        assert txt.count("partial before failure") == 1, txt;
+        assert "(no response)" not in txt and "should not run" not in txt, txt;
+        assert h.calls() == [];
+    } finally {
+        clear_turn_inputs();
+        h.close();
+    }
+}
+
+test "done answer without streamed chunks is shown once" {
+    clear_turn_inputs();
+    h = open_tui();
+    try {
+        q = _fake_turn(h);
+        q.put(("__done__", {"answer": "only via done"}));
+        h.step(2);
+        assert h.app.phase == "ready";
+        assert h.screen().count("only via done") == 1, h.screen();
+    } finally {
+        clear_turn_inputs();
         h.close();
     }
 }

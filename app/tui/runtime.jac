@@ -10,6 +10,8 @@ def _begin_assistant_reply(app: LiveShell, user_text: str, model_text: str = "")
 
 def _finish_stream(app: LiveShell, final_body: str);
 
+def _seal_segment(app: LiveShell, marker: str = "");
+
 def _tick_stream(app: LiveShell);
 
 def _interrupt_turn(app: LiveShell);

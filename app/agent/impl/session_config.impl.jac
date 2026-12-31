@@ -1220,7 +1220,7 @@ impl wait_mcp_ready(timeout_s: float = -1.0) -> bool {
         if not pending {
             return True;
         }
-        if time.time() >= deadline {
+        if time.time() >= deadline or (plugins.active_cancel is not None and plugins.active_cancel.cancelled) {
             return False;
         }
         pause(0.05);
