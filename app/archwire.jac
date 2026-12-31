@@ -69,7 +69,7 @@ graph layers {
 
 graph import {
     edge From_agent_services: agent_services --> coding | execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
-    edge From_execution: execution --> llm_runtime | session_shell;
+    edge From_execution: execution --> coding | llm_runtime | session_shell;
     edge From_preferences: preferences --> core_services | integration_services | core_primitives | support_services | services_and_tests | shell_integrations | agent_services | plugin_routing | execution | llm_runtime | session_shell | interactive_shell;
     edge From_core_primitives: core_primitives --> coding | agent_services | interactive_shell | llm_runtime | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
@@ -83,6 +83,7 @@ graph import {
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
+    agent.turn_control ++> core.session { TurnCancel }
     agent.system ++> core.session { SYSTEM_PROMPT }
     agent.tools ++> core.session { default_registry }
     agent.registry ++> core.session { ToolRegistry }

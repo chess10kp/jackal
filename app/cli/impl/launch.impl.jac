@@ -1,7 +1,6 @@
 impl print_event(kind: str, data: dict[str, any]) {
-    if kind == "chunk" {
-        sys.stdout.write(str(data["content"]));
-        sys.stdout.flush();
+    if kind == "retry" {
+        print("Retrying: " + str(data["message"]), file=sys.stderr);
     }
 }
 
@@ -20,8 +19,12 @@ impl main -> int {
                 raise ValueError(error);
             }
             transport = make_transport(model);
-            session.prompt(sys.argv[3], transport, print_event);
-            print("");
+            answer = session.prompt(sys.argv[3], transport, print_event);
+            if session.failure {
+                print(session.failure, file=sys.stderr);
+                return 1;
+            }
+            print(answer);
             return 0;
         }
         raw: any = json.loads(sys.argv[2]);
@@ -36,8 +39,7 @@ impl main -> int {
             chunks.append(str(chunk));
         }
         provider = ScriptedReply(chunks=chunks);
-        session.prompt(sys.argv[3], provider as Transport, print_event);
-        print("");
+        print(session.prompt(sys.argv[3], provider as Transport, print_event));
         return 0;
     } except ValueError as e {
         print(str(e), file=sys.stderr);

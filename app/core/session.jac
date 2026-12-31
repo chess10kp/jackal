@@ -9,8 +9,15 @@ obj ScriptedReply(Transport) {
 
 obj CodingSession {
     has messages: list[dict[str, any]] = [],
-        busy: bool = False,
+        active: TurnCancel | None = None,
+        serial: int = 0,
+        status: str = "idle",
+        failure: str = "",
+        retries: int = 2,
         registry: ToolRegistry | None = None,
         max_iters: int = 30;
+    def begin(steer: any = None) -> TurnCancel;
+    def cancel -> bool;
+    def generate(transport: Transport, emit: any, bridge: any = None) -> str;
     def prompt(text: str, transport: Transport, emit: any) -> str;
 }

@@ -6,11 +6,81 @@ impl ScriptedReply.stream(
     }
 }
 
-impl CodingSession.prompt(text: str, transport: Transport, emit: any) -> str {
-    if self.busy {
+impl CodingSession.begin(steer: any = None) -> TurnCancel {
+    if self.active is not None {
         raise ValueError("a turn is already active");
     }
-    self.busy = True;
+    self.serial += 1;
+    token = TurnCancel(turn_id=str(self.serial), steer=steer);
+    self.active = token;
+    self.failure = "";
+    self.status = "starting";
+    return token;
+}
+
+impl CodingSession.cancel -> bool {
+    token = self.active;
+    if token is None or token.cancelled {
+        return False;
+    }
+    token.cancelled = True;
+    return True;
+}
+
+impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None) -> str {
+    token = self.active;
+    if token is None or self.status != "starting" {
+        raise ValueError("no pending turn");
+    }
+    self.status = "streaming";
+    partial: list[str] = [];
+    def receive(kind: str, data: dict[str, any]) {
+        if self.active is not token or self.status in ("failed", "interrupted", "completed") {
+            return;
+        }
+        data["turn_id"] = token.turn_id;
+        if kind == "chunk" {
+            self.status = "streaming";
+            partial.append(str(data["content"]));
+        } elif kind == "retry" {
+            self.status = "retrying";
+            partial.clear();
+        } elif kind == "tool_call" {
+            self.status = "tools";
+            partial.clear();
+        } elif kind in ("error", "cancelled", "loop_limit") {
+            self.status = "interrupted" if kind == "cancelled" else "failed";
+            self.failure = str(data.get("message", "cancelled" if kind == "cancelled" else "iteration limit reached"));
+        }
+        emit(kind, data);
+    }
+    context: list[dict[str, any]] = [
+        msg for msg in self.messages if msg.get("stopReason") not in ("interrupted", "failed")
+    ];
+    start = len(context);
+    try {
+        answer = react_loop(
+            context, [], transport, receive, max_iters=self.max_iters, reg=self.registry,
+            bridge=bridge, max_retries=self.retries, cancel=token
+        );
+        if not self.failure {
+            self.status = "completed";
+        }
+        return answer;
+    } finally {
+        for i in range(start, len(context)) {
+            self.messages.append(context[i]);
+        }
+        if self.status in ("interrupted", "failed") and partial {
+            self.messages.append({
+                "role": "assistant", "content": "".join(partial), "stopReason": self.status
+            });
+        }
+    }
+}
+
+impl CodingSession.prompt(text: str, transport: Transport, emit: any) -> str {
+    self.begin();
     try {
         if self.registry is None {
             self.registry = default_registry();
@@ -19,10 +89,8 @@ impl CodingSession.prompt(text: str, transport: Transport, emit: any) -> str {
             self.messages.append({"role": "system", "content": SYSTEM_PROMPT});
         }
         self.messages.append({"role": "user", "content": text});
-        return react_loop(
-            self.messages, [], transport, emit, max_iters=self.max_iters, reg=self.registry
-        );
+        return self.generate(transport, emit);
     } finally {
-        self.busy = False;
+        self.active = None;
     }
 }
