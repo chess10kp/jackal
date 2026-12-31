@@ -11,8 +11,13 @@ import fnmatch;
 import re;
 import hashlib;
 import threading;
+import atexit;
 def _kill_group(proc: any);
-def _drain_output(stream: any, chunks: list[bytes], state: dict[str, int]);
+def _drain_output(stream: any, state: dict[str, any]);
+def _spill_open(owner: str) -> tuple[any, str];
+def _spill_cleanup;
+def _spill_readable(full: str) -> bool;
+def _command_preview(state: dict[str, any]) -> str;
 def _capture_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None, limit: int) -> tuple[str, int, str];
 
 glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
@@ -24,7 +29,10 @@ glob MAX_TOOL_OUTPUT: int = MAX_TOOL_RESULT,
      SANDBOX_ROOT_ENV: str = "JACKAL_SANDBOX_ROOT",
      user_bash_fire: Callable[[str, str], None] | None = None,
      SKILL_READ_FILES: list[str] = [],
-     SKILL_READ_ROOTS: list[str] = [];
+     SKILL_READ_ROOTS: list[str] = [],
+     SPILL_FILE_CAP: int = 256_000_000,
+     _SPILL: dict[str, any] = {"dir": "", "seq": 0},
+     _SPILL_OWNERS: dict[str, str] = {};
 
 def set_skill_read_allowlist(files: list[str], roots: list[str]);
 

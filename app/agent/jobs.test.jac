@@ -1,9 +1,10 @@
+import os;
 import json;
 import time;
+import shutil;
+import tempfile;
 import threading;
 import from .sync { released, pause }
-import from .session_state { plugins }
-import from .session_lifecycle { _job_action }
 
 obj _Gate {
     has event: any = None,
@@ -133,35 +134,77 @@ test "pruning preserves only uncollected notices in delivery order" {
     shutdown_jobs();
 }
 
-test "job tool timeout and foreground cancellation leave the background result deliverable" {
+test "wait timeout and foreground cancellation leave the background result deliverable" {
     shutdown_jobs();
     gate = _gate();
-    prior = plugins.active_cancel;
     token = TurnCancel();
-    plugins.active_cancel = token;
     try {
         jid = submit_job("agent", gate.work, True);
         assert _started(gate);
-        args: dict[str, any] = {"action": "wait", "job_id": jid, "timeout_secs": 0.01};
-        view = json.loads(_job_action(args));
+        view = json.loads(wait_job(jid, 0.01, token));
         assert view["timed_out"] and view["status"] == "running";
         def interrupt {
             pause(0.05);
             token.cancelled = True;
         }
         start_session_thread(interrupt);
-        args["timeout_secs"] = 3;
         start = time.monotonic();
-        assert json.loads(_job_action(args))["error"] == "wait cancelled";
+        assert json.loads(wait_job(jid, 3, token))["error"] == "wait cancelled";
         assert time.monotonic() - start < 2;
         gate.event.set();
         assert _JOBS[jid].done.wait(5);
-        assert json.loads(_job_action(args))["error"] == "wait cancelled";
+        assert json.loads(wait_job(jid, 3, token))["error"] == "wait cancelled";
         assert take_parent_messages() == f"[{jid} done] agent\ngate";
     } finally {
-        plugins.active_cancel = prior;
         gate.event.set();
         shutdown_jobs();
+    }
+}
+
+test "background commands inherit the submitting cwd and tool workspace" {
+    shutdown_jobs();
+    tmp_dir = os.path.realpath(tempfile.mkdtemp(prefix="jackal-jobs-cwd-"));
+    scoped = os.path.join(tmp_dir, "scoped");
+    os.makedirs(scoped);
+    try {
+        assert json.loads(wait_job(submit_command("pwd", 10, tmp_dir), 10))["result"].strip() == tmp_dir;
+        previous = set_tool_workspace(scoped);
+        try {
+            jid = submit_command("pwd", 10, tmp_dir);
+        } finally {
+            set_tool_workspace(previous);
+        }
+        assert json.loads(wait_job(jid, 10))["result"].strip() == scoped;
+    } finally {
+        shutdown_jobs();
+        shutil.rmtree(tmp_dir, ignore_errors=True);
+    }
+}
+
+test "in-memory jobs are visible only to their owning agent context" {
+    shutdown_jobs();
+    gate = _gate();
+    tmp_dir = os.path.realpath(tempfile.mkdtemp(prefix="jackal-jobs-owner-"));
+    mine = AgentContext(cwd=tmp_dir, session_id="sess_a");
+    other = AgentContext(cwd=tmp_dir, session_id="sess_b");
+    try {
+        jid = submit_job("owned", gate.work, True, None, context_owner(mine));
+        assert _started(gate);
+        assert [v["id"] for v in json.loads(list_jobs(mine))] == [jid];
+        assert json.loads(list_jobs(other)) == [];
+        assert len(json.loads(list_jobs())) == 1;
+        assert json.loads(job_status(jid, other))["error"] == "unknown job";
+        assert json.loads(wait_job(jid, 0.01, None, other))["error"] == "unknown job";
+        assert json.loads(cancel_job(jid, other))["error"] == "unknown job";
+        assert send_job_message(jid, "hi", "parent", other) == f"ERROR: unknown job {jid}";
+        assert json.loads(job_status(jid, mine))["status"] == "running";
+        assert send_job_message(jid, "hi", "parent", mine).startswith("queued message");
+        assert json.loads(cancel_job(jid, mine))["id"] == jid;
+        assert _JOBS[jid].cancel.cancelled;
+    } finally {
+        gate.event.set();
+        shutdown_jobs();
+        shutil.rmtree(tmp_dir, ignore_errors=True);
     }
 }
 
@@ -201,8 +244,13 @@ test "command job output is capped and cancel kills process group" {
     shutdown_jobs();
     big = json.loads(wait_job(submit_command(f"head -c {MAX_COMMAND_OUTPUT * 2} /dev/zero | tr '\\0' a"), 10));
     assert big["status"] == "done";
-    assert "output truncated" in big["result"];
-    assert big["result"].startswith("a" * MAX_COMMAND_OUTPUT + "\n...[output truncated");
+    result: str = big["result"];
+    tail_len = MAX_COMMAND_OUTPUT // 4;
+    head_len = MAX_COMMAND_OUTPUT - tail_len;
+    omitted = MAX_COMMAND_OUTPUT * 2 - head_len - tail_len;
+    assert result.startswith("a" * head_len + f"\n...[output truncated: {omitted} bytes omitted; ");
+    assert result.endswith("]...\n" + "a" * tail_len);
+    assert f"full output ({MAX_COMMAND_OUTPUT * 2} bytes, 1 lines) saved to " in result;
     jid = submit_command("sleep 30 & sleep 30; wait");
     pause(0.3);
     t0 = time.time();

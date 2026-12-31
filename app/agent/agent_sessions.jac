@@ -20,5 +20,6 @@ def agent_resume_record(cwd: str, sid: str, job_id: str) -> dict[str, any];
 def agent_enqueue(prep: dict[str, any], job_id: str);
 def agent_checkpoint(prep: dict[str, any], messages: list[dict[str, any]]);
 def agent_transition(prep: dict[str, any], job_id: str, status: str, result: str, error: str, collected: bool);
-def agent_job_view(job_id: str, full: bool) -> str;
-def agent_sessions_command(line: str) -> str;
+def _agent_folder(ctx: AgentContext | None) -> str;
+def agent_job_view(ctx: AgentContext | None, job_id: str, full: bool) -> str;
+def agent_sessions_command(ctx: AgentContext, line: str) -> str;

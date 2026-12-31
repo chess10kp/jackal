@@ -23,7 +23,19 @@ impl main -> int {
                 raise ValueError(error);
             }
             transport = make_transport(model);
-            answer = session.prompt(sys.argv[-1], transport, print_event);
+            def current -> AgentContext {
+                return AgentContext(
+                    cwd=os.getcwd(), model=model, thinking=transport.thinking, registry=session.registry,
+                    session_id=sys.argv[4] if len(sys.argv) == 6 else "", active_cancel=session.active
+                );
+            }
+            session.registry = native_tools(AgentContext(source=current));
+            try {
+                answer = session.prompt(sys.argv[-1], transport, print_event);
+            } finally {
+                shutdown_jobs();
+                stop_language_servers();
+            }
             if session.failure {
                 print(session.failure, file=sys.stderr);
                 return 1;
