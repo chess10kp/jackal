@@ -1,0 +1,131 @@
+{
+  "coverage": {
+    "jackal": {
+      "shallow": true,
+      "sources": {
+        "claude": {},
+        "codex": {
+          "no_repair_cue": 11,
+          "not_interactive_start": 12,
+          "streams": 13,
+          "user_records": 13
+        },
+        "jackal": {
+          "no_repair_cue": 49,
+          "streams": 18,
+          "user_records": 49
+        },
+        "omp": {
+          "no_readable_turns": 1,
+          "no_repair_cue": 200,
+          "streams": 41,
+          "user_records": 236
+        },
+        "pi": {
+          "no_repair_cue": 615,
+          "streams": 292,
+          "user_records": 816
+        }
+      }
+    },
+    "jaseci": {
+      "shallow": true,
+      "sources": {
+        "claude": {
+          "no_readable_turns": 10
+        },
+        "codex": {
+          "no_repair_cue": 14,
+          "not_interactive_start": 1,
+          "streams": 23,
+          "user_records": 23
+        },
+        "jackal": {},
+        "omp": {
+          "no_repair_cue": 454,
+          "streams": 96,
+          "user_records": 534
+        },
+        "pi": {
+          "no_repair_cue": 864,
+          "streams": 538,
+          "user_records": 1381
+        }
+      }
+    },
+    "neojac": {
+      "shallow": false,
+      "sources": {
+        "claude": {
+          "no_readable_turns": 39
+        },
+        "codex": {
+          "no_repair_cue": 2,
+          "not_interactive_start": 1,
+          "streams": 4,
+          "user_records": 4
+        },
+        "jackal": {},
+        "omp": {},
+        "pi": {
+          "no_repair_cue": 1,
+          "streams": 1,
+          "user_records": 1
+        }
+      }
+    }
+  },
+  "cutoff_exclusive": "2026-12-31T23:30:00+00:00",
+  "distinct_screened_texts": 137,
+  "evidence": {
+    "audit_candidate": 2,
+    "missing_head_object": 10,
+    "missing_reference_object": 10,
+    "multiple_closures": 2,
+    "multiple_commits": 6,
+    "no_reference": 110,
+    "parent_after_request": 4
+  },
+  "ledger_sha256": "0273c0979c0089c6156c52e1b302ad4dc04bf7683404f11da35ac9ed8ffb59eb",
+  "screen": {
+    "automation": 442,
+    "development": 47,
+    "inspect": 144,
+    "multiple_tickets": 4,
+    "no_technical_anchor": 105,
+    "review_or_maintenance": 105
+  },
+  "scripts": {
+    "session_bench.py": "d8a7022b06bd681db5ad4127330d895b6fd088dcefb0c8b55f2702a10d7ee343",
+    "session_tasks.json": "87afbcf801c87b535b3c4b7acfecd1420b08ed3e667da1610d2197847092ccf3",
+    "task_evidence.py": "4d9886cc253854617306c5a410a434a5a693253551a60401152e0bfc0d9c58fa",
+    "task_history.py": "b1fbb766628e366e55c9096667df6da58765c2504a6434f72c8b5ac45bc0d5bd",
+    "task_mining.py": "3463fceec90f3c91d50fa838b406bea58ecde980785bf78431424ee3e17950a5"
+  },
+  "seed": 64173,
+  "splits": {
+    "calibration": {
+      "families": 22,
+      "private_sha256": "657487ea1a6ddb21eb477fb3548bd3be939e8f180f2385ce25538c6f35246483",
+      "rows": 37,
+      "selected": [
+        "a92b2439e08809630a560b02"
+      ]
+    },
+    "excluded": {
+      "families": 449,
+      "private_sha256": "c15fc4d72bd475580caf83f05821cccf712548b7367ee88cb133d2d4f6ea9808",
+      "rows": 630,
+      "selected": []
+    },
+    "sealed": {
+      "families": 86,
+      "private_sha256": "ef1f3eabded5f2ce9f5d3d4b23f5735d5656df877873b3f41bb2d9e9ff728be8",
+      "rows": 180,
+      "selected": [
+        "ef8a20e8209023d99ea28748"
+      ]
+    }
+  },
+  "version": 1
+}

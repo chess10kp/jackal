@@ -145,6 +145,71 @@ If a gate is missed, retain the baseline. A new hypothesis can use the old
 results for development, not confirmation. In particular, a rule already
 in the target checkout is available to **both** arms of a history trial.
 
+## Phase 1: historical task ledger
+
+The [public ledger](scripts/task_dataset_v1/ledger.csv) has one row per
+repair-like user record, including rejections and copies. The [manifest](scripts/task_dataset_v1/manifest.json)
+accounts for the remaining records, source gaps, script hashes, split counts
+and private partition hashes. **A reservation is not an eligible task.**
+`selected=1` means one representative for an isolated replay audit, not a
+passing grader. No model, network, historical shell command or candidate code
+is run by the miner.
+
+Run from the checkout root in OMP Python eval with the three sibling
+repositories and local archives. Use a new output directory on each run:
+
+```python
+import sys
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+import task_mining
+output = Path('scripts/task_dataset_v1')
+private, report = await task_mining.run(archive, output)
+task_mining.verify(output, private)
+```
+
+For an existing public snapshot, `task_mining.verify(output)` checks the
+ledger hash, coverage, exclusions, family isolation and selection counts.
+The optional private directory also verifies the locator seals. It lives in
+a fresh owner-only directory under `/var/tmp`, outside Git. Preserve it
+privately: it contains the ID key and separate calibration, sealed and
+excluded indexes. Each locator identifies a source, turn, timestamp and
+prompt digest, not a copy of the prompt. Resolve it only through the
+corresponding archive reader, checking the digest before use. Do not open
+sealed tasks for development. Reusing `key=(private / 'id.key').read_bytes()`
+reproduces opaque IDs on unchanged inputs; the local histories are live.
+
+### Reading the eligibility decisions
+
+- **Coverage.** OMP parent sessions, Pi checkout roots (also Jackal's `app`
+  and `agent-next/.jac-tui`), project Jackal transcripts and readable Claude
+  turns come through the archive adapter. Codex contributes interactive
+  first prompts and starting revisions from its local index only. A stream
+  with no readable turns is a gap. The UTC cutoff is exclusive.
+- **Screen.** Failure or repair wording opens a ledger row. Filter likely
+  automation, reviews, multi-ticket requests and requests without a technical
+  anchor (file, test, diagnostic, identifier, issue or command). Quarantine
+  prior development sessions, including the December Jackal and Rune example
+  windows, and known pilot references. These are heuristics, not human labels.
+- **Evidence.** Inspect a single same-turn commit receipt or, absent one, a
+  unique subsequent local issue closure. This allows an unsuccessful session
+  to have a later reference. A recorded HEAD must agree with the single
+  parent; otherwise the parent is an inferred base, not proof of a clean
+  starting worktree. Reject missing objects, time conflicts and visible
+  reference or patch clues. Require production changes, a test with an added
+  assertion and a different unchanged sibling suite. `evidence` reports the
+  first blocking check. Only Phase 2 can show the target fails before the fix,
+  passes after it and actually checks the requested behavior.
+- **Families.** Merge transitively on stream, ticket, common reference,
+  repeated requests and long near-copies (at least 20 words, four-word
+  Jaccard similarity ≥0.8). Development contamination excludes the family.
+  This can over-group unrelated tasks or miss paraphrases; audit before use.
+  Seed 64173 selects at most one static candidate per family and orders
+  families separately with and without candidates. Reserve about a fifth
+  of each nonempty group for calibration (minimum one) and seal the rest.
+  Incomplete reserves are for later qualification only. Never count them
+  against the control sample requirement or reuse a family across decisions.
+
 ## Run from the checkout root
 
 ```sh
