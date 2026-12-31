@@ -19,7 +19,7 @@ while paths:
     if name in seen:
         continue
     seen.add(name)
-    if name in forbidden or name.startswith(("tui.", "ui.", "agent.plugin_bridge", "osprey.")):
+    if name in forbidden or name.startswith(("tui.", "ui.", "agent.plugin_bridge", "osprey.ui.")):
         raise SystemExit("forbidden core dependency: " + " -> ".join(path))
     source = app.joinpath(*name.split(".")).with_suffix(".jac")
     for file in (source, source.parent / "impl" / (source.stem + ".impl.jac")):

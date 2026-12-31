@@ -68,23 +68,28 @@ graph layers {
 }
 
 graph import {
-    edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
+    edge From_agent_services: agent_services --> coding | execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
     edge From_execution: execution --> llm_runtime | session_shell;
     edge From_preferences: preferences --> core_services | integration_services | core_primitives | support_services | services_and_tests | shell_integrations | agent_services | plugin_routing | execution | llm_runtime | session_shell | interactive_shell;
-    edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | services_and_tests | session_shell | shell_integrations | support_services;
+    edge From_core_primitives: core_primitives --> coding | agent_services | interactive_shell | llm_runtime | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
     edge From_integration_services: integration_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_llm_runtime: llm_runtime --> coding | interactive_shell | session_shell;
     edge From_plugin_routing: plugin_routing --> coding | execution | interactive_shell | llm_runtime | session_shell;
     edge From_runtime_services: runtime_services --> agent_runtime;
-    edge From_services_and_tests: services_and_tests --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
+    edge From_services_and_tests: services_and_tests --> coding | agent_services | execution | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
     edge From_session_shell: session_shell --> interactive_shell;
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
+    agent.system ++> core.session { SYSTEM_PROMPT }
+    agent.tools ++> core.session { default_registry }
+    agent.registry ++> core.session { ToolRegistry }
+    agent.llm_loop ++> core.session { react_loop }
+    agent.llm_transport ++> core.session { Transport }
     core.session ++> cli.launch { CodingSession, ScriptedReply }
-    agent.llm_transport ++> cli.launch { credential_error, make_transport }
+    agent.llm_transport ++> cli.launch { Transport, credential_error, make_transport }
     agent.auth_env ++> cli.launch { hydrate_auth_environment }
     agent.sync ++> agent.checkpoints { released }
     agent.sync ++> agent.context_input { released }

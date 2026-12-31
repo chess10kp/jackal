@@ -20,20 +20,7 @@ impl main -> int {
                 raise ValueError(error);
             }
             transport = make_transport(model);
-            def generate(messages: list[dict[str, any]], emit: any) -> str {
-                parts: list[str] = [];
-                for chunk in transport.stream(messages, []) {
-                    if "error" in chunk {
-                        raise ValueError(str(chunk["error"]));
-                    }
-                    if chunk.get("content") {
-                        parts.append(str(chunk["content"]));
-                        emit("chunk", chunk);
-                    }
-                }
-                return "".join(parts);
-            }
-            session.prompt(sys.argv[3], generate, print_event);
+            session.prompt(sys.argv[3], transport, print_event);
             print("");
             return 0;
         }
@@ -49,7 +36,7 @@ impl main -> int {
             chunks.append(str(chunk));
         }
         provider = ScriptedReply(chunks=chunks);
-        session.prompt(sys.argv[3], provider.generate, print_event);
+        session.prompt(sys.argv[3], provider as Transport, print_event);
         print("");
         return 0;
     } except ValueError as e {

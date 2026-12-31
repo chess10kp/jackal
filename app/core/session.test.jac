@@ -9,15 +9,15 @@ test "two sessions interleave without sharing history or accepting nested turns"
     def interleave(kind: str, data: dict[str, any]) {
         assert first.busy and not second.busy;
         if not pieces {
-            assert second.prompt("other", script.generate, collect) == "abcd";
+            assert second.prompt("other", script as Transport, collect) == "abcd";
         }
         try {
-            first.prompt("nested", script.generate, collect);
+            first.prompt("nested", script as Transport, collect);
             assert False, "accepted nested turn";
         } except ValueError {}
     }
-    assert first.prompt("start", script.generate, interleave) == "abcd";
+    assert first.prompt("start", script as Transport, interleave) == "abcd";
     assert pieces == ["ab", "cd"];
-    assert first.messages[0]["content"] == "start" and len(first.messages) == 2;
-    assert second.messages[0]["content"] == "other" and not first.busy;
+    assert first.messages[-2]["content"] == "start" and len(first.messages) == 3;
+    assert second.messages[-2]["content"] == "other" and not first.busy;
 }
