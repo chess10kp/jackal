@@ -193,17 +193,14 @@ impl react_loop(
             on_event("error", {"message": stream_error});
             return text;
         }
-        if not tool_calls {
-            final_msg: dict[str, any] = {"role": "assistant", "content": text};
-            _append_message(messages, final_msg, bridge);
-            _notify_message_end(bridge, final_msg);
-            return text;
+        assistant: dict[str, any] = {"role": "assistant", "content": text};
+        if tool_calls {
+            assistant["tool_calls"] = tool_calls;
         }
-        tc_msg: dict[str, any] = {"role": "assistant", "content": text, "tool_calls": tool_calls};
-        _append_message(messages, tc_msg, bridge);
-        _notify_message_end(bridge, tc_msg);
-        def _cancelled_msg(call_id: str) {
-            messages.append({"role": "tool", "tool_call_id": call_id, "content": "ERROR: cancelled by user"});
+        _append_message(messages, assistant, bridge);
+        _notify_message_end(bridge, assistant);
+        if not tool_calls {
+            return text;
         }
         def _prepare(cl: any) -> dict[str, any] {
             call_id = str(cl.get("id", ""));
@@ -298,64 +295,8 @@ impl react_loop(
                     terminated = bool(decision["blocked"] and decision["terminate"]);
                 }
             }
-            runnable = [p for p in preps if not p["cancelled"]];
-            if len(runnable) > 1 {
-                workspace = get_tool_workspace();
-                def _worker(p: dict[str, any]) -> any {
-                    previous = set_tool_workspace(workspace);
-                    try {
-                        return _execute(p);
-                    } finally {
-                        set_tool_workspace(previous);
-                    }
-                }
-                waiting: list[dict[str, any]] = list(runnable);
-                failures: list[Exception] = [];
-                def _drain {
-                    while waiting {
-                        p = waiting.pop(0);
-                        try {
-                            p["result"] = _worker(p);
-                        } except Exception as e {
-                            failures.append(e);
-                        }
-                    }
-                }
-                helpers = [
-                    start_session_thread(_drain, (), "jackal-tool")
-                    for _ in range(min(MAX_PARALLEL_TOOLS, len(runnable)))
-                ];
-                for helper in helpers {
-                    join_thread(helper);
-                }
-                if failures {
-                    raise failures[0];
-                }
-            } else {
-                for p in runnable {
-                    p["result"] = _execute(p);
-                }
-            }
-            for p in preps {
-                if p["cancelled"] or p.get("skipped", False) {
-                    _cancelled_msg(p["id"]);
-                    continue;
-                }
-                name = p["name"];
-                gate = p["gate"];
-                safe_result = _cap_tool_result(p["result"]);
-                if bridge is not None and not gate["blocked"] {
-                    try {
-                        rg = tool_result_gate(bridge as PluginBridge, name, p["args"], safe_result);
-                        safe_result = str(rg.get("result", safe_result));
-                    } except Exception {}
-                }
-                on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": p["id"]});
-                messages.append({"role": "tool", "tool_call_id": p["id"], "content": safe_result});
-                if gate["blocked"] and gate["terminate"] {
-                    on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
-                }
-            }
+            _run_tool_group(preps, _execute);
+            _record_tool_group(preps, messages, bridge, on_event);
         }
         if terminated {
             return "";
@@ -375,6 +316,72 @@ impl react_loop(
     }
     on_event("loop_limit", {"max_iters": max_iters, "iterations": max_iters});
     return "";
+}
+
+impl _run_tool_group(preps: list[dict[str, any]], execute: any) {
+    waiting = [p for p in preps if not p["cancelled"]];
+    if len(waiting) <= 1 {
+        for p in waiting {
+            p["result"] = execute(p);
+        }
+        return;
+    }
+    workspace = get_tool_workspace();
+    failures: list[Exception] = [];
+    def _drain {
+        while waiting {
+            p = waiting.pop(0);
+            try {
+                previous = set_tool_workspace(workspace);
+                try {
+                    p["result"] = execute(p);
+                } finally {
+                    set_tool_workspace(previous);
+                }
+            } except Exception as e {
+                failures.append(e);
+            }
+        }
+    }
+    helpers = [
+        start_session_thread(_drain, (), "jackal-tool")
+        for _ in range(min(MAX_PARALLEL_TOOLS, len(waiting)))
+    ];
+    for helper in helpers {
+        join_thread(helper);
+    }
+    if failures {
+        raise failures[0];
+    }
+}
+
+impl _record_tool_group(
+    preps: list[dict[str, any]],
+    messages: list[dict[str, any]],
+    bridge: any,
+    on_event: any,
+) {
+    for p in preps {
+        call_id: str = p["id"];
+        if p["cancelled"] or p.get("skipped", False) {
+            messages.append({"role": "tool", "tool_call_id": call_id, "content": "ERROR: cancelled by user"});
+            continue;
+        }
+        name: str = p["name"];
+        gate: any = p["gate"];
+        safe_result = _cap_tool_result(p["result"]);
+        if bridge is not None and not gate["blocked"] {
+            try {
+                rg = tool_result_gate(bridge as PluginBridge, name, p["args"], safe_result);
+                safe_result = str(rg.get("result", safe_result));
+            } except Exception {}
+        }
+        on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
+        messages.append({"role": "tool", "tool_call_id": call_id, "content": safe_result});
+        if gate["blocked"] and gate["terminate"] {
+            on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
+        }
+    }
 }
 
 impl _is_parallel_safe(name: str) -> bool {

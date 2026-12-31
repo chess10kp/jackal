@@ -10,6 +10,13 @@ glob PARALLEL_SAFE_TOOLS: set[str] = {
 def _is_parallel_safe(name: str) -> bool;
 def _call_name(call: any) -> str;
 def _parallel_groups(tool_calls: list[dict[str, any]]) -> list[list[dict[str, any]]];
+def _run_tool_group(preps: list[dict[str, any]], execute: any);
+def _record_tool_group(
+    preps: list[dict[str, any]],
+    messages: list[dict[str, any]],
+    bridge: any,
+    on_event: any,
+);
 
 def _tool_defs(specs: list[ToolSpec]) -> list[dict[str, any]];
 
