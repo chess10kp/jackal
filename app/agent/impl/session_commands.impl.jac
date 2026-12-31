@@ -26,16 +26,16 @@ impl session_action(line: str) -> dict[str, any] | None {
     }
     cmd = parts[0];
     if cmd == "/agents" {
-        return {"message": agent_sessions_command(line)};
+        return {"message": agent_sessions_command(session_agent_context(), line)};
     }
     if cmd == "/jobs" {
-        return {"message": job_status(parts[1]) if len(parts) == 2 else jobs_summary()};
+        return {"message": job_status(parts[1], session_agent_context()) if len(parts) == 2 else jobs_summary()};
     }
     if cmd == "/send" {
-        return {"message": send_job_message(parts[1], parts[2]) if len(parts) == 3 else "usage: /send JOB_ID MESSAGE"};
+        return {"message": send_job_message(parts[1], parts[2], "user", session_agent_context()) if len(parts) == 3 else "usage: /send JOB_ID MESSAGE"};
     }
     if cmd == "/cancel" {
-        return {"message": cancel_job(parts[1]) if len(parts) == 2 else "usage: /cancel JOB_ID"};
+        return {"message": cancel_job(parts[1], session_agent_context()) if len(parts) == 2 else "usage: /cancel JOB_ID"};
     }
     if cmd == "/settings" {
         return {"message": settings_command(line)};
@@ -55,7 +55,7 @@ impl session_action(line: str) -> dict[str, any] | None {
     if cmd not in ("/tree", "/fork", "/branch", "/clone", "/label") {
         return None;
     }
-    if plugins.turn_active {
+    if plugins.turn is not None {
         return {"message": "finish or interrupt the current turn before changing branches"};
     }
     result = session_tree_command(plugins.cwd or os.getcwd(), plugins.session_id, line, get_history());
@@ -67,12 +67,7 @@ impl session_action(line: str) -> dict[str, any] | None {
 }
 
 impl cancel_active_turn -> bool {
-    c = plugins.active_cancel;
-    if c is not None and not c.cancelled {
-        c.cancelled = True;
-        return True;
-    }
-    return False;
+    return plugins.turn is not None and plugins.turn.cancel();
 }
 
 impl list_commands -> dict[str, any] {

@@ -10,9 +10,6 @@ def _load_decls(
     bridge: PluginBridge, reg: any, decls: list[ExtensionDecl], base_cwd: str
 ) -> int;
 def _warm_sidecar(base_cwd: str);
-def _background_command(args: dict[str, any]) -> str;
-def _job_action(args: dict[str, any]) -> str;
-def _with_diagnostics(handler: any, batch: bool) -> any;
 def session_boot(
     sid: str = "",
     cwd: str = "",

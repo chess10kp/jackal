@@ -2,12 +2,13 @@ import shutil;
 
 test "agent history survives interruption without replaying pending tools" {
     cwd = tempfile.mkdtemp(prefix="jackal-resume-");
-    before = plugins.cwd;
-    sid = plugins.session_id;
-    plugins.cwd = cwd;
-    plugins.session_id = "sess_123";
+    live: dict[str, str] = {"sid": "sess_123"};
+    def snapshot -> AgentContext {
+        return AgentContext(cwd=cwd, session_id=live["sid"]);
+    }
+    ctx = AgentContext(source=snapshot);
     prep: dict[str, any] = {
-        "cwd": cwd, "sid": plugins.session_id, "agent": "reader", "task": "inspect",
+        "cwd": cwd, "sid": live["sid"], "agent": "reader", "task": "inspect",
         "worktree": True, "workspace": "/retained", "label": "reader", "prior": {},
     };
     try {
@@ -19,24 +20,25 @@ test "agent history survives interruption without replaying pending tools" {
                 {"id": "tc1", "function": {"name": "run_command", "arguments": "{}"}},
             ]},
         ]);
-        assert "running" in agent_sessions_command("/agents");
+        assert "running" in agent_sessions_command(ctx, "/agents");
         prep["lock"].close();
-        assert "interrupted" in agent_sessions_command("/agents");
-        prior = agent_resume_record(cwd, plugins.session_id, "job-aa");
+        assert "interrupted" in agent_sessions_command(ctx, "/agents");
+        prior = agent_resume_record(cwd, "sess_123", "job-aa");
         assert prior["messages"][0]["role"] == "user";
         assert prior["messages"][-1]["tool_call_id"] == "tc1";
         assert "outcome unknown" in prior["messages"][-1]["content"];
         prep["prior"] = prior;
         prep["task"] = "continue";
         agent_enqueue(prep, "job-bb");
-        plugins.session_id = "sess_456";
+        live["sid"] = "sess_456";
         agent_transition(prep, "job-bb", "done", "final", "", False);
-        assert "unknown job" in agent_job_view("job-bb", True);
-        plugins.session_id = "sess_123";
-        assert "uncollected" in agent_sessions_command("/agents");
-        assert json.loads(agent_job_view("job-bb", True))["result"] == "final";
-        assert "uncollected" not in agent_sessions_command("/agents");
-        latest = agent_resume_record(cwd, plugins.session_id, "job-aa");
+        assert "unknown job" in agent_job_view(ctx, "job-bb", True);
+        assert "unknown job" in agent_job_view(None, "job-bb", True);
+        live["sid"] = "sess_123";
+        assert "uncollected" in agent_sessions_command(ctx, "/agents");
+        assert json.loads(agent_job_view(ctx, "job-bb", True))["result"] == "final";
+        assert "uncollected" not in agent_sessions_command(ctx, "/agents");
+        latest = agent_resume_record(cwd, "sess_123", "job-aa");
         assert latest["id"] == "job-bb" and latest["agent"] == "reader";
         assert latest["workspace"] == "/retained";
         assert latest["messages"][-1]["content"] == "continue";
@@ -44,8 +46,6 @@ test "agent history survives interruption without replaying pending tools" {
         if "lock" in prep {
             prep["lock"].close();
         }
-        plugins.cwd = before;
-        plugins.session_id = sid;
         shutil.rmtree(cwd);
     }
 }

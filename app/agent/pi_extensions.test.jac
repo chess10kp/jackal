@@ -14,7 +14,7 @@ import from .pi_extensions {
 }
 import from .extensions { ExtensionDecl }
 import from .extension_packages { package_command, installed_package_decls }
-import from .plugin_bridge_core { create_bridge }
+import from .plugin_bridge { create_bridge }
 import from .plugin_bridge_host { ensure_node_host, dispose_bridge }
 import from .plugin_bridge_extensions { load_extension_path }
 import from .tools { default_registry }

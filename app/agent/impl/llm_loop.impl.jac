@@ -78,21 +78,15 @@ impl _mask_old_tool_results(messages: list[dict[str, any]], keep: int = 4) -> li
 }
 
 impl _notify_message_end(bridge: any, message: dict[str, any]) {
-    if bridge is None {
-        return;
+    if bridge is not None {
+        bridge.notify_message("message_end", message);
     }
-    try {
-        fire_hook(bridge as PluginBridge, "message_end", {"message": message});
-    } except Exception {}
 }
 
 impl _notify_message_start(bridge: any, message: dict[str, any]) {
-    if bridge is None {
-        return;
+    if bridge is not None {
+        bridge.notify_message("message_start", message);
     }
-    try {
-        fire_hook(bridge as PluginBridge, "message_start", {"message": message});
-    } except Exception {}
 }
 
 impl _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any) {
@@ -125,16 +119,16 @@ impl react_loop(
         tool_calls: list[dict[str, any]] = [];
         retries = 0;
         while True {
+            if _is_cancelled() {
+                on_event("cancelled", {"phase": "streaming", "text": ""});
+                return "";
+            }
             stream_error = "";
             text = "";
             tool_calls = [];
             call_messages: list[dict[str, any]] = messages;
             if bridge is not None {
-                try {
-                    call_messages = context_gate(bridge as PluginBridge, messages);
-                } except Exception {
-                    call_messages = messages;
-                }
+                call_messages = bridge.gate_context(messages);
             }
             if turn == 0 and retries == 0 and _find_spec(active_specs, "run_command") is not None {
                 packet = preflight_context(get_tool_workspace() or os.getcwd(), call_messages);
@@ -143,11 +137,9 @@ impl react_loop(
                 call_messages = _mask_old_tool_results(call_messages);
             }
             gen: any = transport.stream(with_preflight(call_messages, packet), defs);
-            aborted = False;
             try {
                 for chunk_obj in gen {
                     if _is_cancelled() {
-                        aborted = True;
                         break;
                     }
                     c: any = chunk_obj;
@@ -174,7 +166,7 @@ impl react_loop(
                     gen.close();
                 } except AttributeError {}
             }
-            if aborted {
+            if _is_cancelled() {
                 on_event("cancelled", {"phase": "streaming", "text": text});
                 return text;
             }
@@ -187,7 +179,12 @@ impl react_loop(
                     "retry",
                     {"attempt": retries, "max_retries": max_retries, "message": stream_error},
                 );
-                pause(0.1 * retries);
+                backoff = 0.1 * retries;
+                while backoff > 0 and not _is_cancelled() {
+                    step = min(backoff, 0.02);
+                    pause(step);
+                    backoff -= step;
+                }
                 continue;
             }
             on_event("error", {"message": stream_error});
@@ -219,29 +216,27 @@ impl react_loop(
             on_event("tool_call", {"tool": name, "args": args, "tool_call_id": call_id});
             gate: dict[str, any] = {"blocked": False, "reason": "", "terminate": False};
             if bridge is not None {
-                try {
-                    g = tool_call_gate(bridge as PluginBridge, name, args);
-                    gated_args: any = g.get("args");
-                    if isinstance(gated_args, dict) {
-                        args = gated_args;
-                    }
-                    gate = {
-                        "blocked": bool(g.get("blocked", False)),
-                        "reason": str(g.get("reason", "")),
-                        "terminate": bool(g.get("terminate", False)),
-                    };
-                } except Exception {
-                    gate = {"blocked": False, "reason": "", "terminate": False};
+                g = bridge.gate_tool_call(name, args);
+                gated_args: any = g.get("args");
+                if isinstance(gated_args, dict) {
+                    args = gated_args;
                 }
+                gate = {
+                    "blocked": bool(g.get("blocked", False)),
+                    "reason": str(g.get("reason", "")),
+                    "terminate": bool(g.get("terminate", False)),
+                };
             }
             if _is_cancelled() {
                 return {"id": call_id, "cancelled": True};
             }
-            call_key = name + ":" + json.dumps(args, sort_keys=True);
-            seen_calls[call_key] = seen_calls.get(call_key, 0) + 1;
-            if fixes and not gate["blocked"] and seen_calls[call_key] > 2 {
-                gate["blocked"] = True;
-                gate["reason"] = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
+            if fixes {
+                call_key = name + ":" + json.dumps(args, sort_keys=True);
+                seen_calls[call_key] = seen_calls.get(call_key, 0) + 1;
+                if not gate["blocked"] and seen_calls[call_key] > 2 {
+                    gate["blocked"] = True;
+                    gate["reason"] = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
+                }
             }
             return {"id": call_id, "cancelled": False, "name": name, "args": args, "gate": gate};
         }
@@ -373,13 +368,11 @@ impl _record_tool_group(
         gate: any = p["gate"];
         safe_result = _cap_tool_result(p["result"]);
         if bridge is not None and not gate["blocked"] {
-            try {
-                rg = tool_result_gate(bridge as PluginBridge, name, p["args"], safe_result);
-                safe_result = str(rg.get("result", safe_result));
-            } except Exception {}
+            rg = bridge.gate_tool_result(name, p["args"], safe_result);
+            safe_result = str(rg.get("result", safe_result));
         }
-        on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
         messages.append({"role": "tool", "tool_call_id": call_id, "content": safe_result});
+        on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
         if gate["blocked"] and gate["terminate"] {
             on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
         }

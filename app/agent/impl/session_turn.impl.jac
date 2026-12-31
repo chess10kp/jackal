@@ -277,154 +277,218 @@ impl _ensure_system_prompt {
     }
 }
 
-impl run_turn(message: str, on_event: any = render_event, max_iters: int = 0) -> str {
+impl _turn_store -> ConversationStore | None {
+    if not is_valid_session_id(plugins.session_id) {
+        return None;
+    }
+    return ConversationStore(cwd=plugins.cwd or os.getcwd(), sid=plugins.session_id);
+}
+
+impl recover_interrupted {
+    store = _turn_store();
+    if store is None {
+        return;
+    }
+    text = store.recover();
+    if not text {
+        return;
+    }
+    saved = store.load();
+    if saved and history and stable_message(saved[-1]) == stable_message(history[-1]) {
+        history.append({"role": "assistant", "content": text, "stopReason": "interrupted"});
+        save_session(store.cwd, history, session_id=store.sid);
+        store.clear_checkpoint();
+    }
+}
+
+impl admit_turn(max_iters: int = 0) -> CodingSession {
+    if plugins.turn is not None {
+        raise ValueError("a turn is already active");
+    }
     if max_iters <= 0 {
         max_iters = get_max_turns_state();
     }
-    if plugins.reg is None {
-        session_boot(plugins.session_id, plugins.cwd or os.getcwd(), []);
+    session = CodingSession(
+        messages=history, registry=plugins.reg, max_iters=max_iters, store=_turn_store()
+    );
+    session.begin(steer_with_jobs(take_steering));
+    plugins.turn = session;
+    return session;
+}
+
+impl run_turn(
+    message: str, on_event: any = render_event, max_iters: int = 0, session: CodingSession | None = None
+) -> str {
+    if session is None {
+        session = admit_turn(max_iters);
     }
-    st = wait_extensions_ready();
-    wait_mcp_ready();
-    _apply_pending_model_requests();
-    if on_event is not None and st.total > 0 {
-        on_event(
-            "extensions",
-            {
-                "label": st.label,
-                "phase": st.phase,
-                "loaded": st.loaded,
-                "total": st.total,
-                "detail": st.detail,
-                "notes": list(plugins.resource_notes),
-                "t_interactive_s": st.t_interactive_s,
-                "t_ext_ready_s": st.t_ext_ready_s,
-                "compat_tier": st.compat_tier,
-            },
-        );
-    }
-    bridge = plugins.bridge;
-    if bridge is not None {
-        try {
-            igate = input_gate(bridge as PluginBridge, message);
-        } except Exception {
-            igate = {"action": "continue", "text": message};
-        }
-        if igate.get("action") == "handled" {
-            _apply_extension_traffic(bridge as PluginBridge, on_event);
-            return "";
-        }
-        if igate.get("action") == "transform" {
-            message = str(igate.get("text", message));
-        }
-    }
-    _ensure_system_prompt();
-    pending_reports = take_parent_messages();
-    if pending_reports {
-        history.append({"role": "user", "content": pending_reports});
-    }
-    history.append({"role": "user", "content": message});
-    _maybe_auto_compact(bridge);
-    transport: any = None;
-    if get_model_state().startswith("ext/") {
-        try {
-            transport = make_ext_transport(
-                bridge as PluginBridge, get_model_state(), thinking=get_thinking_level_state()
-            );
-        } except Exception {
-            transport = None;
-        }
-        if transport is None {
-            if on_event is not None {
-                on_event("error", {"message": f"unknown extension model {get_model_state()}"});
-            }
-            return "";
-        }
-    }
-    if transport is None {
-        transport = make_transport(
-            get_model_state(), get_thinking_level_state(), hook_bridge=bridge
-        );
-    }
-    reset_turn_stats(time.time());
-    injected_system = "";
+    s = session as CodingSession;
+    token = s.active;
+    answer = "";
+    started = False;
+    bridge: any = None;
     sys_idx = -1;
     saved_sys = "";
-    if bridge is not None {
-        b = bridge as PluginBridge;
-        try {
-            agate = agent_start_gate(b, message);
-        } except Exception {
-            agate = {"message": "", "systemPrompt": ""};
+    try {
+        if plugins.reg is None {
+            session_boot(plugins.session_id, plugins.cwd or os.getcwd(), []);
         }
-        injected_system = str(agate.get("systemPrompt", ""));
-        if injected_system {
-            for i in range(len(history)) {
-                if str(history[i].get("role", "")) == "system" {
-                    sys_idx = i;
-                    saved_sys = str(history[i].get("content", ""));
-                    history[i]["content"] = injected_system;
-                    break;
+        st = wait_extensions_ready();
+        if not token.cancelled {
+            wait_mcp_ready();
+        }
+        _apply_pending_model_requests();
+        if on_event is not None and st.total > 0 {
+            on_event(
+                "extensions",
+                {
+                    "label": st.label,
+                    "phase": st.phase,
+                    "loaded": st.loaded,
+                    "total": st.total,
+                    "detail": st.detail,
+                    "notes": list(plugins.resource_notes),
+                    "t_interactive_s": st.t_interactive_s,
+                    "t_ext_ready_s": st.t_ext_ready_s,
+                    "compat_tier": st.compat_tier,
+                },
+            );
+        }
+        if token.cancelled {
+            if on_event is not None {
+                on_event("cancelled", {"phase": "startup", "text": ""});
+            }
+            return "";
+        }
+        bridge = plugins.bridge;
+        if bridge is not None {
+            try {
+                igate = input_gate(bridge as PluginBridge, message);
+            } except Exception {
+                igate = {"action": "continue", "text": message};
+            }
+            if igate.get("action") == "handled" {
+                _apply_extension_traffic(bridge as PluginBridge, on_event);
+                return "";
+            }
+            if igate.get("action") == "transform" {
+                message = str(igate.get("text", message));
+            }
+        }
+        _ensure_system_prompt();
+        pending_reports = take_parent_messages();
+        if pending_reports {
+            history.append({"role": "user", "content": pending_reports});
+        }
+        history.append({"role": "user", "content": message});
+        _maybe_auto_compact(bridge);
+        if s.store is not None {
+            save_session(plugins.cwd or os.getcwd(), history, session_id=plugins.session_id);
+        }
+        transport: any = None;
+        if get_model_state().startswith("ext/") {
+            try {
+                transport = make_ext_transport(
+                    bridge as PluginBridge, get_model_state(), thinking=get_thinking_level_state()
+                );
+            } except Exception {
+                transport = None;
+            }
+            if transport is None {
+                if on_event is not None {
+                    on_event("error", {"message": f"unknown extension model {get_model_state()}"});
+                }
+                return "";
+            }
+        }
+        if transport is None {
+            transport = make_transport(
+                get_model_state(), get_thinking_level_state(), hook_bridge=bridge
+            );
+        }
+        reset_turn_stats(time.time());
+        started = True;
+        if bridge is not None {
+            b = bridge as PluginBridge;
+            try {
+                agate = agent_start_gate(b, message);
+            } except Exception {
+                agate = {"message": "", "systemPrompt": ""};
+            }
+            injected_system = str(agate.get("systemPrompt", ""));
+            if injected_system {
+                for i in range(len(history)) {
+                    if str(history[i].get("role", "")) == "system" {
+                        sys_idx = i;
+                        saved_sys = str(history[i].get("content", ""));
+                        history[i]["content"] = injected_system;
+                        break;
+                    }
                 }
             }
-        }
-        inj_msg = str(agate.get("message", ""));
-        if inj_msg {
-            history.append({"role": "user", "content": inj_msg});
-        }
-        fire_hook(b, "turn_start", {"message": message});
-        fire_hook(b, "agent_start", {"message": message});
-    }
-    answer = "";
-    turn_cancel = TurnCancel(steer=steer_with_jobs(take_steering));
-    plugins.active_cancel = turn_cancel;
-    plugins.turn_active = True;
-    try {
-        reg = plugins.reg if plugins.reg is not None else default_registry();
-        answer = react_loop(
-            history,
-            [],
-            transport,
-            relay_tool_hooks(bridge, on_event),
-            max_iters=max_iters,
-            reg=reg,
-            bridge=bridge,
-            cancel=turn_cancel,
-        );
-    } finally {
-        plugins.active_cancel = None;
-        plugins.turn_active = False;
-        if sys_idx >= 0 {
-            try {
-                history[sys_idx]["content"] = saved_sys;
-            } except Exception {}
-        }
-        if on_event is render_event {
-            sys.stdout.write("\n");
-            if show_stats {
-                sys.stdout.write(f"  [{time.time() - _t0:.1f}s - {_n_tools} tools]\n");
+            inj_msg = str(agate.get("message", ""));
+            if inj_msg {
+                history.append({"role": "user", "content": inj_msg});
             }
-            sys.stdout.flush();
+            fire_hook(b, "turn_start", {"message": message});
+            fire_hook(b, "agent_start", {"message": message});
+        }
+        if plugins.reg is None {
+            s.registry = default_registry();
         } else {
-            on_event("turn_end", {"secs": time.time() - _t0, "tools": _n_tools});
+            s.registry = plugins.reg;
         }
-        if bridge is not None {
-            b2 = bridge as PluginBridge;
-            fire_hook(
-                b2, "turn_end", {"secs": time.time() - _t0, "tools": _n_tools, "answer": answer}
-            );
-            fire_hook(b2, "agent_end", {"answer": answer});
-            fire_hook(b2, "agent_settled", {});
-            _apply_extension_traffic(b2, on_event);
-        }
+        answer = s.generate(transport, relay_tool_hooks(bridge, on_event), bridge);
+    } finally {
         try {
-            if not is_valid_session_id(plugins.session_id) {
-                plugins.session_id = new_session_id();
+            if started {
+                if sys_idx >= 0 {
+                    try {
+                        history[sys_idx]["content"] = saved_sys;
+                    } except Exception {}
+                }
+                if on_event is render_event {
+                    sys.stdout.write("\n");
+                    if show_stats {
+                        sys.stdout.write(f"  [{time.time() - _t0:.1f}s - {_n_tools} tools]\n");
+                    }
+                    sys.stdout.flush();
+                } elif on_event is not None {
+                    on_event("turn_end", {"secs": time.time() - _t0, "tools": _n_tools});
+                }
+                if bridge is not None {
+                    b2 = bridge as PluginBridge;
+                    fire_hook(
+                        b2, "turn_end", {"secs": time.time() - _t0, "tools": _n_tools, "answer": answer}
+                    );
+                    fire_hook(b2, "agent_end", {"answer": answer});
+                    fire_hook(b2, "agent_settled", {});
+                    _apply_extension_traffic(b2, on_event);
+                }
+                try {
+                    if not is_valid_session_id(plugins.session_id) {
+                        plugins.session_id = new_session_id();
+                    }
+                    save_session(plugins.cwd or os.getcwd(), history, session_id=plugins.session_id);
+                    if s.store is not None {
+                        (s.store as ConversationStore).clear_checkpoint();
+                    }
+                } except Exception as exc {
+                    if on_event is not None {
+                        on_event("error", {"message": "Session save failed: " + str(exc)});
+                    } else {
+                        raise exc;
+                    }
+                }
             }
-            save_session(plugins.cwd or os.getcwd(), history, session_id=plugins.session_id);
-        } except Exception {}
+        } finally {
+            s.active = None;
+            if plugins.turn is s {
+                plugins.turn = None;
+            }
+        }
     }
-    if answer and on_event is not None {
+    if answer and not s.failure and on_event is not None {
         xres = transform_markdown(bridge, answer);
         shown = str(xres.get("markdown", answer)) if xres.get("ok") else answer;
         on_event("message", {"role": "assistant", "content": shown});

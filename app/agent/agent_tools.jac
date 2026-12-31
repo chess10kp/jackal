@@ -2,6 +2,7 @@
 
 import os;
 import json;
+import functools;
 
 glob TASK_STATUSES: list[str] = ["pending", "in_progress", "completed"],
      SUBAGENT_MAX_ITERS: int = 20,
@@ -19,15 +20,13 @@ glob TASK_STATUSES: list[str] = ["pending", "in_progress", "completed"],
          "ls": "list_dir",
      };
 
-def _cwd -> str;
+def _list_tasks_tool(ctx: AgentContext, args: dict[str, any]) -> str;
 
-def _list_tasks_tool(args: dict[str, any]) -> str;
+def _create_task_tool(ctx: AgentContext, args: dict[str, any]) -> str;
 
-def _create_task_tool(args: dict[str, any]) -> str;
+def _update_task_tool(ctx: AgentContext, args: dict[str, any]) -> str;
 
-def _update_task_tool(args: dict[str, any]) -> str;
-
-def _delete_task_tool(args: dict[str, any]) -> str;
+def _delete_task_tool(ctx: AgentContext, args: dict[str, any]) -> str;
 def _skill_tool(args: dict[str, any]) -> str;
 def _skill_body(skill: dict[str, any]) -> str;
 def _skill_dir_listing(base_dir: str, limit: int = 20) -> list[str];
@@ -38,12 +37,12 @@ def _result_type(value: any) -> str;
 def _result_equal(left: any, right: any) -> bool;
 def _validate_result(schema: dict[str, any], value: any, path: str = "$") -> str;
 def _structured_result(schema: dict[str, any], answer: str, workspace: str = "") -> str;
-def _prepare_subagent(args: dict[str, any]) -> dict[str, any] | str;
+def _prepare_subagent(ctx: AgentContext, args: dict[str, any]) -> dict[str, any] | str;
 def _run_subagent(prep: dict[str, any], cancel: any, parent_cancel: any = None, job_id: str = "") -> str;
 def _subagent_reply(prep: dict[str, any], cancel: any, parent_cancel: any, job_id: str, workspace: str) -> str;
 def _child_message_tools(reg: ToolRegistry, job_id: str);
-def _subagent_tool(args: dict[str, any]) -> str;
+def _subagent_tool(ctx: AgentContext, args: dict[str, any]) -> str;
 
-def agent_tool_specs -> list[ToolSpec];
+def agent_tool_specs(ctx: AgentContext) -> list[ToolSpec];
 
-def register_agent_tools(reg: ToolRegistry);
+def register_agent_tools(reg: ToolRegistry, ctx: AgentContext | None = None);

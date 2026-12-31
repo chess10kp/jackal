@@ -164,7 +164,12 @@ impl _show_history(app: LiveShell, msgs: list[dict[str, any]]) {
     app.messages = [];
     for m in msgs {
         if isinstance(m, dict) and str(m.get("role", "")) != "system" {
-            _append_turn(app, str(m.get("role", "")), str(m.get("content", "")));
+            body = str(m.get("content", ""));
+            reason = str(m.get("stopReason", ""));
+            if reason in ("failed", "interrupted") {
+                body += "\n[" + reason + "]";
+            }
+            _append_turn(app, str(m.get("role", "")), body);
         }
     }
     _commit_messages(app);

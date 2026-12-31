@@ -2,6 +2,13 @@
 
 import json;
 
+obj BridgeLoopHooks {
+    has context_gate: any = None,
+        tool_call_gate: any = None,
+        tool_result_gate: any = None,
+        fire_hook: any = None;
+}
+
 obj PluginBridge {
     has session_id: str = "",
         host: FakePluginHost | None = None,
@@ -36,11 +43,17 @@ obj PluginBridge {
         pending_model: str = "",
         hook_events: any = None,
         tree_action: any = None,
-        pending_thinking_level: str = "";
+        pending_thinking_level: str = "",
+        loop_hooks: BridgeLoopHooks | None = None;
     def invoke_js_tool(name: str, args: dict[str, any]) -> str;
+    def gate_context(messages: list[dict[str, any]]) -> list[dict[str, any]];
+    def gate_tool_call(name: str, args: dict[str, any]) -> dict[str, any];
+    def gate_tool_result(name: str, args: dict[str, any], result: str) -> dict[str, any];
+    def notify_message(event: str, message: dict[str, any]);
+    def forward_provider_response(data: dict[str, any], timeout: float = 10.0) -> list[dict[str, any]];
 }
 
-def create_bridge(session_id: str) -> PluginBridge;
+def new_bridge(session_id: str, loop_hooks: BridgeLoopHooks | None = None) -> PluginBridge;
 
 def _alloc_corr(bridge: PluginBridge) -> str;
 

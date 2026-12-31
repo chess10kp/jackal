@@ -1,5 +1,6 @@
 """Background jobs: a bounded pool, cancellation, messages and commands."""
 
+import os;
 import json;
 import uuid;
 import time;
@@ -37,7 +38,8 @@ obj Job {
         accepts_messages: bool = False,
         lifecycle: any = None,
         inbox: list[str] = [],
-        progress: str = "";
+        progress: str = "",
+        owner: str = "";
 }
 
 def _new_job_id -> str;
@@ -47,14 +49,16 @@ def _prune_finished;
 def _ensure_workers;
 def _worker_loop(jobs_queue: any);
 def _run_job(job: Job);
-def submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None) -> str;
-def job_status(job_id: str) -> str;
-def wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None) -> str;
-def cancel_job(job_id: str) -> str;
-def list_jobs -> str;
+def _job_scope(ctx: AgentContext | None) -> str;
+def _owned_job(job_id: str, scope: str) -> Job | None;
+def submit_job(label: str, work: any, accepts_messages: bool = False, lifecycle: any = None, owner: str = "") -> str;
+def job_status(job_id: str, ctx: AgentContext | None = None) -> str;
+def wait_job(job_id: str, timeout_secs: float = 0.0, cancel: TurnCancel | None = None, ctx: AgentContext | None = None) -> str;
+def cancel_job(job_id: str, ctx: AgentContext | None = None) -> str;
+def list_jobs(ctx: AgentContext | None = None) -> str;
 def shutdown_jobs;
 def _feed(kind: str, job_id: str, text: str);
-def send_job_message(job_id: str, text: str, sender: str = "user") -> str;
+def send_job_message(job_id: str, text: str, sender: str = "user", ctx: AgentContext | None = None) -> str;
 def take_job_messages(job_id: str) -> str;
 def post_to_parent(job_id: str, text: str) -> str;
 def take_parent_messages -> str;
@@ -65,4 +69,4 @@ def jobs_summary -> str;
 def jobs_chip -> str;
 def steer_with_jobs(base: any) -> any;
 def _run_command(cmd: str, timeout_secs: int, cancel: any, cwd: str | None = None) -> str;
-def submit_command(cmd: str, timeout_secs: int = 120) -> str;
+def submit_command(cmd: str, timeout_secs: int = 120, cwd: str = "", owner: str = "") -> str;

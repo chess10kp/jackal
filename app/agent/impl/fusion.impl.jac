@@ -29,7 +29,7 @@ impl start_fusion(cwd: str, count: int, gate: str, task: str) -> str {
 }
 
 impl _submit_candidate(run: _Fusion, row: dict[str, any], number: int) {
-    prep: any = _prepare_subagent({"task": run.task, "worktree": True});
+    prep: any = _prepare_subagent(session_agent_context(), {"task": run.task, "worktree": True});
     if isinstance(prep, str) {
         raise ValueError(prep);
     }

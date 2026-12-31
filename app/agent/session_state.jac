@@ -22,7 +22,7 @@ obj SessionPlugins {
         wait_budget_s: float = 5.0,
         commands: dict[str, any] = {},
         interactive_ui: bool = False,
-        active_cancel: any = None,
+        turn: any = None,
         mcp_clients: dict[str, McpClient] = {},
         mcp_specs: dict[str, dict[str, any]] = {},
         mcp_read_only: dict[str, list[str]] = {},
@@ -34,7 +34,6 @@ obj SessionPlugins {
         project_trusted: bool = False,
         trust_detail: str = "",
         session_mode: str = "",
-        turn_active: bool = False,
         session_name: str = "",
         tree_updates: any = None,
         session_entries_sent: int = -1;

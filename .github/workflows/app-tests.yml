@@ -24,6 +24,7 @@ jobs:
       - run: python3 scripts/session-lock-guard.py
       - run: python3 scripts/no-node-in-harness.py
       - run: python3 scripts/seal-pin-guard.py
+      - run: python3 scripts/core-guard.py
 
   test:
     runs-on: ubuntu-24.04
@@ -39,6 +40,10 @@ jobs:
       - name: Build
         working-directory: app
         run: neojac build jackal -o .jac/bin/jackal --release
+      - name: Headless core acceptance
+        run: |
+          (cd app && neojac build jackal_cli -o .jac/bin/jackal_cli --release)
+          python3 scripts/core-acceptance.py app/.jac/bin/jackal_cli
       - name: Extension contract and interactive scenarios
         run: |
           (cd app && neojac build test_jackal -o .jac/bin/test-jackal --release)

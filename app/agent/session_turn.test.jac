@@ -1,10 +1,11 @@
+import tempfile;
+import os;
 import from agent.system { SYSTEM_PROMPT }
 import from .session_config { clear_history }
 import from .skills { skill_catalog }
-import from .session_state { history }
-import from .plugin_bridge_core { create_bridge }
+import from .session_state { history, plugins }
+import from .plugin_bridge { create_bridge }
 import from .fake_host { register_fake_listener }
-import from agent.system { SYSTEM_PROMPT }
 
 test "_ensure_system_prompt seeds the prompt with the skill catalog" {
     clear_history();
@@ -149,4 +150,51 @@ test "session_before_compact cancel emits session_compact_failed" {
     assert payload.get("aborted") is True, str(payload);
     assert payload.get("reason") == "manual", str(payload);
     clear_history();
+}
+
+test "a turn cancelled during startup leaves history untouched and releases the session" {
+    clear_history();
+    plugins.bridge = None;
+    session_boot("t-startup-cancel", os.getcwd(), []);
+    session = admit_turn();
+    assert plugins.turn is session;
+    assert session.cancel() and not session.cancel();
+    kinds: list[str] = [];
+    def _collect(kind: str, data: dict[str, any]) {
+        kinds.append(kind);
+    }
+    assert run_turn("never sent", _collect, session=session) == "";
+    assert kinds == ["cancelled"], str(kinds);
+    assert len(history) == 0, str(history);
+    assert session.active is None;
+    assert plugins.turn is None;
+    second = admit_turn();
+    assert second.active is not None and second.active is not session.active;
+    second.cancel();
+    run_turn("also never sent", None, session=second);
+    assert plugins.turn is None;
+}
+
+test "a crashed turn's checkpoint is restored as an interrupted reply" {
+    clear_history();
+    plugins.bridge = None;
+    old_cwd = plugins.cwd;
+    old_sid = plugins.session_id;
+    plugins.cwd = tempfile.mkdtemp();
+    plugins.session_id = new_session_id();
+    try {
+        history.append({"role": "user", "content": "hello"});
+        save_session(plugins.cwd, history, session_id=plugins.session_id);
+        ConversationStore(cwd=plugins.cwd, sid=plugins.session_id).checkpoint("half a reply");
+        recover_interrupted();
+        session = admit_turn();
+        assert history[-1] == {"role": "assistant", "content": "half a reply", "stopReason": "interrupted"}, str(history);
+        session.active.cancelled = True;
+        run_turn("next", None, session=session);
+        assert not os.path.exists((session.store as ConversationStore).partial_path());
+    } finally {
+        plugins.cwd = old_cwd;
+        plugins.session_id = old_sid;
+        clear_history();
+    }
 }

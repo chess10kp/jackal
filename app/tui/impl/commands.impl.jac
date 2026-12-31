@@ -10,6 +10,7 @@ impl _resume_session(app: LiveShell, sid: str) -> str {
     }
     restore_history(msgs as list[dict[str, any]]);
     set_current_session_id(sid);
+    recover_interrupted();
     _show_history(app, get_history());
     return "resumed " + sid + " (" + str(len(msgs)) + " messages)";
 }
