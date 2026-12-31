@@ -50,19 +50,6 @@ def routed_model_id(provider: str, name: str) -> str;
 def credential_error(model: str) -> str;
 def make_transport(model: str = "", thinking: str = "", hook_bridge: any = None) -> Transport;
 
-obj ProviderTransport(Transport) {
-    has ext_bridge: any = None,
-        ext_cfg: dict[str, any] = {};
-
-    override def stream(
-        messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
-    ) -> Iterator[dict[str, any]];
-}
-
-def make_ext_transport(
-    bridge: PluginBridge | None, model_id: str, thinking: str = ""
-) -> ProviderTransport | None;
-
 obj ChatGPTTransport(Transport) {
     has account_key: str = "";
     override def stream(

@@ -2,8 +2,64 @@ impl PluginBridge.invoke_js_tool(name: str, args: dict[str, any]) -> str {
     return invoke_tool(self, name, args);
 }
 
-impl create_bridge(session_id: str) -> PluginBridge {
-    return PluginBridge(session_id=session_id);
+impl PluginBridge.gate_context(messages: list[dict[str, any]]) -> list[dict[str, any]] {
+    hooks = self.loop_hooks;
+    if hooks is None or hooks.context_gate is None {
+        return messages;
+    }
+    try {
+        return hooks.context_gate(self, messages);
+    } except Exception {
+        return messages;
+    }
+}
+
+impl PluginBridge.gate_tool_call(name: str, args: dict[str, any]) -> dict[str, any] {
+    out: dict[str, any] = {"blocked": False, "reason": "", "terminate": False, "args": args};
+    hooks = self.loop_hooks;
+    if hooks is None or hooks.tool_call_gate is None {
+        return out;
+    }
+    try {
+        return hooks.tool_call_gate(self, name, args);
+    } except Exception {
+        return out;
+    }
+}
+
+impl PluginBridge.gate_tool_result(name: str, args: dict[str, any], result: str) -> dict[str, any] {
+    out: dict[str, any] = {"ok": True, "result": result, "is_error": False};
+    hooks = self.loop_hooks;
+    if hooks is None or hooks.tool_result_gate is None {
+        return out;
+    }
+    try {
+        return hooks.tool_result_gate(self, name, args, result);
+    } except Exception {
+        return out;
+    }
+}
+
+impl PluginBridge.notify_message(event: str, message: dict[str, any]) {
+    hooks = self.loop_hooks;
+    if hooks is None or hooks.fire_hook is None {
+        return;
+    }
+    try {
+        hooks.fire_hook(self, event, {"message": message});
+    } except Exception {}
+}
+
+impl PluginBridge.forward_provider_response(data: dict[str, any], timeout: float = 10.0) -> list[dict[str, any]] {
+    hooks = self.loop_hooks;
+    if hooks is None or hooks.fire_hook is None {
+        return [];
+    }
+    return hooks.fire_hook(self, "after_provider_response", data, timeout);
+}
+
+impl new_bridge(session_id: str, loop_hooks: BridgeLoopHooks | None = None) -> PluginBridge {
+    return PluginBridge(session_id=session_id, loop_hooks=loop_hooks);
 }
 
 impl _alloc_corr(bridge: PluginBridge) -> str {

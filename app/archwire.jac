@@ -53,6 +53,7 @@ graph layers {
         }
         """LLM loop, model catalogs, compaction, session config and subagents."""
         layer llm_runtime {
+            agent.extension_transport;
             agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
         }
         """Session lifecycle and turns, live shell runtime, windows, pickers."""
@@ -70,12 +71,12 @@ graph import {
     edge From_agent_services: agent_services --> execution | interactive_shell | llm_runtime | plugin_routing | session_shell;
     edge From_execution: execution --> llm_runtime | session_shell;
     edge From_preferences: preferences --> core_services | integration_services | core_primitives | support_services | services_and_tests | shell_integrations | agent_services | plugin_routing | execution | llm_runtime | session_shell | interactive_shell;
-    edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
+    edge From_core_primitives: core_primitives --> agent_services | interactive_shell | llm_runtime | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_core_services: core_services --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
     edge From_foundation: foundation --> agent_runtime | runtime_services;
     edge From_integration_services: integration_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | services_and_tests | session_shell | shell_integrations | support_services;
-    edge From_llm_runtime: llm_runtime --> interactive_shell | session_shell;
-    edge From_plugin_routing: plugin_routing --> execution | interactive_shell | llm_runtime | session_shell;
+    edge From_llm_runtime: llm_runtime --> coding | interactive_shell | session_shell;
+    edge From_plugin_routing: plugin_routing --> coding | execution | interactive_shell | llm_runtime | session_shell;
     edge From_runtime_services: runtime_services --> agent_runtime;
     edge From_services_and_tests: services_and_tests --> agent_services | execution | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations;
     edge From_session_shell: session_shell --> interactive_shell;
@@ -83,6 +84,8 @@ graph import {
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
     core.session ++> cli.launch { CodingSession, ScriptedReply }
+    agent.llm_transport ++> cli.launch { credential_error, make_transport }
+    agent.auth_env ++> cli.launch { hydrate_auth_environment }
     agent.sync ++> agent.checkpoints { released }
     agent.sync ++> agent.context_input { released }
     agent.sync ++> agent.extension_packages { released }
@@ -216,8 +219,8 @@ graph import {
     agent.language_server ++> agent.session_lifecycle { lsp_parameters, lsp_tool, stop_language_servers, diagnostics_for_edit }
     agent.user_settings ++> agent.session_config { SETTING_NAMES, setting_name, parse_setting, user_settings_path, project_settings_path, write_setting, resolve_settings, format_settings }
     agent.llm ++> agent.agent_tools { react_loop, make_transport, credential_error }
-    agent.llm ++> agent.auth_env { PROVIDER_ROUTES }
-    agent.llm ++> agent.compaction { make_transport }
+    agent.provider_routes ++> agent.auth_env { PROVIDER_ROUTES }
+    agent.llm_transport ++> agent.compaction { make_transport }
     include agent.llm ++> agent.session { Transport, react_loop, make_transport, make_ext_transport, TurnCancel, provider_for, credential_error }
     agent.llm ++> agent.session_config { provider_for, credential_error }
     agent.llm ++> agent.session_turn { react_loop, make_transport, make_ext_transport, TurnCancel }
@@ -225,7 +228,9 @@ graph import {
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }
     include agent.llm_loop ++> agent.llm { ToolSpec, MAX_TOOL_RESULT, ToolRegistry, TurnCancel, react_loop, _tool_defs, _find_spec, _is_transient_error, _cap_tool_result, _notify_message_end }
-    include agent.llm_transport ++> agent.llm { Transport, AnthropicTransport, anthropic_parse, anthropic_messages, anthropic_tools, anthropic_usage, ProviderTransport, PluginBridge, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport, make_ext_transport }
+    include agent.llm_transport ++> agent.llm { Transport, AnthropicTransport, anthropic_parse, anthropic_messages, anthropic_tools, anthropic_usage, PROVIDER_ROUTES, provider_for, credential_error, routed_model_id, route_available, route_opt_in_hint, make_transport }
+    agent.llm_transport ++> agent.extension_transport { Transport }
+    include agent.extension_transport ++> agent.llm { ProviderTransport, PluginBridge, make_ext_transport }
     agent.llm_transport ++> agent.llm_loop { Transport }
     agent.llm_transport ++> agent.model_catalog { PROVIDER_ROUTES, route_available }
     agent.logging ++> agent.agent_sessions { log_warn }
@@ -258,8 +263,7 @@ graph import {
     agent.pi_extensions ++> agent.session_lifecycle { all_extension_decls }
     agent.pi_settings ++> agent.model_catalog { pi_provider_models }
     agent.pi_settings ++> agent.session_state { pi_suggested_model }
-    agent.plugin_bridge ++> agent.llm_loop { PluginBridge, context_gate, fire_hook, tool_call_gate, tool_result_gate }
-    include agent.plugin_bridge ++> agent.llm_transport { PluginBridge, context_gate, fire_hook, prepare_provider_request, resolve_ext_model, tool_call_gate, tool_result_gate }
+    include agent.plugin_bridge ++> agent.extension_transport { PluginBridge, prepare_provider_request, resolve_ext_model }
     include agent.plugin_bridge ++> agent.plugin_hooks_events { create_bridge, ensure_node_host, load_extension_path, dispose_bridge, fire_hook, fire_user_bash, fire_project_trust, PluginBridge }
     include agent.plugin_bridge ++> agent.session { PluginBridge, create_bridge, dispose_bridge, host_status, ensure_node_host, load_extension_path, invoke_command, invoke_shortcut, fire_user_bash, fire_hook, transform_markdown, drain_extension_traffic, agent_start_gate, input_gate, render_extension_block, list_shortcuts, list_labels, drain_model_requests, fire_project_trust }
     agent.plugin_bridge ++> agent.session_commands { PluginBridge, invoke_command, invoke_shortcut, list_shortcuts, list_labels }
@@ -268,7 +272,7 @@ graph import {
     include agent.plugin_bridge ++> agent.session_turn { PluginBridge, input_gate, agent_start_gate, fire_hook, drain_extension_traffic, transform_markdown, render_extension_block, drain_model_requests }
     agent.plugin_bridge ++> tui.commands { poll_ui_request, respond_ui, cancel_ui }
     agent.plugin_bridge ++> ui.keybinding_probe { create_bridge, dispose_bridge }
-    include agent.plugin_bridge_core ++> agent.plugin_bridge { PluginBridge, create_bridge, _alloc_corr, _node_alive, _emit_host_status, invoke_tool, _invoke_tool_fake, _invoke_tool_node }
+    include agent.plugin_bridge_core ++> agent.plugin_bridge { PluginBridge, new_bridge, BridgeLoopHooks, _alloc_corr, _node_alive, _emit_host_status, invoke_tool, _invoke_tool_fake, _invoke_tool_node }
     agent.plugin_bridge_core ++> agent.plugin_bridge_extensions { PluginBridge, _alloc_corr, _node_alive, _emit_host_status }
     agent.plugin_bridge_core ++> agent.plugin_bridge_features { PluginBridge, _alloc_corr, _node_alive }
     agent.plugin_bridge_core ++> agent.plugin_bridge_hooks { PluginBridge, _alloc_corr, _node_alive }
@@ -317,7 +321,6 @@ graph import {
     agent.provider_routes ++> agent.pi_settings { PROVIDER_ROUTES, provider_configured, route_available }
     agent.registry ++> agent.agent_tools { ToolRegistry, register_native_spec, create_registry, get_tool, register_native }
     agent.registry ++> agent.llm_loop { ToolRegistry, as_tool_specs, invoke }
-    include agent.registry ++> agent.llm_transport { ToolRegistry, as_tool_specs, invoke }
     include agent.registry ++> agent.plugin_bridge { ToolRegistry, register_js, unregister_extension }
     agent.registry ++> agent.plugin_bridge_extensions { ToolRegistry, register_js, unregister_extension }
     include agent.registry ++> agent.plugin_hooks_events { create_registry }
@@ -389,7 +392,6 @@ graph import {
     agent.tasks ++> tui.picker_actions { load_tasks, format_tasks_list, task_counts }
     agent.tool_spec ++> agent.agent_tools { make_tool_spec, ToolSpec }
     agent.tool_spec ++> agent.llm_loop { ToolSpec, MAX_TOOL_RESULT }
-    include agent.tool_spec ++> agent.llm_transport { ToolSpec, MAX_TOOL_RESULT }
     agent.tool_spec ++> agent.registry { ToolSpec, make_tool_spec }
     agent.tool_spec ++> agent.tools { ToolSpec, make_tool_spec, MAX_TOOL_RESULT, MAX_SEARCH_RESULTS }
     agent.tool_spec ++> agent.web_tools { MAX_TOOL_RESULT }
