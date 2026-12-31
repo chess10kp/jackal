@@ -319,25 +319,27 @@ impl react_loop(
 }
 
 impl _run_tool_group(preps: list[dict[str, any]], execute: any) {
-    waiting = [p for p in preps if not p["cancelled"]];
+    waiting: list[dict[str, any]] = [p for p in preps if not p["cancelled"]];
     if len(waiting) <= 1 {
-        for p in waiting {
-            p["result"] = execute(p);
+        for single in waiting {
+            single["result"] = execute(single);
         }
         return;
     }
     workspace = get_tool_workspace();
     failures: list[Exception] = [];
+    def _run_one(call: dict[str, any]) {
+        previous = set_tool_workspace(workspace);
+        try {
+            call["result"] = execute(call);
+        } finally {
+            set_tool_workspace(previous);
+        }
+    }
     def _drain {
         while waiting {
-            p = waiting.pop(0);
             try {
-                previous = set_tool_workspace(workspace);
-                try {
-                    p["result"] = execute(p);
-                } finally {
-                    set_tool_workspace(previous);
-                }
+                _run_one(waiting.pop(0));
             } except Exception as e {
                 failures.append(e);
             }
