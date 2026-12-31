@@ -47,6 +47,10 @@ graph layers {
     }
     """LLM access, agent sessions and the interactive terminal shell built on them."""
     layer agent_runtime {
+        """Headless agent and command-line frontend."""
+        layer coding {
+            core.session | cli.launch;
+        }
         """LLM loop, model catalogs, compaction, session config and subagents."""
         layer llm_runtime {
             agent.llm_loop | agent.model_catalog | agent.llm | agent.auth_env | agent.compaction | agent.session_config | agent.subagents | agent.agent_tools | agent.chains;
@@ -78,6 +82,7 @@ graph import {
     edge From_shell_integrations: shell_integrations --> agent_services | interactive_shell | plugin_routing | session_shell;
     edge From_support_services: support_services --> agent_services | interactive_shell | llm_runtime | plugin_routing | session_shell | shell_integrations | services_and_tests;
 
+    core.session ++> cli.launch { CodingSession, ScriptedReply }
     agent.sync ++> agent.checkpoints { released }
     agent.sync ++> agent.context_input { released }
     agent.sync ++> agent.extension_packages { released }
@@ -478,4 +483,6 @@ graph spaces {
     app test_jackal { run tests; }
     space ablation_driver: native { entry e2e.ablation; }
     app ablation { run ablation_driver; }
+    space headless: native { entry cli.launch; }
+    app jackal_cli { run headless; }
 }
