@@ -251,11 +251,11 @@ graph import {
     agent.llm_transport ++> agent.agent_tools { make_transport, credential_error }
     agent.provider_routes ++> agent.auth_env { PROVIDER_ROUTES }
     agent.llm_transport ++> agent.compaction { make_transport }
-    include agent.llm ++> agent.session { Transport, react_loop, make_transport, make_ext_transport, TurnCancel, provider_for, credential_error }
     agent.llm ++> agent.session_config { provider_for, credential_error }
     core.session ++> agent.session_turn { CodingSession }
     core.storage ++> agent.session_turn { ConversationStore, stable_message }
-    agent.llm ++> agent.session_turn { make_transport, make_ext_transport }
+    agent.llm_transport ++> agent.session_turn { make_transport }
+    agent.extension_transport ++> agent.session_turn { make_ext_transport }
     agent.llm ++> tui.overlay { PROVIDER_ROUTES, catalog_models, routed_model_id, provider_for, route_available }
     agent.llm ++> tui.picker_actions { PROVIDER_ROUTES, provider_for, route_available }
     agent.llm ++> tui.shell { warm_model_catalog }

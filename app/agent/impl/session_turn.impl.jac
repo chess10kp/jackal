@@ -302,7 +302,7 @@ impl recover_interrupted {
 }
 
 impl admit_turn(max_iters: int = 0) -> CodingSession {
-    if plugins.turn_active {
+    if plugins.turn is not None {
         raise ValueError("a turn is already active");
     }
     if max_iters <= 0 {
@@ -311,9 +311,8 @@ impl admit_turn(max_iters: int = 0) -> CodingSession {
     session = CodingSession(
         messages=history, registry=plugins.reg, max_iters=max_iters, store=_turn_store()
     );
-    token = session.begin(steer_with_jobs(take_steering));
-    plugins.active_cancel = token;
-    plugins.turn_active = True;
+    session.begin(steer_with_jobs(take_steering));
+    plugins.turn = session;
     return session;
 }
 
@@ -484,9 +483,8 @@ impl run_turn(
             }
         } finally {
             s.active = None;
-            if plugins.active_cancel is token {
-                plugins.active_cancel = None;
-                plugins.turn_active = False;
+            if plugins.turn is s {
+                plugins.turn = None;
             }
         }
     }

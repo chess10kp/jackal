@@ -93,7 +93,7 @@ impl bridge_ctx_live -> dict[str, any] {
         "model": get_model_state(),
         "thinking_level": get_thinking_level_state(),
         "scoped_models": [],
-        "is_idle": not plugins.turn_active,
+        "is_idle": plugins.turn is None,
         "has_pending_messages": pending > 0,
         "context_usage": _context_usage_block(),
     };
