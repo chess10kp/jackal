@@ -59,7 +59,7 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
                 "message": json.dumps(name) + " " + json.dumps(args),
                 "decision": done, "allowed": False
             };
-            cancel = plugins.active_cancel;
+            cancel = plugins.turn.active if plugins.turn is not None else None;
             app.permission_request = request;
             try {
                 while app.running and not (cancel is not None and cancel.cancelled) {

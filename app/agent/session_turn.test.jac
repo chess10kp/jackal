@@ -157,8 +157,8 @@ test "a turn cancelled during startup leaves history untouched and releases the 
     plugins.bridge = None;
     session_boot("t-startup-cancel", os.getcwd(), []);
     session = admit_turn();
-    assert plugins.turn_active and plugins.active_cancel is session.active;
-    session.active.cancelled = True;
+    assert plugins.turn is session;
+    assert session.cancel() and not session.cancel();
     kinds: list[str] = [];
     def _collect(kind: str, data: dict[str, any]) {
         kinds.append(kind);
@@ -167,12 +167,12 @@ test "a turn cancelled during startup leaves history untouched and releases the 
     assert kinds == ["cancelled"], str(kinds);
     assert len(history) == 0, str(history);
     assert session.active is None;
-    assert plugins.active_cancel is None and not plugins.turn_active;
+    assert plugins.turn is None;
     second = admit_turn();
     assert second.active is not None and second.active is not session.active;
-    second.active.cancelled = True;
+    second.cancel();
     run_turn("also never sent", None, session=second);
-    assert not plugins.turn_active;
+    assert plugins.turn is None;
 }
 
 test "a crashed turn's checkpoint is restored as an interrupted reply" {

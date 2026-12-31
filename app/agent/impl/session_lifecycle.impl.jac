@@ -246,12 +246,12 @@ impl wait_extensions_ready(timeout_s: float = -1.0) -> ExtensionStatus {
     wf = plugins.warm_future;
     if wf is not None {
         try {
-            if budget <= 0.0 and plugins.active_cancel is None {
+            if budget <= 0.0 and plugins.turn is None {
                 join_thread(wf);
             } else {
                 deadline = time.monotonic() + budget;
                 while not plugins.ready and (budget <= 0.0 or time.monotonic() < deadline) {
-                    if plugins.active_cancel is not None and plugins.active_cancel.cancelled {
+                    if plugins.turn is not None and plugins.turn.active.cancelled {
                         return extensions_status();
                     }
                     pause(0.02);

@@ -11,6 +11,24 @@ or npm modules are linked into the executable.
 Use `./bin/jackal --version` (`-V`) or `./bin/jackal --help` (`-h`)
 without opening the TUI. Both work without a terminal.
 
+### Headless CLI
+
+`jackal_cli` runs one prompt without a terminal or TUI dependencies:
+
+```sh
+(cd app && neojac build jackal_cli -o .jac/bin/jackal_cli --release)
+app/.jac/bin/jackal_cli --model MODEL [--session sess_123] PROMPT
+app/.jac/bin/jackal_cli --script JSON_CHUNKS [--session sess_123] PROMPT
+```
+
+`--model` uses the same provider credentials as the TUI. `--script` replays
+a JSON array of reply chunks instead of calling a provider. Pass `--session`
+to continue a saved conversation by ID. The final answer goes to stdout;
+retries and errors go to stderr. `scripts/core-guard.py` rejects TUI or legacy
+session imports reachable from the headless core, and
+`python3 scripts/core-acceptance.py app/.jac/bin/jackal_cli` checks it end to
+end with the mock provider.
+
 ### Testing Jackal
 
 The native Jac runner uses Osprey's terminal emulator. Build it with neojac
