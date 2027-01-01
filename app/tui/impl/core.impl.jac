@@ -231,7 +231,7 @@ impl _install_layout(app: LiveShell) {
         app.renderer, app.shell.status, LayoutSpec(width=fill_axis(), height=fixed_axis(0))
     );
     set_node_contract(
-        app.renderer, app.shell.prompt, LayoutSpec(width=fill_axis(), height=fixed_axis(2))
+        app.renderer, app.shell.prompt, LayoutSpec(width=fill_axis(), height=fixed_axis(4))
     );
 }
 

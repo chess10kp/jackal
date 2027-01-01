@@ -16,7 +16,7 @@ impl _apply_resize(app: LiveShell, columns: int, rows: int) {
     app.message_ends = [];
     _install_layout(app);
     app.proj.viewport_width = max(12, columns - 2);
-    app.proj.viewport_height = max(4, rows - 4);
+    app.proj.viewport_height = max(4, rows - 6);
     app.dirty = True;
 }
 

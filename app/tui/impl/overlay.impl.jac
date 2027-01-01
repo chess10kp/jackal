@@ -351,7 +351,7 @@ impl _paint(app: LiveShell) {
     app.overlay_width = 0;
     lines = _transcript_lines(app);
     header_lines = _header_lines(app);
-    prompt_lines = _prompt_lines(app);
+    prompt_lines = _prompt_lines(app) + ["", ""];
     popup: list[list[str]] | None = _slash_popup_state(app);
     mention: any = None;
     if popup is None {
@@ -494,13 +494,13 @@ impl _patch_rows(app: LiveShell, rows: list[str]) {
         }
     }
     col = r.cursor_col_offset;
-    parts.append(f"\x1b[{app.rows};{col + 1}H");
+    parts.append(f"\x1b[{app.rows - 2};{col + 1}H");
     if not app.term.cursor_visible {
         app.term.show_cursor();
     }
     synchronized_write(app.term, "".join(parts));
     r.previous = None;
-    r.last_cursor_row = app.rows - 1;
+    r.last_cursor_row = app.rows - 3;
     r.last_cursor_col = col;
     r.last_cursor_visible = True;
     app.painted_rows = rows;
