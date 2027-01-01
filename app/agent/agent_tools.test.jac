@@ -101,7 +101,7 @@ test "job wait retrieves intact structured data beyond the parent preview" {
 
 test "worktree agents use only fresh builtins available to the parent" {
     reg = create_registry();
-    for name in ["read_file", "grep", "skill", "web_fetch", "extension"] {
+    for name in ["read_file", "grep", "skill", "web_fetch", "custom"] {
         register_native(reg, name, "", {}, _noop);
     }
     prep: any = _prepare_subagent(AgentContext(registry=reg, model="m", thinking="low"), {"task": "search", "worktree": True});

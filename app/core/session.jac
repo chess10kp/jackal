@@ -23,6 +23,6 @@ obj CodingSession {
     def restore(store: ConversationStore);
     def begin(steer: any = None) -> TurnCancel;
     def cancel -> bool;
-    def generate(transport: Transport, emit: any, bridge: any = None) -> str;
+    def generate(transport: Transport, emit: any) -> str;
     def prompt(text: str, transport: Transport, emit: any) -> str;
 }

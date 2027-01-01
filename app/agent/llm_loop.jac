@@ -1,4 +1,4 @@
-"""The tool-calling loop: retries, cancellation, result caps and hooks."""
+"""The tool-calling loop: retries, cancellation and result caps."""
 
 import json;
 import os;
@@ -14,7 +14,6 @@ def _run_tool_group(preps: list[dict[str, any]], execute: any);
 def _record_tool_group(
     preps: list[dict[str, any]],
     messages: list[dict[str, any]],
-    bridge: any,
     on_event: any,
 );
 
@@ -27,9 +26,6 @@ def _is_transient_error(message: str) -> bool;
 def _cap_tool_result(result: any) -> str;
 def _fixes_enabled -> bool;
 def _mask_old_tool_results(messages: list[dict[str, any]], keep: int = 4) -> list[dict[str, any]];
-def _notify_message_end(bridge: any, message: dict[str, any]);
-def _notify_message_start(bridge: any, message: dict[str, any]);
-def _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any);
 def react_loop(
     messages: list[dict[str, any]],
     specs: list[ToolSpec],
@@ -37,7 +33,6 @@ def react_loop(
     on_event: any,
     max_iters: int = 30,
     reg: ToolRegistry | None = None,
-    bridge: any = None,
     max_retries: int = 2,
     cancel: TurnCancel | None = None,
 ) -> str;

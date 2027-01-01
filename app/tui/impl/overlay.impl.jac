@@ -1,56 +1,21 @@
 impl _ui_modal_lines(app: LiveShell) -> list[str] {
     m: any = _ui_modal_state(app);
-    inner = 46;
-    method = str(m.get("method", ""));
-    head = "? [ui] " + method.upper();
-    body: list[str] = [];
-    title = str(m.get("title", ""));
     message = str(m.get("message", ""));
-    placeholder = str(m.get("placeholder", ""));
-    if method == "permission" {
-        width = max(12, min(86, app.columns - 4));
-        size = width - 6;
-        height = max(1, min(10, app.rows - 10));
-        offset = int(m["selected"]);
-        count = (len(message) + size - 1) // size;
-        m["last"] = max(0, count - height);
-        for idx in range(offset, min(count, offset + height)) {
-            body.append(message[idx * size:(idx + 1) * size]);
-        }
-        if count > height {
-            body.append("↑↓ scroll " + str(offset + 1) + "/" + str(count));
-        }
-        body.append("y allow once   n/Esc deny");
-        return window_frame(WindowSpec(title="Tool permission", width=width), body);
+    body: list[str] = [];
+    width = max(12, min(86, app.columns - 4));
+    size = width - 6;
+    height = max(1, min(10, app.rows - 10));
+    offset = int(m["selected"]);
+    count = (len(message) + size - 1) // size;
+    m["last"] = max(0, count - height);
+    for idx in range(offset, min(count, offset + height)) {
+        body.append(message[idx * size:(idx + 1) * size]);
     }
-    if title {
-        body.append(title[:inner - 4]);
+    if count > height {
+        body.append("↑↓ scroll " + str(offset + 1) + "/" + str(count));
     }
-    if message {
-        body.append(message[:inner - 4]);
-    }
-    body.append("");
-    if method == "select" {
-        options: list[any] = list(m.get("options", []));
-        sel = int(m.get("selected", 0));
-        i = 0;
-        for opt in options[:8] {
-            mark = "→" if i == sel else " ";
-            body.append(mark + " " + str(opt)[:inner - 6]);
-            i += 1;
-        }
-        body.append("");
-        body.append("  ↑↓ move   Enter choose   Esc cancel");
-    } elif method == "confirm" {
-        body.append("  y yes    n/Esc no");
-    } else {
-        draft = str(m.get("draft", ""));
-        shown = draft or placeholder;
-        body.append("  › " + shown[:inner - 6]);
-        body.append("");
-        body.append("  Enter submit (empty allowed)   Esc cancel");
-    }
-    return window_frame(WindowSpec(title=head, width=inner), body);
+    body.append("y allow once   n/Esc deny");
+    return window_frame(WindowSpec(title="Tool permission", width=width), body);
 }
 
 impl _picker_popup_rows(app: LiveShell) -> list[str] {
@@ -105,38 +70,6 @@ impl _picker_popup_rows(app: LiveShell) -> list[str] {
     } else {
         out.append("↑↓ move • type filter • Enter choose • Esc close");
     }
-    return [truncate_text(row, width, ellipsis="…") for row in out];
-}
-
-impl _ui_select_popup_rows(app: LiveShell) -> list[str] {
-    m: any = _ui_modal_state(app);
-    if m is None {
-        return [];
-    }
-    options: list[any] = list(m.get("options", []));
-    filt = str(m.get("filter", ""));
-    q = filt.lower();
-    labels: list[str] = [];
-    for option in options {
-        label = str(option);
-        if not q or q in label.lower() {
-            labels.append(label);
-        }
-    }
-    width = max(12, app.columns - 2);
-    title = str(m.get("title", "")) or str(m.get("message", "SELECT"));
-    out: list[str] = [truncate_text(" " + title, width, ellipsis="…")];
-    if filt {
-        out.append(truncate_text("/ " + filt, width, ellipsis="…"));
-    }
-    if labels {
-        max_rows = min(6, max(1, app.rows // 3));
-        view: tuple[list[str], int] = window_view(labels, int(m.get("selected", 0)), max_rows);
-        out.extend([truncate_text(row, width, ellipsis="…") for row in view[0]]);
-    } else {
-        out.append("  No matches");
-    }
-    out.append("↑↓ move • type filter • Enter choose • Esc cancel");
     return [truncate_text(row, width, ellipsis="…") for row in out];
 }
 
@@ -427,10 +360,6 @@ impl _paint(app: LiveShell) {
     popup_rows: list[str] = [];
     if _picker_state(app) is not None {
         popup_rows = _picker_popup_rows(app);
-    } elif _ui_modal_state(app) is not None
-        and str(_ui_modal_state(app).get("method", "")) == "select"
-    {
-        popup_rows = _ui_select_popup_rows(app);
     } elif popup is not None {
         popup_rows = _slash_popup_rows(app, popup);
     } elif mention is not None {
@@ -442,18 +371,11 @@ impl _paint(app: LiveShell) {
         LayoutSpec(width=fill_axis(), height=fixed_axis(len(prompt_lines) + len(popup_rows))),
     );
     overlay: list[str] | None = None;
-    if _ui_modal_state(app) is not None and str(_ui_modal_state(app).get("method", "")) != "select"
-    {
+    if _ui_modal_state(app) is not None {
         overlay = _ui_modal_lines(app);
     }
     win_lines: list[str] | None = None;
-    if overlay is None
-        and _picker_state(app) is None
-        and not (
-            _ui_modal_state(app) is not None
-            and str(_ui_modal_state(app).get("method", "")) == "select"
-        )
-    {
+    if overlay is None and _picker_state(app) is None {
         win_lines = _window_paint_lines(app);
         if win_lines is not None {
             _paint_overlay(app, win_lines, len(win_lines[0]));

@@ -1,4 +1,4 @@
-"""Run Jackal's native suites, extension contract and black-box scenarios serially."""
+"""Run Jackal's native suites and black-box scenarios serially."""
 
 import argparse;
 import json;

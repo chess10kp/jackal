@@ -89,7 +89,7 @@ impl _find_project_skill_dirs(cwd: str) -> list[str] {
     found: list[str] = [];
     cur = _abs_path(cwd);
     for _hop in range(256) {
-        for name in [".jackal", ".pi", ".agents"] {
+        for name in [".jackal", ".agents"] {
             candidate = os.path.join(cur, name, "skills");
             if os.path.isdir(candidate) {
                 found.append(candidate);
@@ -115,14 +115,6 @@ impl _find_project_skills_dir(cwd: str) -> str {
     return "";
 }
 
-impl _pi_agent_dir -> str {
-    env = os.environ.get("PI_CODING_AGENT_DIR", "");
-    if env {
-        return env;
-    }
-    return os.path.join(_user_home(), ".pi", "agent");
-}
-
 impl _home_rooted(p: str) -> bool {
     home = _abs_path(_user_home());
     return _path_under(_abs_path(p), home);
@@ -131,7 +123,6 @@ impl _home_rooted(p: str) -> bool {
 impl _user_skill_dirs(home_dir: str) -> list[str] {
     cands: list[str] = [os.path.join(home_dir, "skills")];
     if _home_rooted(home_dir) {
-        cands.append(os.path.join(_pi_agent_dir(), "skills"));
         cands.append(os.path.join(_user_home(), ".agents", "skills"));
     }
     out: list[str] = [];

@@ -4,8 +4,8 @@ Jac-native terminal coding agent.
 
 > **Native-first (current truth):** the all-Jac harness under `app/` **is**
 > Jackal — a native agent loop, a custom differential TUI (`app/tui/` LiveShell
-> + the Osprey OSP framework, a NeoJac package), and a Pi-compatible Node sidecar for JavaScript
-> extensions (`app/plugin_host/`). It is compiled with **neojac 0.8.4** in the
+> + the Osprey OSP framework, a NeoJac package). There is no extension system: the
+> Pi-compatible Node sidecar was removed on 2027-01-01. It is compiled with **neojac 0.8.4** in the
 > neojac 0.5 project format: declarations in `*.jac`, bodies in
 > `impl/*.impl.jac`, cross-module imports in `app/archwire.jac`. The old
 > TypeScript runtime is gone; `tui/js2jac/` is an active conversion workstream.
@@ -111,7 +111,7 @@ app/agent/  session host
     compaction), llm_loop (ReAct loop), llm_transport (providers + mock)
     tools/tool_spec/registry
     auth + openai_accounts/login/identity/responses (ChatGPT account sign-in)
-    sessions/tasks/checkpoints/skills/subagents/chains, plugin bridge + hooks
+    sessions/tasks/checkpoints/skills/subagents/chains
     │
     ▼
 osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
@@ -123,10 +123,6 @@ osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
   truth. The UI/agent graph still has server-pinned modules, annotated with
   their unblock condition; `constraints/*` and `core.edit` are native pins.
   N6 (zero server pins) is compiler work, not product work.
-- **Plugin host invariant (D21):** JavaScript never blocks the first frame.
-  `session_boot` → `wait_extensions_ready` → `run_turn` with `bridge=`.
-  Extension commands run off the TUI thread; extension UI requests queue behind
-  the approval overlay.
 - **Bodies live in `impl/`.** `app/archwire.jac` declares the import wires;
   `app/*/impl/*.impl.jac` hold the implementations.
 
@@ -136,12 +132,11 @@ osprey (package, chess10kp/osprey)  OSP differential-TUI framework (terminal +
 |------|------|
 | `app/main.jac` | CLI/REPL frontend: `-p`, `--json` JSONL, sessions, approvals |
 | `app/tui/` | LiveShell facade (`shell.jac`), host loop (`runtime.jac`), input/normalizer, commands, overlays, pickers, windows, context, preview, `theme.jac` (role colours); bodies in `tui/impl/` |
-| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `pi_settings` (Pi model preferences, never credentials); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; plugin bridge (`plugin_bridge_*`) + hooks, `pi_extensions` (discovery of Pi's extension dirs); bodies in `agent/impl/` |
-| `app/ui/` | Jackal's own demo shells and probes on top of Osprey (`demo_live_shell*`, `demo_complex_shell*`, `keybinding_probe`, `n1_acceptance`). The framework itself (model, terminal, `vt_screen`, renderer, layout, `fuzzy`, `paint_style`, ...) is the Osprey package: chess10kp/osprey |
+| `app/agent/` | Session host: `session_config`, `session_turn`, `llm_loop`, `llm_transport` (routes + opt-in gate), `default_model` (startup model); tools/tool_spec/registry (tools run without prompts — one full-access mode); auth (`auth*`, `openai_*` account login); MCP client + `mcp_admin`/`mcp_auth` (`/mcp add|remove|show|login|logout`, OAuth token store); sessions/tasks/checkpoints/skills (`skill` tool loads a skill's body)/subagents/chains/compaction; bodies in `agent/impl/` |
+| `app/ui/` | Jackal's own demo shells and probes on top of Osprey (`demo_live_shell*`, `demo_complex_shell*`, `n1_acceptance`). The framework itself (model, terminal, `vt_screen`, renderer, layout, `fuzzy`, `paint_style`, ...) is the Osprey package: chess10kp/osprey |
 | `app/constraints/` | Constraint layout solver — native pins (`algebra`, `solver`, `layout_relations`), plus the `roundtrip` oracle suite |
 | `app/core/edit.jac` | Edit/diff kernel — native pin |
 | `app/cordis/core.jac` | Cordis-style composition core (revertible effects + reactive coeffects) |
-| `app/plugin_host/` | Pi-compatible Node sidecar: `host.mjs`, `pi_shim.mjs`, fixtures |
 | `app/e2e/` | Process-level suites: print mode, JSONL protocol, REPL, PTY TUI, integrations |
 | `app/archwire.jac` | neojac 0.5 cross-module imports/wires |
 
@@ -158,18 +153,15 @@ in the adjacent `impl/` directory.
 | `JACKAL_CONTEXT_MAX` | `session_turn`, `tui/commands` | Context window cap |
 | `JACKAL_AGENT_DIR` | auth, skills, chains, openai accounts | Bundle dir: `auth.json`, `openai-accounts.json`, skills, catalogs. Unset, it defaults to `~/.jackal` |
 | `JACKAL_ROOT` | `skills.jac`, `chains.jac` | Repo-root fallback for catalogs |
-| `JACKAL_NODE_BIN` | `plugin_bridge_support` | Node binary for the plugin sidecar |
 | `JACKAL_LOG` | `agent/logging.jac` | Structured JSONL debug log. `1` → `<cwd>/.jackal/logs/<date>-<pid>.jsonl`; any other value is a sink path. Unset/`0` = off |
 | `JACKAL_LOG_LEVEL` | `agent/logging.jac` | `debug`/`info`/`warn`/`error` threshold (default `info`) |
 | `JACKAL_SANDBOX_ROOT` | `agent/tools.jac` | When set, file tools reject paths outside this root (lexical `..` containment; off by default) |
 | `JACKAL_ALLOW_PRIVATE_HOSTS` | `agent/web_tools.jac` | Offline-test escape hatch: lets `web_fetch` reach loopback/private hosts that the SSRF guard blocks. Never set in a normal session |
 | `JACKAL_MCP_WAIT_S` | `session_config` | Seconds to wait for MCP servers before a turn (default 10) |
 | `JACKAL_MCP_NO_IMPORT` | `session_config` | Opt out of importing legacy MCP configs |
-| `JACKAL_TRUST_PROJECT` | `project_trust` | One-run project-trust override for extensions under `.pi/extensions` / `.jackal/extensions`: `1` trusts, `0` declines. Saved decisions live in `<JACKAL_AGENT_DIR>/trust.json` (Pi's `<agent-dir>/trust.json` is honoured too) |
 | `JACKAL_CATALOG_TTL_MS` | `model_catalog` | Model catalog cache TTL |
 | `JACKAL_MOCK_SCRIPT` / `JACKAL_MOCK_LOG` | `llm_transport` | Offline mock provider script / call log (see `docs/TESTING.md`) |
 | `JACKAL_TUI_BIN` / `JACKAL_BIN` | `e2e/harness` | Override the binary under test in process-level suites |
-| `PI_CODING_AGENT_DIR` | `pi_settings`, MCP config, skills, extensions | Pi's agent directory (default `~/.pi/agent`); never read for provider credentials. See [`docs/PROVIDERS.md`](docs/PROVIDERS.md) |
 | `JACKAL_ENABLE_OPENROUTER` | `llm_transport` | `1` enables the OpenRouter gateway route, `0` forces it off; it is off unless a key/credential opts in |
 | `JACKAL_SKIP_NET_TESTS` | `web_tools.test.jac` | Skip network-dependent assertions |
 
@@ -203,7 +195,6 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | Symptom / need | Owner | Notes |
 |----------------|-------|-------|
 | Native lowering gaps in `app/` | jaseci-labs/jac (neojac) | Work around in `app/` (annotate types), report upstream; no vendored checkout here |
-| JS plugin-host / Pi compatibility gaps | `app/plugin_host/` | Sidecar must not block the first frame (D21) |
 | `js2jac` converter gaps | jac_llm_data fork | Sync contract in `tui/js2jac/SYNC.md` |
 | ChatGPT account consent / live refresh / revocation | user | Automated fixtures do not prove live authorization (`OPENAI-ACCOUNT-LOGIN.md`) |
 
@@ -217,13 +208,9 @@ account sign-in stores tokens in `openai-accounts.json` (see
 | [`docs/DEV-VM.md`](docs/DEV-VM.md) | **Current** VM toolchain, binaries, build/test status and box-specific gotchas |
 | [`docs/TESTING.md`](docs/TESTING.md) | Mock provider, E2E/TUI harness, quarantine, seal reading (jac-era runner) |
 | [`docs/SKILLS-AND-MCP.md`](docs/SKILLS-AND-MCP.md) | Skill discovery roots/precedence, system-prompt catalog, `/skill:` + `/reload`, MCP config files and runtime surface |
-| [`docs/EXTENSION-UI-STATE.md`](docs/EXTENSION-UI-STATE.md) | `ctx.ui.setStatus`/`setFooter`/`setTitle` from a Pi extension: where each lands in the chrome and how the state travels from the sidecar |
-| [`docs/PI-EXTENSIONS.md`](docs/PI-EXTENSIONS.md) | Pi extension discovery (agent-dir and project roots, entry resolution, id/override rules) and how a `.ts` extension loads through the node sidecar |
-| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credential storage, `/login`, the Pi settings still read, OpenRouter opt-in, startup model resolution |
+| [`docs/PROVIDERS.md`](docs/PROVIDERS.md) | Credential storage, `/login`, OpenRouter opt-in, startup model resolution |
 | [`docs/TUI.md`](docs/TUI.md) | Chrome, transcript rows, scrolling keys, popups/pickers, `@` file mentions (indexed, fuzzy, frecency) |
 | [`docs/NATIVE-LOWERING-GAPS-UI-STATE.md`](docs/NATIVE-LOWERING-GAPS-UI-STATE.md) | Native lowering frontier and compiler gaps |
-| [`docs/PLUGIN-UI-ROUNDTRIP-PLAN.md`](docs/PLUGIN-UI-ROUNDTRIP-PLAN.md) | Extension `ctx.ui` round-trip design |
-| [`docs/EXTENSION-SURFACE-PLAN.md`](docs/EXTENSION-SURFACE-PLAN.md) | Full Pi extension-surface inventory, jackal's current compat, and the P-A…P-F plan to close every gap |
 | [`docs/LAYOUT-ENGINE-PLAN.md`](docs/LAYOUT-ENGINE-PLAN.md) | Constraint layout engine plan |
 | [`docs/VENDOR-JAC.md`](docs/VENDOR-JAC.md) | Historical vendored-compiler workflow (`vendor/` is not present) |
 | [`ROADMAP.md`](ROADMAP.md) | Positioning and binding decisions (status dated 2026-08-30) |
@@ -272,41 +259,19 @@ removal. If `d` then drops them they are freed while in use. Write
   types until suites/builds lower.
 - Placement pins are explicit and deliberate; don't add or remove one casually.
 - In Jac tests, `root` is a built-in reference name; use `tmp_dir` or similar.
-- `node` is a Jac keyword → use `node_bin` in plugin-host code.
+- `node` is a Jac keyword.
 - Never build with `pkill -f <pattern>` matching your own command line; it
   kills the shell (exit 144).
 
 ### Session storage
 
-- Transcripts are Pi's session format: `<cwd>/.jackal/sessions/<sid>.jsonl`,
+- Transcripts use a JSONL format that originated in Pi: `<cwd>/.jackal/sessions/<sid>.jsonl`,
   a v3 header plus entries with `id`/`parentId` (`agent/session_entries.jac`).
   Legacy `<sid>.json` records still load and convert on the next save.
 - System prompts are not persisted; they are rebuilt per boot. `resume` relies
   on `_ensure_system_prompt` seeding one when the restored history lacks it.
 
-### Extension compatibility surface
-
-- `app/plugin_host/pi_surface.json` pins Pi **1.6.1**'s documented surface
-  (api/ctx/command-ctx/tool-ctx/ui names). `node app/plugin_host/check_surface.mjs`
-  diffs it against the live shim; anything unimplemented must be named in
-  `UNSUPPORTED_SURFACE` (with a reason) or the check fails. Regenerate with
-  `python3 scripts/pi-surface.py <pi-pkg> > app/plugin_host/pi_surface.json` and
-  bump `PI_COMPAT_VERSION` in the same commit.
-- `node app/plugin_host/probe_examples.mjs` loads every example in the installed
-  Pi package through the real host and reports load counts plus failure reasons
-  (report, not a gate — `agent/pi_compat.test.jac` is the gate).
-- **`pi-tui`'s component ABI is a decided non-goal**: `ui.custom`, `ui.editor`,
-  `set(get)EditorComponent` and component-returning `setFooter`/`setHeader`/
-  `setWidget` stay declared unsupported and throw with a reason. Data-shaped UI
-  (`setStatus`/`setFooter`/`setTitle` text, `{role: colour}` themes, plain-line
-  renderers) is in scope.
-- Themes: `ctx.ui.setTheme` maps Pi role names onto `tui/theme.jac` role globals
-  and converts `#rgb`/`#rrggbb` to the nearest 256-colour index (OKLCH/OKHSL is
-  rejected, not guessed). Applying snapshots the baseline; a bare `setTheme()`
-  restores the shipped palette. Extensions can restyle roles but cannot yet ship
-  a `.json` theme file.
-
-### Build budget (why Node never enters the harness build)
+### Build budget (why Node never enters the build)
 
 Measured on this VM, same tiny program, `neojac build --release`:
 
@@ -316,9 +281,8 @@ Measured on this VM, same tiny program, `neojac build --release`:
 | + one `import from "x.mjs"` | 95 s | 1850 MB | 141 MB |
 | `tui/shell.jac` (the harness) | 8.6 s | 1.28 GB | 26 MB |
 
-So JavaScript is reached **only at runtime, in a separate process**, from
-`app/plugin_host/`; no module wired into `tui/shell.jac` or `main.jac` may
-import npm, a native package or a `.js`/`.mjs` file. Two guards:
+No module in `app/` may import npm, a native package or a `.js`/`.mjs` file.
+Two guards:
 
 - `python3 scripts/no-node-in-harness.py` — fails if any `app/**/*.jac` imports
   JavaScript or a package, and prints the measured cost above.
@@ -326,35 +290,9 @@ import npm, a native package or a `.js`/`.mjs` file. Two guards:
   (`MEMORY_MAX`) so an over-large build dies fast instead of swapping the box.
   `neojac-test-each.sh`/`-k.sh` already cap tests at 4 GiB.
 
-**Native Jac extensions fail fast on JS.** An extension that imports `js`
-(the JS value model), `node:*`, an npm package or Pi's own runtime packages is
-refused whole — never half-supported:
-
-```bash
-scripts/port-extension.sh <ext.ts|dir>          # port then gate; keeps nothing on refusal
-python3 scripts/jac-extension-gate.py <scope>   # the gate alone
-```
-
-`native/ext_host.jac` is the Jac-side extension host (the `pi` facade + the same
-JSON-lines wire the Node sidecar speaks); `scripts/build-native-ext.sh <ext.jac>`
-builds one in ~5 s to ~4.9 MB. **Keep a native extension to a single file**: a
-local `.jac` import (`import from "./x.jac"`) takes neojac's multi-module path
-and produces a 125 MB binary instead of 5 MB.
-
-A pure-Jac extension builds on its own in 1.5 s / 369 MB to a 1.35 MB binary;
-the same program with one JS import is 95 s / 1850 MB / 141 MB. Golden rule: if
-it needs JavaScript it is a `.ts` extension and belongs in `app/plugin_host/`.
-
 Also: `neojac port --check` on a whole directory OOMs (one TS program holds
 every file — watch ~2 GB heap); port per file. And `~/.cache/neojac/<version>`
 grows unbounded — it was 7 GB here; it is a cache, safe to delete.
-
-### Plugin host (D21)
-
-- Invariant: **JS does not block the first frame** — not "JS never starts at boot."
-- Product seam: `session_boot` → `wait_extensions_ready` → `run_turn` with `bridge=`.
-- Extension commands run OFF the TUI thread; extension UI requests queue behind
-  the approval overlay.
 
 ### Working in `app/`
 

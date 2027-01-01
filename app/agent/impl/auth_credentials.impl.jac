@@ -25,14 +25,6 @@ impl resolve_auth_path(agent_dir: str = "") -> str {
     return os.path.join(base, AUTH_FILE_NAME);
 }
 
-impl pi_agent_dir -> str {
-    custom = os.environ.get("PI_CODING_AGENT_DIR", "").strip();
-    if custom {
-        return _path_expanduser(custom);
-    }
-    return os.path.join(_path_expanduser("~"), ".pi", "agent");
-}
-
 impl load_auth_file(path: str) -> dict[str, any] {
     if not os.path.isfile(path) {
         return {};

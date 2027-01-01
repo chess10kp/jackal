@@ -4,7 +4,6 @@ impl suite_commands(repo: str) -> dict[str, list[list[str]]] {
             ["python3", os.path.join(repo, "scripts", guard + ".py")]
             for guard in ["session-lock-guard", "no-node-in-harness", "seal-pin-guard"]
         ],
-        "extensions": [["node", "plugin_host/check_surface.mjs"]],
         "check": [["neojac", "check"]],
         "build": [["neojac", "build", "jackal", "-o", ".jac/bin/jackal", "--release"]]
     };
@@ -58,7 +57,7 @@ impl run_suites(argv: list[str]) -> int {
     cases: list[str] = groups["surface"];
     parser: any = argparse.ArgumentParser(
         prog=".jac/bin/test-jackal",
-        description="Run Jackal's native suites, extension contract and black-box scenarios serially."
+        description="Run Jackal's native suites and black-box scenarios serially."
     );
     parser.add_argument("suites", nargs="*", help="suite or group names (default: surface); see --list");
     parser.add_argument("--list", action="store_true");

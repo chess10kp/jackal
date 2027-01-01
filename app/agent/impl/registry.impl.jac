@@ -19,30 +19,7 @@ impl register_native(
         name=name,
         description=description,
         parameters=parameters,
-        origin="native",
-        extension_id="",
         handler=handler,
-    );
-    reg.tools[name] = ent;
-    return ent;
-}
-
-impl register_js(
-    reg: ToolRegistry, name: str, description: str, parameters: dict[str, any], extension_id: str
-) -> RegisteredTool {
-    if not name {
-        raise ValueError("tool name must not be empty");
-    }
-    if not extension_id {
-        raise ValueError("js tool requires an extension_id");
-    }
-    ent = RegisteredTool(
-        name=name,
-        description=description,
-        parameters=parameters,
-        origin="js",
-        extension_id=extension_id,
-        handler=None,
     );
     reg.tools[name] = ent;
     return ent;
@@ -68,19 +45,6 @@ impl unregister(reg: ToolRegistry, name: str) -> bool {
         return True;
     }
     return False;
-}
-
-impl unregister_extension(reg: ToolRegistry, extension_id: str) -> int {
-    doomed: list[str] = [];
-    for (name, ent) in reg.tools.items() {
-        if ent.extension_id == extension_id {
-            doomed.append(name);
-        }
-    }
-    for name in doomed {
-        del reg.tools[name];
-    }
-    return len(doomed);
 }
 
 impl as_tool_specs(reg: ToolRegistry) -> list[ToolSpec] {
@@ -113,7 +77,7 @@ impl openai_tools(reg: ToolRegistry) -> list[dict[str, any]] {
     return defs;
 }
 
-impl invoke(reg: ToolRegistry, name: str, args: dict[str, any], bridge: any = None) -> str {
+impl invoke(reg: ToolRegistry, name: str, args: dict[str, any]) -> str {
     ent = get_tool(reg, name);
     if ent is None {
         return f"ERROR: unknown tool {name}";
@@ -123,27 +87,13 @@ impl invoke(reg: ToolRegistry, name: str, args: dict[str, any], bridge: any = No
     if denied {
         return denied;
     }
-    if ent.origin == "native" {
-        if ent.handler is None {
-            return f"ERROR: native tool {name} has no handler";
-        }
-        try {
-            return str(ent.handler(args));
-        } except Exception as e {
-            log_exception("registry.invoke", e, {"tool": name, "origin": "native"});
-            return f"ERROR: {e}";
-        }
+    if ent.handler is None {
+        return f"ERROR: native tool {name} has no handler";
     }
-    if ent.origin == "js" {
-        if bridge is None {
-            return f"ERROR: js tool {name} requires a plugin bridge";
-        }
-        try {
-            return str(bridge.invoke_js_tool(name, args));
-        } except Exception as e {
-            log_exception("registry.invoke", e, {"tool": name, "origin": "js"});
-            return f"ERROR: {e}";
-        }
+    try {
+        return str(ent.handler(args));
+    } except Exception as e {
+        log_exception("registry.invoke", e, {"tool": name});
+        return f"ERROR: {e}";
     }
-    return f"ERROR: unsupported tool origin {ent.origin}";
 }

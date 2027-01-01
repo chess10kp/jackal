@@ -3,7 +3,7 @@ name = "jackal"
 version = "0.2.1"
 description = "Jackal - all-Jac na-codespace coding agent harness"
 entry-point = "tui.launch"
-exclude = ["plugin_host", "plugin_host/*", "e2e/fixtures", "e2e/fixtures/*"]
+exclude = ["e2e/fixtures", "e2e/fixtures/*"]
 
 [packages]
 osprey = { git = "https://github.com/chess10kp/osprey.git", rev = "66c958250e6b8b747351921c092af3173885f76c" }
@@ -87,16 +87,6 @@ default = "native"
 "agent.json_pretty" = "native"
 "agent.sessions_core" = "native"
 "agent.sessions_maintenance" = "native"
-# agent.fake_host_types: FakePluginHost registers natively so signatures
-# taking it resolve. The bridge-touching helpers stay in agent.fake_host
-# (server — `bridge: any` receivers and the make_envelope E5093 boundary
-# cannot lower); create_fake_host is the native factory seam for server
-# callers (class-boundary wall, see agent.tool_spec).
-"agent.fake_host_types" = "native"
-# agent.plugin_bridge_traffic: stays unpinned — every function takes
-# `bridge: any` (PyObject attribute access, intentional Python boundary),
-# and pinning native hard-fails the seal on E5093 (native fns calling the
-# demoted _absorb_payload with a dict arg).
 # ui.demo_live_shell_*: LiveShell registers natively (shell/normalizer
 # fields erase — ui.screen/ui.input stay server). Server construction goes
 # through make_live_shell (class-boundary wall). Functions touching the
@@ -244,16 +234,7 @@ default = "native"
 # append; `any` unbox to JacStr. Fix those and re-flip; the manifest
 # placement map (vendor fix 2026-08-31) reports the demotion either way.
 "agent.registry" = "server"
-"agent.plugin_bridge" = "server"
 "agent.session" = "server"
-# agent.extensions: BLOCKED native, two independent walls (probed 2026-08-25):
-# (a) no native json.load/loads in jaclang -> load_extension_decls demotes to
-#     Python-only, which forces the whole module server;
-# (b) os.path.abspath / os.path.isabs unsupported natively (dirname/join/
-#     isfile/getcwd ARE supported); ExtensionStatus/ExtensionDecl are
-#     constructed server-side in session.jac anyway (class-boundary wall,
-#     see agent.tool_spec above).
-"agent.extensions" = "server"
 # TUI layer pinned server for SEAM CONSISTENCY under jac test (#10213):
 # the harness graph (LiveShell + pyte EmulatedTerminal + agent.session)
 # cannot lower native (pyte is a Python module), and per-function demotions

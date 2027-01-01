@@ -22,7 +22,6 @@ obj Sandbox {
     has base_dir: str = "",
         project: str = "",
         agent_dir: str = "",
-        pi_agent_dir: str = "",
         script_path: str = "",
         log_path: str = "";
 

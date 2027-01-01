@@ -28,17 +28,6 @@ impl Transport.stream(
     yield from self._open_stream(url, headers, body);
 }
 
-impl Transport._notify_response(status: int, headers: dict[str, str]) {
-    if self.hook_bridge is None {
-        return;
-    }
-    try {
-        self.hook_bridge.forward_provider_response(
-            {"status": status, "headers": dict(headers)}, self.hook_timeout
-        );
-    } except Exception {}
-}
-
 impl Transport._record_usage(usage: dict[str, any], secs: float) {
     path: str = os.environ.get("JACKAL_USAGE_LOG", "");
     if not path {
@@ -90,11 +79,6 @@ impl Transport._open_stream(
                 r = urllib.request.urlopen(req, timeout=300.0);
             }
         } except urllib.error.HTTPError as e {
-            hdrs: dict[str, str] = {};
-            for (hk, hv) in e.headers.items() {
-                hdrs[str(hk)] = str(hv);
-            }
-            self._notify_response(int(e.code), hdrs);
             detail_raw: bytes = b"";
             with released() {
                 detail_raw = e.read();
@@ -103,11 +87,6 @@ impl Transport._open_stream(
             yield {"error": f"HTTP {e.code}: {detail}"};
             return;
         }
-        rhdrs: dict[str, str] = {};
-        for (hk, hv) in r.headers.items() {
-            rhdrs[str(hk)] = str(hv);
-        }
-        self._notify_response(int(r.status), rhdrs);
         for chunk in self._parse_events(_lines(r)) {
             if "usage" in chunk {
                 self._record_usage(chunk["usage"], time.time() - started);
@@ -315,9 +294,6 @@ impl provider_for(model: str) -> str {
     if model == "mock" or model == "mockllm" or model.startswith("mock/") {
         return "mock";
     }
-    if model.startswith("ext/") {
-        return "ext";
-    }
     return "openai_compat";
 }
 
@@ -338,9 +314,6 @@ impl credential_error(model: str) -> str {
             return ""
                 if provider_configured("anthropic")
                 else "Use /login anthropic (or set ANTHROPIC_API_KEY) to continue with Claude";
-        }
-        if provider == "ext" {
-            return "";
         }
         route: any = PROVIDER_ROUTES.get(provider);
         if route is None {
@@ -366,11 +339,8 @@ impl credential_error(model: str) -> str {
     }
 }
 
-impl make_transport(model: str = "", thinking: str = "", hook_bridge: any = None) -> Transport {
+impl make_transport(model: str = "", thinking: str = "") -> Transport {
     provider = provider_for(model);
-    if provider == "ext" {
-        provider = "openai_compat";
-    }
     prefix = provider + "/";
     stripped = model;
     if model.startswith(prefix) {
@@ -384,15 +354,12 @@ impl make_transport(model: str = "", thinking: str = "", hook_bridge: any = None
         if base_url_env
         else str(route["base_url"]);
     if provider == "anthropic" {
-        return AnthropicTransport(
-            base_url=base_url, model=stripped, thinking=thinking, hook_bridge=hook_bridge
-        );
+        return AnthropicTransport(base_url=base_url, model=stripped, thinking=thinking);
     }
     if provider == "openai" {
         return ChatGPTTransport(
             model=stripped,
             thinking=thinking,
-            hook_bridge=hook_bridge,
             account_key=account_revision(),
         );
     }
@@ -404,7 +371,6 @@ impl make_transport(model: str = "", thinking: str = "", hook_bridge: any = None
         api_key=api_key,
         model=stripped,
         thinking=thinking,
-        hook_bridge=hook_bridge,
     );
 }
 
@@ -412,7 +378,7 @@ impl ChatGPTTransport.stream(
     messages: list[dict[str, any]], tool_defs: list[dict[str, any]]
 ) -> Iterator[dict[str, any]] {
     yield from responses_stream(
-        self.model, self.thinking, messages, tool_defs, self, self.account_key
+        self.model, self.thinking, messages, tool_defs, self.account_key
     );
 }
 

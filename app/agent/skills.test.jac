@@ -490,7 +490,7 @@ test "real jackal catalog under agent/skills parses read-only" {
     }
 }
 
-test "pi conventions: .agents/.pi project roots and agent-dir user skills load" {
+test ".agents project skills and agent-dir user skills load, .pi is ignored" {
     tmp = _make_tmp();
     try {
         pkg = os.path.join(tmp, "pkg");
@@ -507,7 +507,7 @@ test "pi conventions: .agents/.pi project roots and agent-dir user skills load" 
         );
         names = _names(result);
         assert "agentproj" in names, str(names);
-        assert "piproj" in names, str(names);
+        assert "piproj" not in names, str(names);
         assert "userskill" in names, str(names);
         by_name: dict[str, dict[str, any]] = {};
         items: list[dict[str, any]] = result["skills"];
@@ -516,7 +516,6 @@ test "pi conventions: .agents/.pi project roots and agent-dir user skills load" 
             by_name[str(rec["name"])] = rec;
         }
         assert str(by_name["agentproj"]["source"]) == "project";
-        assert str(by_name["piproj"]["source"]) == "project";
         assert str(by_name["userskill"]["source"]) == "user";
     } finally {
         shutil.rmtree(home, ignore_errors=True);

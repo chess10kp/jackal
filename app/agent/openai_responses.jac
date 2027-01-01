@@ -20,7 +20,6 @@ def responses_stream(
     thinking: str,
     messages: list[dict[str, any]],
     tools: list[dict[str, any]],
-    transport: any,
     account_key: str = "",
 ) -> Iterator[dict[str, any]];
 

@@ -192,7 +192,6 @@ impl responses_stream(
     thinking: str,
     messages: list[dict[str, any]],
     tools: list[dict[str, any]],
-    transport: any,
     account_key: str = "",
 ) -> Iterator[dict[str, any]] {
     stage = "preparing the Codex request";
@@ -223,7 +222,6 @@ impl responses_stream(
         }
         stage = "reading the Codex stream";
         try {
-            transport._notify_response(int(response.status), dict(response.headers));
             yield from consume_responses(response);
         } finally {
             response.close();
@@ -235,7 +233,6 @@ impl responses_stream(
                 + "); run /login openai and choose Authorize selected account again"};
             return;
         }
-        transport._notify_response(int(error.code), dict(error.headers));
         raw: bytes = b"";
         with released() {
             raw = error.read();

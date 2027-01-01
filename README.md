@@ -1,12 +1,10 @@
 # Jackal
 
-**A fast native coding agent with a pi-compatible JavaScript extension layer.**
+**A fast native terminal coding agent, written in Jac.**
 
 Build the single native TUI executable with
 `(cd app && neojac build jackal -o .jac/bin/jackal --release)`.
-Launch `./bin/jackal` in your project. Node is optional: only enabled,
-trusted JavaScript extensions start the shared sidecar. No Node runtime
-or npm modules are linked into the executable.
+Launch `./bin/jackal` in your project. Jackal does not need Node.
 
 Use `./bin/jackal --version` (`-V`) or `./bin/jackal --help` (`-h`)
 without opening the TUI. Both work without a terminal.
@@ -46,8 +44,7 @@ Recovery starts with a deliberately stale edit. Long-session recall uses
 Live runs consume subscription quota and are not part of CI.
 
 The native Jac runner uses Osprey's terminal emulator. Build it with neojac
-0.8.4 from the repository root. The extension contract requires Node 22 and
-the separate repository guards use Python 3.
+0.8.4 from the repository root. The repository guards use Python 3.
 
 ```sh
 (cd app && neojac install --frozen && neojac build test_jackal -o .jac/bin/test-jackal --release)
@@ -56,8 +53,7 @@ app/.jac/bin/test-jackal --report .testlogs/functional.json
 ```
 
 The default builds Jackal and drives its CLI and terminal as a user would.
-Use `test-jackal all` to also run repository guards, Pi compatibility,
-compiler checks, unit tests and both serial end-to-end modules.
+Use `test-jackal all` to also run repository guards, compiler checks, unit tests and both serial end-to-end modules.
 Select groups or individual names to reproduce a failure. A build failure
 blocks binary tests; other failures are collected and return a nonzero status.
 For a local terminal run against an existing binary:
@@ -153,7 +149,7 @@ globs. Deny beats ask, then allow; unmatched tools default to allow unless
 configured otherwise. Malformed policy denies tools. `ask` requires a
 one-time interactive confirmation; unattended calls and children cannot
 approve. Rules govern tool calls, not user commands or the capabilities of
-shell processes and installed extensions. They are not an OS sandbox.
+shell processes. They are not an OS sandbox.
 
 ### Isolated tasks and structured answers
 
@@ -200,17 +196,6 @@ automatically.
 `/commit apply TOKEN "Fix parser" --hunks 1,3 src/file` with the returned
 token to commit just those hunks. Omit `--hunks` for the entire selection.
 Review again if the snapshot changed. This uses Git plumbing, not commit hooks.
-
-### Extension packages
-
-Install trusted code with `/package install ./my-extension`,
-`/package install npm:@scope/name@version` or
-`/package install git:https://host/org/repo.git#ref`. Local installs copy
-the folder; npm lifecycle scripts are disabled. Use `/package list`,
-`/package update [NAME]`, `/package enable NAME`, `/package disable NAME`
-or `/package remove NAME`. Restart Jackal to apply changes. Extension
-commands can fork and navigate session entries via `ctx.fork` and
-`ctx.navigateTree`.
 
 ### Code intelligence and edits
 

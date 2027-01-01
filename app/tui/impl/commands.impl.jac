@@ -42,7 +42,6 @@ impl _run_slash(app: LiveShell, line: str) -> str {
             lines.append("  ".join([("/" + n).ljust(14) for n in names[i:i + 3]]).rstrip());
         }
         lines.append("/skill:NAME — run a skill");
-        lines.append("extension commands: /commands");
         return "\n".join(lines);
     }
     action = session_action(line);
@@ -162,38 +161,6 @@ impl _run_slash(app: LiveShell, line: str) -> str {
             return "exported to " + path;
         }
         return "ERROR: could not write " + path;
-    }
-    if line == "/shortcuts" {
-        scs = list_extension_shortcuts();
-        if not scs {
-            return "no extension shortcuts registered";
-        }
-        lines: list[str] = ["extension shortcuts:"];
-        for key in scs {
-            meta: dict[str, any] = scs[key] if isinstance(scs[key], dict) else {};
-            lines.append(
-                "  "
-                    + str(key)
-                    + " — "
-                    + str(meta.get("description", "") or "")
-                    + " ("
-                    + str(meta.get("extension_id", "") or "")
-                    + ")",
-            );
-        }
-        return "\n".join(lines);
-    }
-    if line == "/commands" {
-        cmds = list_commands();
-        if not cmds {
-            return "no extension commands";
-        }
-        lines: list[str] = ["extension commands:"];
-        for cname in cmds {
-            meta: dict[str, any] = cmds[cname] if isinstance(cmds[cname], dict) else {};
-            lines.append("  /" + str(cname) + " — " + str(meta.get("description", "") or ""));
-        }
-        return "\n".join(lines);
     }
     if line == "/model" or line.startswith("/model ") {
         name = line[len("/model"):].strip();
@@ -322,96 +289,34 @@ impl _run_slash(app: LiveShell, line: str) -> str {
         return "";
     }
     if line.startswith("/") {
-        parts = line[1:].split(None, 1);
-        cname = parts[0] if parts else "";
-        cargs = parts[1].strip() if len(parts) > 1 else "";
-        cmds = list_commands();
-        if cname and cname in cmds {
-            if cname in plugins.commands {
-                return _run_ext_command_async(app, cname, cargs);
-            }
-            return run_command(cname, cargs);
-        }
-        return "unknown command: " + line + " (/commands /shortcuts for lists)";
+        return "unknown command: " + line + " (/help for the list)";
     }
     return "";
 }
 
-impl _ui_open_modal(app: LiveShell, rec: dict[str, any]) -> bool {
-    if _ui_modal_state(app) is not None or app.shell.approval is not None {
-        return False;
-    }
-    m: dict[str, any] = dict(rec);
+impl _open_permission_modal(app: LiveShell, req: dict[str, any]) {
+    m: dict[str, any] = dict(req);
     m["selected"] = 0;
-    m["draft"] = "";
-    m["filter"] = "";
-    method = str(rec.get("method", ""));
     if not _open_window(
         app,
-        WindowState(
-            spec=WindowSpec(title="? [ui] " + method.upper(), width=46), kind="ui_modal", payload=m
-        ),
+        WindowState(spec=WindowSpec(title="Tool permission", width=46), kind="ui_modal", payload=m),
     ) {
-        return False;
+        return;
     }
-    label = str(rec.get("title", "")) or str(rec.get("message", ""));
-    _push_turn(app, "tool", "? [ui] " + method + ": " + label[:80]);
-    app.dirty = True;
-    return True;
+    _push_turn(app, "tool", "? permission: " + str(req.get("title", ""))[:80]);
 }
 
-impl _ui_settle(app: LiveShell, value: any, use_cancel: bool = False) {
+impl _settle_permission(app: LiveShell, allowed: bool) {
     m: any = _ui_modal_state(app);
     if m is None {
         return;
     }
     _close_top_window(app);
-    if m.get("method") == "permission" {
-        req = app.permission_request;
-        if req is not None and req["decision"] is m["decision"] {
-            req["allowed"] = not use_cancel and value is True;
-            req["decision"].set();
-        }
-        app.dirty = True;
-        return;
+    req = app.permission_request;
+    if req is not None and req["decision"] is m["decision"] {
+        req["allowed"] = allowed;
+        req["decision"].set();
     }
-    b = plugins.bridge;
-    delivered = False;
-    if b is not None {
-        bb: any = b;
-        if use_cancel {
-            delivered = cancel_ui(bb, str(m.get("corr", "")), "escape");
-        } else {
-            delivered = respond_ui(bb, str(m.get("corr", "")), value);
-        }
-    }
-    if not delivered {
-        _push_turn(app, "tool", "[ui] request expired");
-    } elif not use_cancel {
-        _push_turn(app, "tool", "✓ answered");
-    }
-    app.dirty = True;
-}
-
-impl _run_ext_command_async(app: LiveShell, name: str, args: str) -> str {
-    if app.cmd_q is None {
-        app.cmd_q = queue.Queue();
-    }
-    q = app.cmd_q;
-
-    def worker_main {
-        try {
-            out = run_command(name, args);
-            q.put(("__cmd_done__", {"name": name, "ok": True, "output": str(out)}));
-        } except Exception as e {
-            q.put(("__cmd_done__", {"name": name, "ok": False, "output": str(e)}));
-        }
-    }
-
-    start_session_thread(worker_main, (), "jackal-command");
-    _push_turn(app, "tool", "[ext] /" + name + " running\u2026");
-    app.dirty = True;
-    return "";
 }
 
 impl _handle_ui_modal_key(app: LiveShell, key: str) {
@@ -419,119 +324,28 @@ impl _handle_ui_modal_key(app: LiveShell, key: str) {
     if m is None {
         return;
     }
-    method = str(m.get("method", ""));
-    if method == "select" and key == "escape" and str(m.get("filter", "")) {
-        m["filter"] = "";
-        m["selected"] = 0;
+    if key in ("y", "n", "escape") {
+        _settle_permission(app, key == "y");
+    } elif key in ("up", "down") {
+        m["selected"] = max(0, min(int(m["selected"]) + (1 if key == "down" else -1), int(m.get("last", 0))));
         app.dirty = True;
-        return;
-    }
-    if key == "escape" {
-        _ui_settle(app, None, use_cancel=True);
-        return;
-    }
-    if method == "select" {
-        options: list[any] = list(m.get("options", []));
-        filt = str(m.get("filter", ""));
-        if key == "backspace" or key == "\x7f" {
-            if filt {
-                m["filter"] = filt[:-1];
-                m["selected"] = 0;
-                app.dirty = True;
-            }
-            return;
-        }
-        if len(key) == 1 and key >= " " {
-            m["filter"] = filt + key;
-            m["selected"] = 0;
-            app.dirty = True;
-            return;
-        }
-        visible: list[any] = [];
-        q = filt.lower();
-        for option in options {
-            label = str(option);
-            if not q or q in label.lower() {
-                visible.append(option);
-            }
-        }
-        sel = int(m.get("selected", 0));
-        moved = False;
-        if (key == "up" or key == "k") and len(visible) > 0 {
-            m["selected"] = (sel - 1) % len(visible);
-            moved = True;
-        } elif (key == "down" or key == "j") and len(visible) > 0 {
-            m["selected"] = (sel + 1) % len(visible);
-            moved = True;
-        } elif key == "enter" and len(visible) > 0 {
-            _ui_settle(app, visible[min(sel, len(visible) - 1)]);
-            return;
-        }
-        if moved {
-            app.dirty = True;
-        }
-        return;
-    }
-    if method == "permission" {
-        if key == "y" or key == "n" {
-            _ui_settle(app, key == "y");
-        } elif key in ("up", "down") {
-            m["selected"] = max(0, min(int(m["selected"]) + (1 if key == "down" else -1), int(m.get("last", 0))));
-            app.dirty = True;
-        }
-        return;
-    }
-    if method == "confirm" {
-        if key == "y" or key == "enter" {
-            _ui_settle(app, True);
-        } elif key == "n" {
-            _ui_settle(app, False);
-        }
-        return;
-    }
-    if method == "input" {
-        draft = str(m.get("draft", ""));
-        if key == "enter" {
-            _ui_settle(app, draft);
-        } elif key == "backspace" or key == "\x7f" {
-            if draft {
-                m["draft"] = draft[:-1];
-                app.dirty = True;
-            }
-        } elif len(key) == 1 and key >= " " {
-            m["draft"] = draft + key;
-            app.dirty = True;
-        }
     }
 }
 
 impl _tick_ui_modal(app: LiveShell) {
     current = _ui_modal_state(app);
     req = app.permission_request;
-    if current is not None and current.get("method") == "permission" {
+    if current is not None {
         if req is None or current["decision"] is not req["decision"] {
             _close_top_window(app);
-            app.dirty = True;
         }
         return;
     }
-    if _ui_modal_state(app) is not None
-        or _picker_state(app) is not None
-        or app.shell.approval is not None
-    {
+    if _picker_state(app) is not None or app.shell.approval is not None {
         return;
     }
     if req is not None and not req["decision"].is_set() {
-        _ui_open_modal(app, req);
-        return;
-    }
-    b = plugins.bridge;
-    if b is None {
-        return;
-    }
-    polled: any = poll_ui_request(b);
-    if polled is not None {
-        _ui_open_modal(app, polled);
+        _open_permission_modal(app, req);
     }
 }
 

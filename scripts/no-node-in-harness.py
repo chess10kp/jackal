@@ -2,9 +2,7 @@
 """Keep Node out of the harness build.
 
 The harness (`app/tui/launch.jac` -> jackal) and
-everything it wires must stay pure Jac. JavaScript is reached only at runtime,
-in a separate process, from `app/plugin_host/`; that directory is the single
-place Node lives and it is never part of a Jac build.
+everything it wires must stay pure Jac.
 
 Measured on this VM, for the same tiny program:
 
@@ -65,7 +63,7 @@ def classify(spec: str) -> str | None:
 def scan() -> list[dict]:
     findings: list[dict] = []
     for dirpath, dirnames, filenames in os.walk(APP):
-        dirnames[:] = [d for d in dirnames if d not in {".jac", "node_modules", "plugin_host"}]
+        dirnames[:] = [d for d in dirnames if d not in {".jac", "node_modules"}]
         for name in sorted(filenames):
             if not name.endswith(".jac"):
                 continue
@@ -116,9 +114,7 @@ def main() -> int:
             )
         print(
             "\nMeasured cost of a single such import: build 8.9 s -> 95 s, peak RSS"
-            "\n395 MB -> 1850 MB, binary 1.35 MB -> 141 MB."
-            "\nReach JavaScript at runtime instead: app/plugin_host/ (a separate"
-            "\nprocess, never part of a Jac build).",
+            "\n395 MB -> 1850 MB, binary 1.35 MB -> 141 MB.",
             file=sys.stderr,
         )
     else:

@@ -27,14 +27,13 @@ class Story:
         self.calls = []
         self.env = dict(PATH=os.environ['PATH'], HOME=str(base), LANG='C.UTF-8', TERM='xterm-256color',
                         JACKAL_MODEL='story-model' if self.live else 'mock',
-                        JACKAL_AGENT_DIR=str(base / 'agent'), PI_CODING_AGENT_DIR=str(base / 'pi'),
+                        JACKAL_AGENT_DIR=str(base / 'agent'),
                         JACKAL_MOCK_LOG=str(base / 'calls.jsonl'), JACKAL_MOCK_SCRIPT=str(base / 'steps.json'),
-                        JACKAL_TRUST_PROJECT='0', JACKAL_MCP_NO_IMPORT='1', JACKAL_SKIP_NET_TESTS='1',
+                        JACKAL_MCP_NO_IMPORT='1', JACKAL_SKIP_NET_TESTS='1',
                         JACKAL_SANDBOX_ROOT=str(self.root), PYTHONDONTWRITEBYTECODE='1', GIT_CONFIG_NOSYSTEM='1')
         if self.live:
             self.env.update(OPENAI_API_KEY='local-only', PATH='/usr/bin:/bin')
-        for folder in ('agent', 'pi'):
-            (base / folder).mkdir()
+        (base / 'agent').mkdir()
         self.git('init', '-q', '-b', 'main')
         self.git('config', 'user.name', 'Story Runner')
         self.git('config', 'user.email', 'story@example.invalid')

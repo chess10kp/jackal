@@ -322,7 +322,7 @@ impl _prepare_subagent(ctx: AgentContext, args: dict[str, any]) -> dict[str, any
     source: ToolRegistry = parent;
     if isolated {
         source = default_registry();
-        names_ok = [n for n in names_ok if n in WORKTREE_TOOLS and n in source.tools and parent.tools[n].origin == "native"];
+        names_ok = [n for n in names_ok if n in WORKTREE_TOOLS and n in source.tools];
     }
     if allowed and not names_ok {
         return "ERROR: subagent "

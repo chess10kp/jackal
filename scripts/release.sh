@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test, build, smoke-test and package a release into dist/. Needs neojac, node,
+# Test, build, smoke-test and package a release into dist/. Needs neojac,
 # git and python3 on PATH. With RELEASE_TAG set, it must match app/jac.toml.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -36,8 +36,6 @@ cd "$repo"
 
 stage=$work/$name
 install -Dm755 app/.jac/bin/jackal "$stage/bin/jackal"
-install -Dm644 -t "$stage/lib/jackal-agent/plugin_host" \
-  app/plugin_host/{host.mjs,pi_shim.mjs,pi_surface.json,package.json}
 install -m644 README.md LICENSE "$stage/"
 mkdir -p dist
 tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner \
@@ -49,7 +47,6 @@ tar -C "$work/unpacked" -xzf "dist/$name.tar.gz"
 (
   cd "$work/project"
   unset JACKAL_ROOT
-  node "$work/unpacked/$name/lib/jackal-agent/plugin_host/host.mjs" </dev/null
   HOME=$work/home JACKAL_AGENT_DIR=$work/home JACKAL_MODEL=mock TAIL=100000 \
     python3 "$repo/scripts/native-tui-smoke.py" "$work/unpacked/$name/bin/jackal" \
     hello $'\r' $'/exit\r' >"$work/smoke"

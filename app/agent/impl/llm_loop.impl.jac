@@ -77,23 +77,6 @@ impl _mask_old_tool_results(messages: list[dict[str, any]], keep: int = 4) -> li
     return out;
 }
 
-impl _notify_message_end(bridge: any, message: dict[str, any]) {
-    if bridge is not None {
-        bridge.notify_message("message_end", message);
-    }
-}
-
-impl _notify_message_start(bridge: any, message: dict[str, any]) {
-    if bridge is not None {
-        bridge.notify_message("message_start", message);
-    }
-}
-
-impl _append_message(messages: list[dict[str, any]], message: dict[str, any], bridge: any) {
-    _notify_message_start(bridge, message);
-    messages.append(message);
-}
-
 impl react_loop(
     messages: list[dict[str, any]],
     specs: list[ToolSpec],
@@ -101,7 +84,6 @@ impl react_loop(
     on_event: any,
     max_iters: int = 30,
     reg: ToolRegistry | None = None,
-    bridge: any = None,
     max_retries: int = 2,
     cancel: TurnCancel | None = None,
 ) -> str {
@@ -127,9 +109,6 @@ impl react_loop(
             text = "";
             tool_calls = [];
             call_messages: list[dict[str, any]] = messages;
-            if bridge is not None {
-                call_messages = bridge.gate_context(messages);
-            }
             if turn == 0 and retries == 0 and _find_spec(active_specs, "run_command") is not None {
                 packet = preflight_context(get_tool_workspace() or os.getcwd(), call_messages);
             }
@@ -194,8 +173,7 @@ impl react_loop(
         if tool_calls {
             assistant["tool_calls"] = tool_calls;
         }
-        _append_message(messages, assistant, bridge);
-        _notify_message_end(bridge, assistant);
+        messages.append(assistant);
         if not tool_calls {
             return text;
         }
@@ -214,39 +192,24 @@ impl react_loop(
                 args: dict[str, any] = {};
             }
             on_event("tool_call", {"tool": name, "args": args, "tool_call_id": call_id});
-            gate: dict[str, any] = {"blocked": False, "reason": "", "terminate": False};
-            if bridge is not None {
-                g = bridge.gate_tool_call(name, args);
-                gated_args: any = g.get("args");
-                if isinstance(gated_args, dict) {
-                    args = gated_args;
-                }
-                gate = {
-                    "blocked": bool(g.get("blocked", False)),
-                    "reason": str(g.get("reason", "")),
-                    "terminate": bool(g.get("terminate", False)),
-                };
-            }
+            blocked = "";
             if _is_cancelled() {
                 return {"id": call_id, "cancelled": True};
             }
             if fixes {
                 call_key = name + ":" + json.dumps(args, sort_keys=True);
                 seen_calls[call_key] = seen_calls.get(call_key, 0) + 1;
-                if not gate["blocked"] and seen_calls[call_key] > 2 {
-                    gate["blocked"] = True;
-                    gate["reason"] = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
+                if seen_calls[call_key] > 2 {
+                    blocked = "you already made this exact call " + str(seen_calls[call_key] - 1) + " times with the same arguments. Do not repeat it; change your approach or finish.";
                 }
             }
-            return {"id": call_id, "cancelled": False, "name": name, "args": args, "gate": gate};
+            return {"id": call_id, "cancelled": False, "name": name, "args": args, "blocked": blocked};
         }
         def _execute(p: dict[str, any]) -> any {
-            gate: any = p["gate"];
             name: str = p["name"];
             args: any = p["args"];
-            if gate["blocked"] {
-                reason = gate["reason"];
-                return f"ERROR: blocked by extension: {reason}" if reason else "ERROR: blocked by extension";
+            if p["blocked"] {
+                return f"ERROR: blocked: {p['blocked']}";
             }
             if _is_cancelled() {
                 p["skipped"] = True;
@@ -256,7 +219,7 @@ impl react_loop(
             _TOOL_SCOPE.cancel = cancel;
             try {
                 if reg is not None {
-                    return invoke(reg, name, args, bridge);
+                    return invoke(reg, name, args);
                 }
                 spec = _find_spec(specs, name);
                 if spec is None or spec.handler is None {
@@ -275,26 +238,10 @@ impl react_loop(
                 _TOOL_SCOPE.cancel = previous_cancel;
             }
         }
-        terminated = False;
         for group in _parallel_groups(tool_calls) {
-            preps: list[dict[str, any]] = [];
-            for call in group {
-                if terminated {
-                    preps.append({"id": str(call.get("id", "")), "cancelled": True});
-                    continue;
-                }
-                prepared = _prepare(call);
-                preps.append(prepared);
-                if not prepared["cancelled"] {
-                    decision: any = prepared["gate"];
-                    terminated = bool(decision["blocked"] and decision["terminate"]);
-                }
-            }
+            preps: list[dict[str, any]] = [_prepare(call) for call in group];
             _run_tool_group(preps, _execute);
-            _record_tool_group(preps, messages, bridge, on_event);
-        }
-        if terminated {
-            return "";
+            _record_tool_group(preps, messages, on_event);
         }
         if _is_cancelled() {
             on_event("cancelled", {"phase": "tool", "text": text});
@@ -355,7 +302,6 @@ impl _run_tool_group(preps: list[dict[str, any]], execute: any) {
 impl _record_tool_group(
     preps: list[dict[str, any]],
     messages: list[dict[str, any]],
-    bridge: any,
     on_event: any,
 ) {
     for p in preps {
@@ -365,17 +311,9 @@ impl _record_tool_group(
             continue;
         }
         name: str = p["name"];
-        gate: any = p["gate"];
         safe_result = _cap_tool_result(p["result"]);
-        if bridge is not None and not gate["blocked"] {
-            rg = bridge.gate_tool_result(name, p["args"], safe_result);
-            safe_result = str(rg.get("result", safe_result));
-        }
         messages.append({"role": "tool", "tool_call_id": call_id, "content": safe_result});
         on_event("tool_result", {"tool": name, "result": safe_result, "tool_call_id": call_id});
-        if gate["blocked"] and gate["terminate"] {
-            on_event("error", {"message": f"terminated by extension: {gate['reason']}"});
-        }
     }
 }
 

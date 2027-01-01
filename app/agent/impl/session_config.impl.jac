@@ -1295,44 +1295,16 @@ impl set_model(name: str) -> str {
     }
     set_model_state(name);
     _record_model_pref(name);
-    b = plugins.bridge;
-    if b is not None {
-        try {
-            fire_hook(b as PluginBridge, "model_select", {"model": name});
-        } except Exception {}
-    }
     return get_model_state();
 }
 
 impl set_thinking_level(level: str) -> str {
     set_thinking_level_state(level);
-    b = plugins.bridge;
-    if b is not None {
-        try {
-            fire_hook(b as PluginBridge, "thinking_level_select", {"level": level});
-        } except Exception {}
-    }
     return get_thinking_level_state();
 }
 
 impl clear_history {
     history.clear();
-}
-
-impl _apply_pending_model_requests {
-    b = plugins.bridge;
-    if b is None {
-        return;
-    }
-    req: dict[str, any] = drain_model_requests(b as PluginBridge);
-    m = str(req.get("model", ""));
-    lv = str(req.get("thinking_level", ""));
-    if m and m != get_model_state() {
-        set_model(m);
-    }
-    if lv and lv != get_thinking_level_state() {
-        set_thinking_level(lv);
-    }
 }
 
 impl _apply_setting(name: str, value: any, live: bool) -> str {

@@ -43,7 +43,7 @@ impl get_model_state -> str {
         return model;
     }
     if not _default_model_loaded {
-        _default_model = pi_suggested_model();
+        _default_model = suggested_model();
         _default_model_loaded = True;
     }
     return _default_model;

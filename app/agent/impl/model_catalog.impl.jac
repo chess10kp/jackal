@@ -99,32 +99,6 @@ impl _static_models(route: dict[str, any] | None) -> list[str] {
     return out;
 }
 
-impl _pi_models_for(provider: str) -> list[str] {
-    try {
-        return pi_provider_models(provider);
-    } except Exception {
-        return [];
-    }
-}
-
-impl _merge_models(primary: list[str], extra: list[str]) -> list[str] {
-    out: list[str] = [];
-    seen: set[str] = set();
-    for m in extra {
-        if m and m not in seen {
-            out.append(m);
-            seen.add(m);
-        }
-    }
-    for m in primary {
-        if m and m not in seen {
-            out.append(m);
-            seen.add(m);
-        }
-    }
-    return out;
-}
-
 impl _is_local_route(route: dict[str, any] | None) -> bool {
     if route is None {
         return True;
@@ -192,16 +166,15 @@ impl catalog_models(provider: str) -> list[str] {
     {
         cached = None;
     }
-    from_pi: list[str] = _pi_models_for(provider);
     models: any = cached.get("models") if isinstance(cached, dict) else None;
     if (isinstance(models, list) and models) {
         if not _entry_is_fresh(cached, _now_ms(), _ttl_ms()) {
             _schedule_catalog_refresh(provider);
         }
-        return _merge_models(list(models), from_pi);
+        return list(models);
     }
     _schedule_catalog_refresh(provider);
-    return _merge_models(_static_models(route), from_pi);
+    return _static_models(route);
 }
 
 impl warm_model_catalog {

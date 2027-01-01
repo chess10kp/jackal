@@ -45,10 +45,9 @@ class Box:
         self.base = tempfile.mkdtemp(prefix="jackal-core-accept-")
         self.project = os.path.join(self.base, "project")
         self.agent_dir = os.path.join(self.base, "agent")
-        self.pi_dir = os.path.join(self.base, "pi-agent")
         self.script = os.path.join(self.base, "script.json")
         self.log = os.path.join(self.base, "calls.jsonl")
-        for d in (self.project, self.agent_dir, self.pi_dir):
+        for d in (self.project, self.agent_dir):
             os.makedirs(d)
         with open(os.path.join(self.agent_dir, "config.json"), "w") as fh:
             fh.write("{}")
@@ -62,10 +61,8 @@ class Box:
                 "HOME": self.base,
                 "LANG": "C.UTF-8",
                 "JACKAL_AGENT_DIR": self.agent_dir,
-                "PI_CODING_AGENT_DIR": self.pi_dir,
                 "JACKAL_MOCK_SCRIPT": self.script,
                 "JACKAL_MOCK_LOG": self.log,
-                "JACKAL_TRUST_PROJECT": "0",
                 "JACKAL_MCP_NO_IMPORT": "1",
                 "JACKAL_SKIP_NET_TESTS": "1",
                 "JACKAL_SANDBOX_ROOT": self.project,
