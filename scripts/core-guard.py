@@ -11,7 +11,7 @@ for provider, consumer in re.findall(r"([\w.]+)\s*\+\+>\s*([\w.]+)", (app / "arc
 forbidden = {
     "agent.session", "agent.session_state", "agent.session_commands",
     "agent.session_config", "agent.session_turn", "agent.session_lifecycle",
-    "agent.session_agent_context", "agent.extension_transport",
+    "agent.session_agent_context",
 }
 seen = set()
 paths = [("cli.launch",)] + [("core." + p.stem,) for p in (app / "core").glob("*.jac")
@@ -22,7 +22,7 @@ while paths:
     if name in seen:
         continue
     seen.add(name)
-    if name in forbidden or name.startswith(("tui.", "ui.", "agent.plugin_bridge", "osprey.ui.", "plugin_host.")):
+    if name in forbidden or name.startswith(("tui.", "ui.", "osprey.ui.")):
         raise SystemExit("forbidden core dependency: " + " -> ".join(path))
     source = app.joinpath(*name.split(".")).with_suffix(".jac")
     for file in (source, source.parent / "impl" / (source.stem + ".impl.jac")):

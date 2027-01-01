@@ -44,7 +44,7 @@ test "discovery finds agents in nested dirs but skips chain files and non-md" {
     tmp = _make_tmp();
     try {
         pkg = os.path.join(tmp, "pkg");
-        flat = os.path.join(pkg, ".pi", "agents");
+        flat = os.path.join(pkg, "agents");
         deeper = os.path.join(flat, "specialists", "deep");
         scout = _write_agent(flat, "scout.md", "name: scout\ndescription: Recon", "Scout body.");
         worker = _write_agent(
@@ -53,7 +53,7 @@ test "discovery finds agents in nested dirs but skips chain files and non-md" {
         _write_agent(flat, "pipeline.chain.md", "name: pipeline\ndescription: chain", "## scout");
         _write_text(os.path.join(flat, "notes.txt"), "not markdown");
 
-        found = load_agents_from_dir(os.path.join(pkg, ".pi", "agents"), "package");
+        found = load_agents_from_dir(os.path.join(pkg, "agents"), "package");
         assert sorted(_agent_names(found)) == ["scout", "worker"];
         paths: list[str] = [];
         for a in found {
@@ -145,7 +145,7 @@ test "invalid or unreadable agent files are tolerated without raising" {
 test "merge puts project overrides above package by name" {
     tmp = _make_tmp();
     try {
-        pkg_agents = os.path.join(tmp, "pkg", ".pi", "agents");
+        pkg_agents = os.path.join(tmp, "pkg", "agents");
         proj_agents = os.path.join(tmp, "proj", "subagents");
         _write_agent(pkg_agents, "scout.md", "name: scout\ndescription: pkg scout", "pkg body");
         _write_agent(
@@ -279,7 +279,7 @@ test "format_subagent_catalog renders entries and the empty message" {
 
         pkg = os.path.join(tmp, "pkg");
         cwd = os.path.join(tmp, "proj");
-        agents_dir = os.path.join(pkg, ".pi", "agents");
+        agents_dir = os.path.join(pkg, "agents");
         _write_agent(
             agents_dir, "zeta.md", "name: zeta\ndescription: Last one\nmodel: big-model", "b"
         );

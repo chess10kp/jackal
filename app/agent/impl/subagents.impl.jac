@@ -218,7 +218,7 @@ impl load_agents_from_dir(directory: str, source: str) -> list[dict[str, any]] {
 impl discover_subagent_dirs(cwd: str, agent_dir: str = "") -> dict[str, str] {
     base_root = resolve_jackal_root(agent_dir);
     return {
-        "packageDir": os.path.join(base_root, ".pi", "agents"),
+        "packageDir": os.path.join(base_root, "agents"),
         "projectDir": os.path.join(_abs_path(cwd), "subagents"),
     };
 }

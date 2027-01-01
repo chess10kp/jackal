@@ -1,7 +1,11 @@
 # Jackal Roadmap
 
 **Updated:** 2026-08-30
-**Product:** a fast native coding agent with a compatible JavaScript extension layer.
+**Product:** a fast native coding agent.
+
+> **Changed 2027-01-01:** Pi compatibility and the whole extension system (Node
+> sidecar, bridge, hooks, `/package`) were removed. Passages below that describe
+> them, including D21, P0–P7 and the Pi comparison, are superseded.
 
 > **Positioning:** fx's form factor + Pi's ecosystem + Jac's codespace architecture. Jackal is a small native runtime with instant interactive startup; configured JavaScript extensions run in a concurrent Pi-compatible Node sidecar that must not block the first frame. See [`docs/NA-HARNESS-EXPLORATION.md`](docs/NA-HARNESS-EXPLORATION.md), [`docs/PLUGIN-HOST-PLAN.md`](docs/PLUGIN-HOST-PLAN.md), and [`docs/decisions.org`](docs/decisions.org).
 

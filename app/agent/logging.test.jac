@@ -73,7 +73,7 @@ test "JACKAL_LOG=1 uses the per-process .jackal/logs file" {
     try {
         os.chdir(tmp);
         def body -> str {
-            log_warn("bridge", "extension timed out");
+            log_warn("mcp", "server timed out");
             return log_sink();
         }
         sink = _with_env({"JACKAL_LOG": "1", "JACKAL_LOG_LEVEL": "info"}, body);

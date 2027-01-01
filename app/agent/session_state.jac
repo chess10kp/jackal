@@ -1,4 +1,4 @@
-"""Process-wide session state: history, model settings and plugins."""
+"""Process-wide session state: history, model settings, tools and MCP servers."""
 
 import os;
 import json;
@@ -7,21 +7,7 @@ import queue;
 obj SessionPlugins {
     has session_id: str = "session",
         cwd: str = "",
-        bridge: any = None,
         reg: any = None,
-        decls: list[any] = [],
-        loaded: int = 0,
-        total: int = 0,
-        ready: bool = True,
-        phase: str = "idle",
-        detail: str = "",
-        t_interactive: float = 0.0,
-        t_ext_ready: float = 0.0,
-        prompt_queue: list[str] = [],
-        warm_future: SessionThread | None = None,
-        wait_budget_s: float = 5.0,
-        commands: dict[str, any] = {},
-        interactive_ui: bool = False,
         turn: any = None,
         mcp_clients: dict[str, McpClient] = {},
         mcp_specs: dict[str, dict[str, any]] = {},
@@ -29,14 +15,7 @@ obj SessionPlugins {
         mcp_owned: dict[str, str] = {},
         mcp_tools: int = 0,
         mcp_status: dict[str, dict[str, any]] = {},
-        mcp_notices: list[str] = [],
-        resource_notes: list[str] = [],
-        project_trusted: bool = False,
-        trust_detail: str = "",
-        session_mode: str = "",
-        session_name: str = "",
-        tree_updates: any = None,
-        session_entries_sent: int = -1;
+        mcp_notices: list[str] = [];
 }
 
 glob _steering: any = queue.Queue(),

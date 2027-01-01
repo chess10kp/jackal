@@ -209,37 +209,6 @@ impl commit_session_tree(
     };
 }
 
-impl session_snapshot(
-    cwd: str,
-    session_id: str,
-    history: list[dict[str, any]],
-    name: str = "",
-    model: str = "",
-) -> dict[str, any] {
-    entries: list[dict[str, any]] = sync_session_entries(cwd, session_id, history, name, model);
-    transcript: dict[str, any] = _read_transcript(cwd, session_id);
-    header: any = transcript.get("header");
-    header_row: dict[str, any] = header if isinstance(header, dict) else make_header(session_id, cwd);
-    labels: dict[str, str] = {};
-    for row in entries {
-        if str(row.get("type", "")) != "label" {
-            continue;
-        }
-        labels[str(row.get("targetId", ""))] = str(row.get("label", ""));
-    }
-    return {
-        "session_id": session_id,
-        "session_file": _session_path(cwd, session_id),
-        "session_dir": _sessions_dir(cwd),
-        "cwd": str(header_row.get("cwd", cwd)) or cwd,
-        "name": session_name_of(entries),
-        "leaf_id": _live_leaf,
-        "header": header_row,
-        "entries": entries,
-        "labels": labels,
-    };
-}
-
 impl note_compaction(summary: str, tokens_before: int) {
     _PENDING_COMPACTION.clear();
     _PENDING_COMPACTION["summary"] = str(summary);

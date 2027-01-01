@@ -165,5 +165,3 @@ Status as of 2026-10-31. Gotchas and runner rules live in [`docs/TESTING.md`](do
   paths* (dead port, bad config) are only implicit through the TUI.
 - Auth/keyring: `agent/auth` + `agent/auth_env` suites exist; the missing
   layer is an e2e in a controlled HOME.
-- Plugin bridge hooks run in-process (`plugin_hooks_events`); no e2e with
-  `app/plugin_host` fixtures.

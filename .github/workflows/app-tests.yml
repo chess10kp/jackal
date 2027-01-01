@@ -45,10 +45,10 @@ jobs:
           (cd app && neojac build jackal_cli -o .jac/bin/jackal_cli --release)
           python3 scripts/core-acceptance.py app/.jac/bin/jackal_cli
           python3 scripts/user_stories.py
-      - name: Extension contract and interactive scenarios
+      - name: Interactive scenarios
         run: |
           (cd app && neojac build test_jackal -o .jac/bin/test-jackal --release)
-          app/.jac/bin/test-jackal extensions surface \
+          app/.jac/bin/test-jackal surface \
             --binary app/.jac/bin/jackal --report .testlogs/scenarios.json
       - uses: actions/upload-artifact@v4
         if: always()

@@ -71,4 +71,3 @@ def apply_settings -> str;
 def settings_command(line: str) -> str;
 
 def clear_history;
-def _apply_pending_model_requests;

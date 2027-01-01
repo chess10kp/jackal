@@ -210,30 +210,3 @@ impl drain_and_drive(adapter: InProcessAdapter, shell: any) -> int {
 impl is_ui_kind(kind: str) -> bool {
     return kind in UI_KINDS;
 }
-
-impl is_plugin_kind(kind: str) -> bool {
-    return kind in PLUGIN_KINDS;
-}
-
-impl make_plugin_envelope(
-    kind: str,
-    payload: dict[str, any] | None = None,
-    session_id: str = "",
-    correlation_id: str = "",
-    tool_id: str = "",
-    turn_id: str = "",
-    sequence: int = 0,
-) -> Envelope {
-    if not is_plugin_kind(kind) {
-        raise ValueError(f"not a plugin kind: {kind}");
-    }
-    return make_envelope(
-        kind=kind,
-        payload=payload,
-        session_id=session_id,
-        correlation_id=correlation_id,
-        tool_id=tool_id,
-        turn_id=turn_id,
-        sequence=sequence,
-    );
-}

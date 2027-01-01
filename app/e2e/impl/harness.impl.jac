@@ -84,13 +84,11 @@ impl make_sandbox(files: dict[str, str] | None = None) -> Sandbox {
         base_dir=base,
         project=os.path.join(base, "project"),
         agent_dir=os.path.join(base, "agent"),
-        pi_agent_dir=os.path.join(base, "pi-agent"),
         script_path=os.path.join(base, "script.json"),
         log_path=os.path.join(base, "calls.jsonl"),
     );
     os.makedirs(sb.project);
     os.makedirs(sb.agent_dir);
-    os.makedirs(sb.pi_agent_dir);
     cfg_fh: any = open(os.path.join(sb.agent_dir, "config.json"), "w");
     cfg_fh.write("{}");
     cfg_fh.close();
@@ -263,7 +261,6 @@ impl spawn_tui(
     env["JACKAL_MOCK_SCRIPT"] = sb.script_path;
     env["JACKAL_MOCK_LOG"] = sb.log_path;
     env["JACKAL_AGENT_DIR"] = sb.agent_dir;
-    env["PI_CODING_AGENT_DIR"] = sb.pi_agent_dir;
     env["JACKAL_MCP_NO_IMPORT"] = "1";
     env["TERM"] = "xterm-256color";
     env["COLUMNS"] = str(cols);

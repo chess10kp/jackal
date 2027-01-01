@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
-SKIP = {"plugin_host", "eco", ".jac", "node_modules"}
+SKIP = {"eco", ".jac", "node_modules"}
 SYNC = {"agent/sync.jac", "agent/impl/sync.impl.jac"}
 # Programs and steps that run no session threads.
 SINGLE_THREADED = {"run.jac", "ui/impl/demo_live_shell.impl.jac", "e2e/impl/harness.impl.jac"}

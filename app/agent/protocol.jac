@@ -85,41 +85,4 @@ glob UI_KINDS: set[str] = {
     "turn_end",
 };
 
-glob PLUGIN_KINDS: set[str] = {
-    "host_hello",
-    "host_goodbye",
-    "host_status",
-    "ext_load",
-    "ext_unload",
-    "ext_loaded",
-    "tool_invoke",
-    "tool_result",
-    "tool_cancel",
-    "tool_update",
-    "cmd_invoke",
-    "cmd_result",
-    "shortcut_invoke",
-    "shortcut_result",
-    "hook_fire",
-    "hook_done",
-    "md_transform",
-    "md_transformed",
-    "render_message",
-    "rendered",
-    "ui_request",
-    "ui_response",
-    "ui_cancel",
-};
-
 def is_ui_kind(kind: str) -> bool;
-
-def is_plugin_kind(kind: str) -> bool;
-def make_plugin_envelope(
-    kind: str,
-    payload: dict[str, any] | None = None,
-    session_id: str = "",
-    correlation_id: str = "",
-    tool_id: str = "",
-    turn_id: str = "",
-    sequence: int = 0,
-) -> Envelope;

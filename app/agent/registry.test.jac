@@ -28,26 +28,10 @@ test "register_native and get_tool" {
         {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
         _tool_echo,
     );
-    assert ent.origin == "native";
     assert ent.handler is not None;
     got = get_tool(reg, "echo");
     assert got is not None;
     assert got.name == "echo";
-}
-
-test "register_js requires extension_id and has no handler" {
-    reg = create_registry();
-    ent = register_js(reg, "echo_js", "js echo", {"type": "object", "properties": {}}, "ext.stub");
-    assert ent.origin == "js";
-    assert ent.extension_id == "ext.stub";
-    assert ent.handler is None;
-    raised = False;
-    try {
-        register_js(reg, "bad", "d", {}, "");
-    } except ValueError {
-        raised = True;
-    }
-    assert raised;
 }
 
 test "invoke native success and error" {
@@ -65,20 +49,12 @@ test "invoke native success and error" {
     assert invoke(reg, "missing", {}) == "ERROR: unknown tool missing";
 }
 
-test "invoke js without bridge returns error" {
-    reg = create_registry();
-    register_js(reg, "remote", "d", {}, "ext.a");
-    out = invoke(reg, "remote", {});
-    assert out.startswith("ERROR:");
-    assert "bridge" in out;
-}
-
-test "as_tool_specs and openai_tools cover both origins" {
+test "as_tool_specs and openai_tools export every tool" {
     reg = create_registry();
     register_native(
         reg, "echo", "d", {"type": "object", "properties": {"text": {"type": "string"}}}, _tool_echo
     );
-    register_js(reg, "remote", "rd", {"type": "object"}, "ext.a");
+    register_native(reg, "remote", "rd", {"type": "object"}, _tool_echo);
     specs = as_tool_specs(reg);
     assert len(specs) == 2;
     names = [s.name for s in specs];
@@ -89,17 +65,14 @@ test "as_tool_specs and openai_tools cover both origins" {
     assert defs[0]["type"] == "function";
 }
 
-test "unregister and unregister_extension" {
+test "unregister removes only the named tool" {
     reg = create_registry();
-    register_js(reg, "a", "d", {}, "ext.1");
-    register_js(reg, "b", "d", {}, "ext.1");
-    register_js(reg, "c", "d", {}, "ext.2");
-    assert unregister(reg, "c");
-    assert get_tool(reg, "c") is None;
-    n = unregister_extension(reg, "ext.1");
-    assert n == 2;
+    register_native(reg, "a", "d", {}, _tool_echo);
+    register_native(reg, "b", "d", {}, _tool_echo);
+    assert unregister(reg, "a");
+    assert not unregister(reg, "a");
     assert get_tool(reg, "a") is None;
-    assert get_tool(reg, "b") is None;
+    assert get_tool(reg, "b") is not None;
 }
 
 test "a failing native handler is logged without changing the ERROR contract" {
@@ -143,7 +116,7 @@ test "a failing native handler is logged without changing the ERROR contract" {
     }
 }
 
-test "native and extension calls enforce one-shot approvals on matching arguments" {
+test "tool calls enforce one-shot approvals on matching arguments" {
     tmp = tempfile.mkdtemp();
     old = os.environ.get("JACKAL_AGENT_DIR");
     try {
@@ -157,8 +130,8 @@ test "native and extension calls enforce one-shot approvals on matching argument
         }
         reg = create_registry();
         register_native(reg, "echo", "d", {}, _tool_echo);
-        register_js(reg, "echo_js", "d", {}, "ext");
-        assert "approval unavailable" in invoke(reg, "echo_js", {"text": "ok"});
+        register_native(reg, "echo_two", "d", {}, _tool_echo);
+        assert "approval unavailable" in invoke(reg, "echo_two", {"text": "ok"});
         prompts: list[str] = [];
         def _approve(name: str, args: dict[str, any]) -> bool {
             prompts.append(name);

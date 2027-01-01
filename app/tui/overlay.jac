@@ -12,7 +12,6 @@ import from osprey.ui.width { display_width, truncate_text }
 import os;
 def _ui_modal_lines(app: LiveShell) -> list[str];
 def _picker_popup_rows(app: LiveShell) -> list[str];
-def _ui_select_popup_rows(app: LiveShell) -> list[str];
 def _paint_overlay(app: LiveShell, lines: list[str], outer_width: int = 48);
 def _model_completion_candidates(prefix: str) -> list[list[str]];
 def _skill_completion_candidates(prefix: str) -> list[list[str]];

@@ -161,28 +161,6 @@ impl _tick_stream(app: LiveShell) {
             app.turn_outcome = "failed";
             _clear_queued_inputs(app);
             _push_turn(app, "tool", "stop  iteration limit reached");
-        } elif kind == "extensions" {
-            label = str(data.get("label", ""));
-            if label {
-                _push_turn(app, "tool", "ext  " + label);
-            }
-            notes_raw: any = data.get("notes", []);
-            notes_list: list[any] = notes_raw if isinstance(notes_raw, list) else [];
-            for note in notes_list {
-                note_text = str(note);
-                if note_text {
-                    _push_turn(app, "tool", "note  " + note_text);
-                }
-            }
-        } elif kind == "entry" {
-            _push_turn(
-                app,
-                "tool",
-                "log  "
-                    + str(data.get("type", "entry"))
-                    + "  "
-                    + str(data.get("content", ""))[:100],
-            );
         } elif kind == "error" {
             msg = str(data.get("message", "unknown error"));
             if not app.turn_outcome {

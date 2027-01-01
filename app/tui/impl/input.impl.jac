@@ -174,43 +174,9 @@ impl _history_down(app: LiveShell) {
     app.dirty = True;
 }
 
-impl _tick_cmd(app: LiveShell) {
-    if app.cmd_q is None {
-        return;
-    }
-    drained = False;
-    while True {
-        try {
-            item: any = app.cmd_q.get_nowait();
-        } except queue.Empty {
-            break;
-        }
-        drained = True;
-        if item[0] == "tree" {
-            _show_tree_action(app, item[1]);
-            continue;
-        }
-        name = str(item[1].get("name", "?"));
-        out = str(item[1].get("output", ""));
-        ok = item[1].get("ok") is True;
-        tag = "[ext] /" + name + " -> ";
-        for ln in out.split("\n")[:8] {
-            _push_turn(app, "tool", tag + ln[:160]);
-            tag = "      ";
-        }
-        if not ok {
-            _push_turn(app, "tool", "! [ext] /" + name + " failed");
-        }
-    }
-    if drained {
-        app.dirty = True;
-    }
-}
-
 impl _tick_app(app: LiveShell) {
     _tick_login(app);
     _tick_mcp_login(app);
-    _tick_cmd(app);
     _tick_ui_modal(app);
     _tick_jobs(app);
     if app.phase == "streaming" {
@@ -220,8 +186,7 @@ impl _tick_app(app: LiveShell) {
 
 impl _handle_key(app: LiveShell, key: str) {
     if key == "ctrl+c" {
-        pending = _ui_modal_state(app);
-        if pending is not None and pending.get("method") == "permission" {
+        if _ui_modal_state(app) is not None {
             _handle_ui_modal_key(app, "escape");
         }
         _interrupt_turn(app);
@@ -241,16 +206,6 @@ impl _handle_key(app: LiveShell, key: str) {
     }
     if app.windows {
         _handle_window_key(app, key);
-        return;
-    }
-    scs = list_extension_shortcuts();
-    if key in scs {
-        meta: dict[str, any] = scs[key];
-        reply = run_extension_shortcut(key);
-        if reply {
-            _push_turn(app, "tool", reply);
-        }
-        app.dirty = True;
         return;
     }
     popup: list[list[str]] | None = _slash_popup_state(app);
@@ -530,11 +485,8 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
     for event in coalesce_events(events) {
         if isinstance(event, TextEvent) {
             if _ui_modal_state(app) is not None {
-                if _ui_modal_state(app).get("method") == "permission" and len(event.text) != 1 {
-                    continue;
-                }
-                for ch in event.text {
-                    _handle_ui_modal_key(app, ch);
+                if len(event.text) == 1 {
+                    _handle_ui_modal_key(app, event.text);
                 }
                 continue;
             }
@@ -556,12 +508,6 @@ impl _handle_host_events(app: LiveShell, events: list[HostEvent]) {
             _handle_key(app, event.key);
         } elif isinstance(event, PasteEvent) {
             if _ui_modal_state(app) is not None {
-                if _ui_modal_state(app).get("method") == "permission" {
-                    continue;
-                }
-                for ch in event.text {
-                    _handle_ui_modal_key(app, ch);
-                }
                 continue;
             }
             if _picker_state(app) is not None {

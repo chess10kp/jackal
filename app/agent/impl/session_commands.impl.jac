@@ -16,7 +16,6 @@ impl set_current_session_id(sid: str) {
         shutdown_jobs();
     }
     plugins.session_id = sid or new_session_id();
-    plugins.session_entries_sent = -1;
 }
 
 impl session_action(line: str) -> dict[str, any] | None {
@@ -43,10 +42,9 @@ impl session_action(line: str) -> dict[str, any] | None {
     if cmd == "/permissions" {
         return {"message": permissions_summary(plugins.reg.policy)};
     }
-    if cmd in ("/fuse", "/package", "/worktree", "/commit") {
+    if cmd in ("/fuse", "/worktree", "/commit") {
         handlers: dict[str, any] = {
             "/fuse": fusion_command,
-            "/package": package_command,
             "/worktree": worktree_command,
             "/commit": commit_command,
         };
@@ -68,81 +66,4 @@ impl session_action(line: str) -> dict[str, any] | None {
 
 impl cancel_active_turn -> bool {
     return plugins.turn is not None and plugins.turn.cancel();
-}
-
-impl list_commands -> dict[str, any] {
-    b = plugins.bridge;
-    if b is not None {
-        plugins.commands = dict((b as PluginBridge).commands);
-    }
-    return dict(plugins.commands);
-}
-
-impl run_command(name: str, args: str = "") -> str {
-    bridge = plugins.bridge;
-    if bridge is None {
-        return f"ERROR: no plugin host running (command /{name} unavailable)";
-    }
-    res: dict[str, any] = invoke_command(bridge as PluginBridge, name, args);
-    _apply_pending_model_requests();
-    lines: list[str] = [];
-    for note in res.get("notifications", []) or [] {
-        lines.append(str(note));
-    }
-    if res.get("ok") {
-        result_s = str(res.get("result", ""));
-        if result_s {
-            lines.append(result_s);
-        }
-    } else {
-        lines.append("ERROR: " + str(res.get("error", "command failed")));
-    }
-    return "\n".join(lines);
-}
-
-impl run_extension_shortcut(key: str) -> str {
-    bridge = plugins.bridge;
-    if bridge is None {
-        return f"ERROR: no plugin host running (shortcut {key} unavailable)";
-    }
-    res: dict[str, any] = invoke_shortcut(bridge as PluginBridge, key);
-    _apply_pending_model_requests();
-    lines: list[str] = [];
-    for note in res.get("notifications", []) or [] {
-        lines.append(str(note));
-    }
-    if res.get("ok") {
-        result_s = str(res.get("result", ""));
-        if result_s {
-            lines.append(result_s);
-        }
-    } else {
-        lines.append("ERROR: " + str(res.get("error", "shortcut failed")));
-    }
-    return "\n".join(lines);
-}
-
-impl list_extension_shortcuts -> dict[str, any] {
-    return list_shortcuts(plugins.bridge);
-}
-
-impl list_extension_labels -> dict[str, any] {
-    return list_labels(plugins.bridge);
-}
-
-impl extension_tree_action(line: str) -> dict[str, any] {
-    if not (line.startswith("/tree ") or line.startswith("/fork ")) {
-        return {"message": "Expected a tree entry ID"};
-    }
-    action = session_action(line);
-    if action is None or "history" not in action {
-        return action or {"message": "Session navigation failed"};
-    }
-    if plugins.tree_updates is not None {
-        plugins.tree_updates.put(("tree", {"history": action["history"], "editor": action.get("editor", "")}));
-    }
-    action["ctx_static"] = bridge_ctx_static();
-    action["ctx_session"] = bridge_ctx_session();
-    action["ctx_live"] = bridge_ctx_live();
-    return action;
 }

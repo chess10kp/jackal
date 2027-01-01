@@ -58,13 +58,6 @@ def commit_session_tree(
     leaf_id: str,
     parent_session: str = "",
 ) -> dict[str, any];
-def session_snapshot(
-    cwd: str,
-    session_id: str,
-    history: list[dict[str, any]],
-    name: str = "",
-    model: str = "",
-) -> dict[str, any];
 def _norm_msg(msg: dict[str, any]) -> str;
 def _common_prefix_len(
     recorded: list[dict[str, any]], incoming: list[dict[str, any]]

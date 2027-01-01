@@ -13,13 +13,7 @@ impl _open_window(app: LiveShell, win: WindowState, force: bool = False) -> bool
             win.refresh(app, win);
         } except Exception {}
     }
-    ui_method: str = "";
-    if win.kind == "ui_modal" and isinstance(win.payload, dict) {
-        ui_method = str(win.payload.get("method", ""));
-    }
-    inline_choice: bool = win.kind == "picker"
-        or (win.kind == "ui_modal" and ui_method == "select");
-    if app.shell.approval is None and not inline_choice {
+    if app.shell.approval is None and win.kind != "picker" {
         shell_open_approval(app.session, app.shell);
     }
     app.windows.append(win);

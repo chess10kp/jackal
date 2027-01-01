@@ -5,13 +5,11 @@ import from osprey.ui.input { HostEvent, KeyEvent, PasteEvent, TextEvent, coales
 import from osprey.ui.screen { shell_insert_text, shell_submit }
 import from osprey.ui.transcript { set_follow_tail }
 import os;
-import queue;
 
 def _handle_picker_key(app: LiveShell, key: str);
 def _history_up(app: LiveShell);
 
 def _history_down(app: LiveShell);
-def _tick_cmd(app: LiveShell);
 def _tick_app(app: LiveShell);
 
 def _handle_key(app: LiveShell, key: str);

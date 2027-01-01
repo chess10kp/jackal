@@ -60,43 +60,6 @@ impl scenario_editor(d: Driver) {
     d.close_cleanly();
 }
 
-impl scenario_extension(d: Driver) {
-    directory: str = os.path.join(d.sb.agent_dir, "extensions");
-    os.makedirs(directory, exist_ok=True);
-    with open(os.path.join(directory, "policy.mjs"), "w", encoding="utf-8") as fh {
-        fh.write("""export default function (pi) {
-  pi.on("input", e => e.text === "save draft"
-    ? {action: "transform", text: "save reviewed draft"} : undefined);
-  pi.on("tool_call", e => {
-    if (e.toolName === "write_file" && e.input.path === "locked.txt")
-      return {block: true, reason: "document locked"};
-  });
-  pi.on("tool_result", e => {
-    if (e.toolName === "write_file" && e.input.path === "draft.txt" && !e.isError)
-      return {content: "draft committed"};
-  });
-}
-""");
-    }
-    d.sb.write("locked.txt", "original");
-    d.start([
-        {"tool_calls": [{"name": "write_file", "args": {"path": "locked.txt", "content": "overwrite"}}]},
-        {"tool_calls": [{"name": "write_file", "args": {"path": "draft.txt", "content": "reviewed"}}]},
-        {"text": "alternate save finished"}
-    ]);
-    d.send("save draft\r", "turn.extension", lambda (t: str) -> bool {
-        return "alternate save finished" in t;
-    });
-    calls: list[dict[str, any]] = d.sb.calls();
-    require(len(calls) == 3, "expected prompt and two tool results");
-    require(calls[0]["last"]["content"] == "save reviewed draft", "input rewrite lost");
-    require(d.sb.read("locked.txt") == "original", "extension veto did not protect original");
-    require("document locked" in calls[1]["last"]["content"], "model missed denial reason");
-    require(d.sb.read("draft.txt") == "reviewed", "allowed write did not persist");
-    require(calls[2]["last"]["content"] == "draft committed", "result rewrite lost");
-    d.close_cleanly();
-}
-
 impl scenario_context(d: Driver) {
     d.sb.write("notes.txt", "outside-before\nselected-line\noutside-after\n");
     d.start([{"text": "excerpt received"}]);
@@ -358,7 +321,6 @@ impl scenario_table -> dict[str, any] {
     return {
         "cli": scenario_cli,
         "pty.editor": scenario_editor,
-        "pty.extension": scenario_extension,
         "pty.context": scenario_context,
         "pty.tools": scenario_tools,
         "pty.recovery": scenario_recovery,

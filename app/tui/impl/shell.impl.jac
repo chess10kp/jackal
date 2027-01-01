@@ -36,7 +36,7 @@ impl create_live_shell(term: Terminal | None = None) -> LiveShell {
 impl boot_tui(term: Terminal | None = None) -> LiveShell {
     booted: bool = False;
     try {
-        session_boot(interactive_ui=True);
+        session_boot();
         booted = True;
     } except Exception {}
     _hydrate_auth_environment();
@@ -49,13 +49,11 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         raise e;
     }
     app.session_booted = booted;
-    app.cmd_q = queue.Queue();
     if booted {
-        plugins.tree_updates = app.cmd_q;
         def approve_once(name: str, args: dict[str, any]) -> bool {
             done = session_event();
             request: dict[str, any] = {
-                "method": "permission", "title": "Allow once?",
+                "title": "Allow once?",
                 "message": json.dumps(name) + " " + json.dumps(args),
                 "decision": done, "allowed": False
             };
@@ -84,10 +82,7 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
         }
     } except Exception {}
     app.term.start();
-    try {
-        reset_ext_ui();
-    } except Exception {}
-    app.term.set_title("Jackal — " + get_model());
+    _sync_title(app);
     app.dirty = True;
     _render(app);
     try {
@@ -96,19 +91,10 @@ impl boot_tui(term: Terminal | None = None) -> LiveShell {
     return app;
 }
 
-impl _sync_ext_title(app: LiveShell) {
-    title: str = "";
-    try {
-        title = ext_title_text();
-    } except Exception {
-        title = "";
-    }
+impl _sync_title(app: LiveShell) {
     want: str = "Jackal — " + get_model();
-    if title {
-        want = title + " — " + get_model();
-    }
-    if want != app.ext_title_applied {
-        app.ext_title_applied = want;
+    if want != app.title_applied {
+        app.title_applied = want;
         app.term.set_title(want);
     }
 }
@@ -134,7 +120,7 @@ impl tui_step(app: LiveShell, poll_timeout_s: float = 0.012) -> bool {
         _handle_host_events(app, events);
     }
     _tick_app(app);
-    _sync_ext_title(app);
+    _sync_title(app);
     for notice in drain_mcp_notices() {
         _push_turn(app, "tool", notice);
         app.dirty = True;

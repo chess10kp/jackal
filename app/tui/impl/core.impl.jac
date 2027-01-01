@@ -94,12 +94,6 @@ impl _header_lines(app: LiveShell) -> list[str] {
     if app.jobs_chip {
         left2 = left2 + " • " + app.jobs_chip;
     }
-    try {
-        ext_line: str = ext_status_text();
-        if ext_line {
-            left2 = left2 + " • " + ext_line;
-        }
-    } except Exception {}
     right2 = "/ help • @ files • ctrl+c interrupts";
     if not app.proj.view.follow_tail {
         st = scroll_state(app.proj);
@@ -245,18 +239,7 @@ impl _prompt_lines(app: LiveShell) -> list[str] {
     draft = app.shell.prompt.draft;
     w = app.columns;
     body = truncate_text("› " + draft, w, ellipsis="…");
-    footer: str = "";
-    try {
-        footer = ext_footer_text();
-    } except Exception {
-        footer = "";
-    }
-    if not footer {
-        return [_rule(w), body];
-    }
-    footer = truncate_text(footer, max(1, w - 4), ellipsis="…");
-    pad: int = max(0, w - display_width(footer) - 2);
-    return [_rule(pad) + " " + footer + " ", body];
+    return [_rule(w), body];
 }
 
 impl _scroll_transcript(app: LiveShell, delta: int) {

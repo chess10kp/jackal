@@ -1,8 +1,7 @@
 # Skills and MCP servers
 
-How Jackal finds skills and MCP servers, and what the model sees. Both follow
-Pi's conventions so an existing `~/.pi`, `~/.agents`, or `.mcp.json` setup works
-unchanged.
+How Jackal finds skills and MCP servers, and what the model sees. Existing
+`~/.agents` skills and `.mcp.json` files work unchanged.
 
 ## Skills
 
@@ -41,18 +40,16 @@ stopping startup.
 
 Precedence is lowest to highest; a later root replaces an earlier skill with the
 same name and emits a `collision` diagnostic. The bundle Jackal ships lives in
-`<package-root>/agent/skills` (next to the `agent/` sources), not under `pi/`;
-the `pi` rows below are compatibility roots for an existing Pi setup.
+`<package-root>/agent/skills` (next to the `agent/` sources).
 
 | Order | Root | Source tag |
 |-------|------|------------|
 | 1 | `<package-root>/agent/skills` | `builtin` |
-| 2 | `$JACKAL_AGENT_DIR/skills` (default `<repo>/pi/skills`) | `user` |
-| 3 | `$PI_CODING_AGENT_DIR/skills` (default `~/.pi/agent/skills`) | `user` |
-| 4 | `~/.agents/skills` | `user` |
-| 5 | project `.jackal/skills`, `.pi/skills`, `.agents/skills` — from the working directory up through its ancestors, stopping at the repository root (a directory holding `.git`) | `project` |
+| 2 | `$JACKAL_AGENT_DIR/skills` (default `~/.jackal/skills`) | `user` |
+| 3 | `~/.agents/skills` | `user` |
+| 4 | project `.jackal/skills`, `.agents/skills` — from the working directory up through its ancestors, stopping at the repository root (a directory holding `.git`) | `project` |
 
-Rows 3 and 4 are only scanned when the agent directory lives under `$HOME`;
+Row 3 is only scanned when the agent directory lives under `$HOME`;
 a test or embedded run that passes an exotic `agent_dir` gets exactly that
 bundle. Farther project roots load first, so the nearest project wins a name
 collision.
@@ -107,8 +104,6 @@ Servers are merged from, lowest precedence first:
 | 3 | `~/.jackal/mcp.json` | `{"mcpServers": {...}}` |
 | 4 | project `.jackal/mcp.json`, `.mcp.json` — from the working directory up through its ancestors, nearest last | `{"mcpServers": {...}}` |
 | 5 | nearest project `.jackal/config.json` — `mcp.servers` | `{"mcp": {"servers": {...}}}` |
-
-Jackal does not load Pi's user or project MCP files. Configure servers with `/mcp` instead.
 
 A same-named entry in a later file replaces the earlier one whole, so a project
 file can pin its own command; there is no per-field merge.

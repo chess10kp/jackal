@@ -43,7 +43,7 @@ impl CodingSession.cancel -> bool {
     return True;
 }
 
-impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None) -> str {
+impl CodingSession.generate(transport: Transport, emit: any) -> str {
     token = self.active;
     if token is None or self.status != "starting" {
         raise ValueError("no pending turn");
@@ -101,7 +101,7 @@ impl CodingSession.generate(transport: Transport, emit: any, bridge: any = None)
     try {
         answer = react_loop(
             context, [], transport, receive, max_iters=self.max_iters, reg=self.registry,
-            bridge=bridge, max_retries=self.retries, cancel=token
+            max_retries=self.retries, cancel=token
         );
         if not self.failure {
             self.status = "completed";

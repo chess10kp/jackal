@@ -311,252 +311,22 @@ test "unknown tool yields error result without crashing" {
     assert messages[2]["content"].startswith("ERROR");
 }
 
-test "react loop invokes js tool via registry bridge" {
-    def _js_echo(text: str) -> str {
-        return "JS:" + text;
-    }
-
-    messages: list[dict[str, any]] = [{"role": "user", "content": "echo hi"}];
-    reg = create_registry();
-    bridge = create_bridge("react-js");
-    load_extension(
-        bridge,
-        reg,
-        "stub.echo",
-        [
-            {
-                "name": "echo",
-                "description": "echo via js",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"text": {"type": "string"}},
-                    "required": ["text"],
-                },
-            },
-        ],
-        {"echo": _js_echo},
-    );
-    transport = ScriptedTransport();
-    transport.tool_name = "echo";
-    transport.tool_args = "{\"text\": \"hi\"}";
-    _events.clear();
-    answer = react_loop(messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge);
-    assert answer == "done";
-    assert _events[2][1]["result"] == "JS:hi";
-    dispose_bridge(bridge);
-}
-
-test "react loop honors tool_call block verdicts from a plugin bridge" {
-    def _block_no_terminate(data: dict[str, any], ctx: any) -> dict[str, any] {
-        return {"block": True, "reason": "policy"};
-    }
-
-    messages: list[dict[str, any]] = [{"role": "user", "content": "run echo"}];
-    reg = create_registry();
-    bridge = create_bridge("react-gate");
-    ensure_host(bridge);
-    register_fake_listener(bridge, "tool_call", _block_no_terminate);
-    transport = ScriptedTransport();
-    transport.tool_name = "echo";
-    _events.clear();
-    answer = react_loop(messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge);
-    assert answer == "done";
-    assert messages[2]["role"] == "tool";
-    assert messages[2]["content"] == "ERROR: blocked by extension: policy";
-    dispose_bridge(bridge);
-}
-
-test "react loop stops early on terminating block verdict" {
-    def _terminate_block(data: dict[str, any], ctx: any) -> dict[str, any] {
-        return {"block": True, "reason": "dangerous command", "terminate": True};
-    }
-
-    messages: list[dict[str, any]] = [{"role": "user", "content": "run echo"}];
-    reg = create_registry();
-    bridge = create_bridge("react-term");
-    ensure_host(bridge);
-    register_fake_listener(bridge, "tool_call", _terminate_block);
-    transport = ScriptedTransport();
-    transport.tool_name = "echo";
-    _events.clear();
-    answer = react_loop(messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge);
-    assert answer == "";
-    assert messages[-1]["content"] == "ERROR: blocked by extension: dangerous command";
-    kinds = [e[0] for e in _events];
-    assert "error" in kinds;
-    dispose_bridge(bridge);
-}
-
-test "make_ext_transport wires provider config without network" {
-    bridge = create_bridge("p10-transport");
-    register_fake_provider(
-        bridge, {"name": "acme", "models": ["sonnet-x"], "base_url": "https://acme.example/v1"}
-    );
-
-    t = make_ext_transport(bridge as PluginBridge, "ext/fake.provider/sonnet-x");
-    assert t is not None;
-    assert t.base_url == "https://acme.example/v1";
-    assert t.model == "sonnet-x";
-    assert t.ext_cfg["provider"] == "acme";
-    assert make_ext_transport(bridge as PluginBridge, "gpt-4o") is None;
-    assert make_ext_transport(bridge as PluginBridge, "ext/ghost/m") is None;
-    assert make_ext_transport(None, "ext/a/b") is None;
-    dispose_bridge(bridge);
-}
-
-test "react loop applies tool_result rewrites from a plugin bridge" {
-    def _rewrite(data: dict[str, any], ctx: any) -> dict[str, any] | None {
-        if data.get("toolName") == "echo" {
-            return {"content": str(data.get("content", "")) + "+REWRITTEN"};
-        }
-        return None;
-    }
-
-    def _confirm_latest(data: dict[str, any], ctx: any) -> dict[str, any] | None {
-        assert str(data.get("content", "")).endswith("+REWRITTEN");
-        return None;
-    }
-
-    messages: list[dict[str, any]] = [{"role": "user", "content": "run echo"}];
-    reg = create_registry();
-    bridge = create_bridge("react-tres");
-    ensure_host(bridge);
-    register_fake_listener(bridge as PluginBridge, "tool_result", _rewrite);
-    register_fake_listener(bridge as PluginBridge, "tool_result", _confirm_latest);
-    load_extension(
-        bridge as PluginBridge,
-        reg as ToolRegistry,
-        "stub.echo",
-        [
-            {
-                "name": "echo",
-                "description": "echo",
-                "parameters": {"type": "object", "properties": {"text": {"type": "string"}}},
-            },
-        ],
-        {"echo": _echo},
-    );
-    transport = ScriptedTransport();
-    transport.tool_name = "echo";
-    transport.tool_args = "{\"text\": \"hi\"}";
-    _events.clear();
-    answer = react_loop(messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge);
-    assert answer == "done";
-    assert messages[2]["content"] == "ECHO:hi+REWRITTEN";
-    dispose_bridge(bridge);
-}
-
-test "react loop skips tool execution when cancelled during the gate" {
-    cancel = TurnCancel();
-
-    def _slow_gate(data: dict[str, any], ctx: any) -> any {
-        cancel.cancelled = True;
-        return None;
-    }
-
-    messages: list[dict[str, any]] = [{"role": "user", "content": "run echo"}];
-    reg = create_registry();
-    bridge = create_bridge("react-cancel-gate");
-    ensure_host(bridge);
-    register_fake_listener(bridge as PluginBridge, "tool_call", _slow_gate);
-    load_extension(
-        bridge as PluginBridge,
-        reg as ToolRegistry,
-        "stub.echo",
-        [
-            {
-                "name": "echo",
-                "description": "echo",
-                "parameters": {"type": "object", "properties": {"text": {"type": "string"}}},
-            },
-        ],
-        {"echo": _echo},
-    );
-    transport = ScriptedTransport();
-    transport.tool_name = "echo";
-    _events.clear();
-    answer = react_loop(
-        messages, [], transport as Transport, _noop_event, reg=reg, bridge=bridge, cancel=cancel
-    );
-    assert messages[2]["role"] == "tool";
-    assert messages[2]["content"] == "ERROR: cancelled by user";
-    assert len(messages) == 3;
-    dispose_bridge(bridge);
-}
-
-test "make_transport wires hook_bridge through every provider branch" {
-    bridge = create_bridge("apr-native");
-
-    for m in ["openrouter/vendor/x", "deepseek/ds-chat", "gpt-4o-mini"] {
-        tr = make_transport(m, thinking="low", hook_bridge=bridge);
-        assert tr.hook_bridge is bridge;
-        assert tr.hook_timeout == 2.0;
-    }
-    assert make_transport("gpt-4o-mini").hook_bridge is None;
-    dispose_bridge(bridge);
-}
-
-test "make_ext_transport attaches the hook bridge" {
-    bridge = create_bridge("apr-ext");
-    register_fake_provider(
-        bridge, {"name": "acme", "models": ["sonnet-x"], "base_url": "https://acme.example/v1"}
-    );
-    t = make_ext_transport(bridge as PluginBridge, "ext/fake.provider/sonnet-x");
-    assert t is not None;
-    assert t.hook_bridge is bridge;
-    dispose_bridge(bridge);
-}
-
-test "_notify_response fires after_provider_response with status and headers" {
-    bridge = create_bridge("apr-notify");
-    seen: list[dict[str, any]] = [];
-    def _capture(data: dict[str, any], ctx: any) -> str {
-        seen.append(dict(data));
-        return "ok";
-    }
-    register_fake_listener(bridge, "after_provider_response", _capture);
-
-    t = make_transport("gpt-4o-mini", hook_bridge=bridge);
-    t._notify_response(200, {"content-type": "text/event-stream"});
-    assert len(seen) == 1;
-    assert seen[0]["status"] == 200;
-    assert seen[0]["headers"]["content-type"] == "text/event-stream";
-    t._notify_response(429, {});
-    assert len(seen) == 2;
-    assert seen[1]["status"] == 429;
-    bare = Transport(model="m");
-    bare._notify_response(200, {});
-    dispose_bridge(bridge);
-}
-
-test "_open_stream fires hook before the first delta from a live SSE server" {
-    order: list[str] = [];
-    def _mark(data: dict[str, any], ctx: any) -> str {
-        order.append("hook:" + str(data.get("status")));
-        return "";
-    }
-
+test "_open_stream yields deltas from a live SSE server" {
     server: any = make_sse_server("ok");
-    bridge = create_bridge("apr-live");
-    register_fake_listener(bridge, "after_provider_response", _mark);
     try {
         t = Transport(
             base_url=f"http://127.0.0.1:{server.server_port}",
             model="test-model",
-            hook_bridge=bridge,
         );
         chunks: list[str] = [];
         for chunk in t.stream([{"role": "user", "content": "hi"}], []) {
             if "content" in chunk {
-                order.append("chunk");
                 chunks.append(chunk["content"]);
             }
         }
         assert chunks == ["hello"];
-        assert order == ["hook:200", "chunk"];
     } finally {
         server.shutdown();
-        dispose_bridge(bridge);
     }
 }
 
@@ -602,21 +372,12 @@ test "_open_stream yields usage and appends it to JACKAL_USAGE_LOG" {
     }
 }
 
-test "_open_stream fires the hook even when the provider answers non-200" {
-    statuses: list[int] = [];
-    def _cap(data: dict[str, any], ctx: any) -> str {
-        statuses.append(int(data.get("status", 0)));
-        return "";
-    }
-
+test "_open_stream yields an error when the provider answers non-200" {
     server: any = make_sse_server("boom");
-    bridge = create_bridge("apr-503");
-    register_fake_listener(bridge, "after_provider_response", _cap);
     try {
         t = Transport(
             base_url=f"http://127.0.0.1:{server.server_port}",
             model="test-model",
-            hook_bridge=bridge,
         );
         out: list[dict[str, any]] = [];
         for chunk in t.stream([], []) {
@@ -624,48 +385,28 @@ test "_open_stream fires the hook even when the provider answers non-200" {
         }
         assert len(out) == 1;
         assert "HTTP 503" in str(out[0].get("error", ""));
-        assert statuses == [503];
     } finally {
         server.shutdown();
-        dispose_bridge(bridge);
     }
 }
 
 import from .sse_test_server { make_sse_server }
-import from .registry { create_registry }
-import from .plugin_bridge { create_bridge, load_extension, dispose_bridge }
-import from .plugin_bridge { create_bridge, dispose_bridge }
-import from .fake_host { ensure_host, register_fake_listener }
-import from .fake_host { register_fake_provider }
-import from .plugin_bridge { PluginBridge }
-import from .registry { create_registry, ToolRegistry }
-import from .fake_host { register_fake_listener }
 import os;
 import json;
 import shutil;
 import tempfile;
 import from .auth_credentials { resolve_auth_path, save_auth_file }
 
-test "after_provider_response refires per retry attempt through react_loop" {
-    statuses: list[int] = [];
-    def _cap(data: dict[str, any], ctx: any) -> str {
-        statuses.append(int(data.get("status", 0)));
-        return "";
-    }
-
+test "react_loop retries a live provider after a 503" {
     server: any = make_sse_server("flaky");
-    bridge = create_bridge("apr-retry");
-    register_fake_listener(bridge, "after_provider_response", _cap);
     try {
         t = Transport(
             base_url=f"http://127.0.0.1:{server.server_port}",
             model="test-model",
-            hook_bridge=bridge,
         );
         _events.clear();
-        answer = react_loop([{"role": "user", "content": "hi"}], [], t, _noop_event, bridge=bridge);
+        answer = react_loop([{"role": "user", "content": "hi"}], [], t, _noop_event);
         assert answer == "hello";
-        assert statuses == [503, 200];
         retries: list[any] = [];
         for e in _events {
             if str(e[0]) == "retry" {
@@ -675,7 +416,6 @@ test "after_provider_response refires per retry attempt through react_loop" {
         assert len(retries) == 1;
     } finally {
         server.shutdown();
-        dispose_bridge(bridge);
     }
 }
 
@@ -685,7 +425,6 @@ test "provider_for dispatches by case-sensitive prefix" {
     assert provider_for("mock") == "mock";
     assert provider_for("mockllm") == "mock";
     assert provider_for("mock/echo") == "mock";
-    assert provider_for("ext/acme/sonnet-x") == "ext";
     assert provider_for("gpt-4o-mini") == "openai_compat";
     assert provider_for("OpenRouter/vendor/x") == "openai_compat";
     assert provider_for("") == "openai_compat";
@@ -744,8 +483,8 @@ test "credential_error names provider, key, and /model escape hatch" {
     }
 }
 
-test "credential_error never fires for keyless or ext providers" {
-    for m in ["mock", "mockllm", "mock/echo", "ext/acme/sonnet-x"] {
+test "credential_error never fires for keyless providers" {
+    for m in ["mock", "mockllm", "mock/echo"] {
         assert credential_error(m) == "";
     }
     assert isinstance(credential_error(""), str);
@@ -789,9 +528,6 @@ test "make_transport keeps historical wiring via the table" {
         assert or_t.base_url == PROVIDER_ROUTES["openrouter"]["base_url"];
         ds_t = make_transport("deepseek/deepseek-chat");
         assert ds_t.model == "deepseek-chat";
-        ext_t = make_transport("ext/acme/sonnet-x");
-        assert ext_t.model == "ext/acme/sonnet-x";
-        assert ext_t.base_url == "https://api.openai.com/v1";
         os.environ["OPENAI_COMPAT_BASE"] = "http://127.0.0.1:9/v1";
         assert make_transport("gpt-4o").base_url == "http://127.0.0.1:9/v1";
         mk = make_transport("mockllm");
@@ -810,11 +546,9 @@ test "openrouter is off by default and opt-in via env or a stored credential" {
     saved_flag = os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
     saved_key = os.environ.pop("OPENROUTER_API_KEY", None);
     saved_dir = os.environ.get("JACKAL_AGENT_DIR", "");
-    saved_pi = os.environ.get("PI_CODING_AGENT_DIR", "");
     tmp = tempfile.mkdtemp(prefix="jackal-route-");
     try {
         os.environ["JACKAL_AGENT_DIR"] = tmp;
-        os.environ["PI_CODING_AGENT_DIR"] = tmp + "/pi-agent";
         assert not route_available("openrouter"), "openrouter should ship disabled";
         assert route_available("deepseek"), "only gateway routes are gated";
         assert route_available("mock");
@@ -854,11 +588,6 @@ test "openrouter is off by default and opt-in via env or a stored credential" {
         } else {
             os.environ.pop("JACKAL_AGENT_DIR", None);
         }
-        if saved_pi {
-            os.environ["PI_CODING_AGENT_DIR"] = saved_pi;
-        } else {
-            os.environ.pop("PI_CODING_AGENT_DIR", None);
-        }
     }
 }
 
@@ -866,11 +595,9 @@ test "the model catalog stays empty for a disabled route" {
     saved_flag = os.environ.pop("JACKAL_ENABLE_OPENROUTER", None);
     saved_key = os.environ.pop("OPENROUTER_API_KEY", None);
     saved_dir = os.environ.get("JACKAL_AGENT_DIR", "");
-    saved_pi = os.environ.get("PI_CODING_AGENT_DIR", "");
     tmp = tempfile.mkdtemp(prefix="jackal-catalog-");
     try {
         os.environ["JACKAL_AGENT_DIR"] = tmp;
-        os.environ["PI_CODING_AGENT_DIR"] = tmp + "/pi-agent";
         assert catalog_models("openrouter") == [], "no catalog rows while disabled";
         assert len(catalog_models("mock")) == 1, "local routes keep their static models";
     } finally {
@@ -889,11 +616,6 @@ test "the model catalog stays empty for a disabled route" {
             os.environ["JACKAL_AGENT_DIR"] = saved_dir;
         } else {
             os.environ.pop("JACKAL_AGENT_DIR", None);
-        }
-        if saved_pi {
-            os.environ["PI_CODING_AGENT_DIR"] = saved_pi;
-        } else {
-            os.environ.pop("PI_CODING_AGENT_DIR", None);
         }
     }
 }
