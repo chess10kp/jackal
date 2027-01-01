@@ -16,8 +16,9 @@ test "first frame: brand header, welcome, prompt, terminal modes" {
         lines = h.term.viewport();
         assert lines[0].startswith("● jackal •"), str(h.dump());
         assert lines[1].startswith("2 skills"), str(h.dump());
-        assert lines[-2] == "─" * 100, str(h.dump());
-        assert lines[-1].strip() == "›", str(h.dump());
+        assert lines[-4] == "─" * 100, str(h.dump());
+        assert lines[-3].strip() == "›", str(h.dump());
+        assert lines[-2:] == ["", ""], str(h.dump());
         assert h.term.alternate_screen and h.term.bracketed_paste, str(h.dump());
         assert h.term.title.startswith("Jackal"), str(h.term.title);
         for line in h.term.viewport() {
